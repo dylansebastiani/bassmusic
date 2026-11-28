@@ -98,6 +98,8 @@ export const SET = [
   ["fees-wave", "wave", 960, 300, { pal: "brand", seed: 3 }, 62],
   // fan pages: /shows empty states, /collection and /me sign-in. One file, cached across pages.
   ["fans-burst", "burst", 960, 400, { pal: "laser", seed: 11 }, 62],
+  // artist pages (/a/<name>): tall laser stage behind the photo and name
+  ["artist-stage", "burst", 720, 1280, { pal: "laser", cx: 0.5, cy: 0.42, rays: 90, seed: 23 }, 58],
   // /privacy and /terms strip, green sub rings
   ["legal-rings", "rings", 960, 160, { pal: "brand", cx: 0.82, n: 28 }, 62],
 ];
