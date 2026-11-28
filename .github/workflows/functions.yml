@@ -32,16 +32,28 @@ jobs:
       - name: Stop if the token isn't set
         run: |
           if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "Add the SUPABASE_ACCESS_TOKEN secret first."; exit 1; fi
+      # Looking up "latest" without a token shares GitHub's small anonymous limit with every runner on the same
+      # machine and failed with "rate limit exceeded" (Nov 28). The run's own token gives it the repo's own limit.
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with:
+          version: latest
+          github-token: ${{ github.token }}
       - name: Deploy
         run: |
           LIST="${{ github.event.inputs.only }}"
           [ -z "$LIST" ] && LIST="$SAFE"
+          FAILED=""
           for f in $LIST; do
             # On a push only the safe list deploys. A held-back function deploys only when named on purpose (manual run).
             if [ -z "${{ github.event.inputs.only }}" ]; then case " $SAFE " in *" $f "*) ;; *) echo "Skipping $f: not on the safe list"; continue;; esac; fi
             echo "::group::$f"
-            supabase functions deploy "$f" --project-ref "$PROJECT" --no-verify-jwt --use-api --yes
+            # Supabase sometimes answers a timeout or a 500 that clears on its own: try again up to 2 more times, 15s apart.
+            ok=""
+            for attempt in 1 2 3; do
+              if supabase functions deploy "$f" --project-ref "$PROJECT" --no-verify-jwt --use-api --yes; then ok=1; break; fi
+              if [ "$attempt" -lt 3 ]; then echo "Deploy of $f failed (try $attempt of 3); retrying in 15s"; sleep 15; fi
+            done
+            [ -z "$ok" ] && FAILED="$FAILED $f"
             echo "::endgroup::"
           done
+          if [ -n "$FAILED" ]; then echo "::error::Still failing after 3 tries:$FAILED"; exit 1; fi
