@@ -31,6 +31,14 @@
     if (w.length < 2) return "<em>" + esc(n) + "</em>";
     return esc(w.slice(0, -1).join(" ")) + " <em>" + esc(w[w.length - 1]) + "</em>";
   }
+  // Wide flyers get a wider card so nothing is cropped. Tall and square ones keep the poster width.
+  function fitFlyers(root, card) {
+    root.querySelectorAll(".pic img").forEach(function (img) {
+      var fit = function () { if (img.naturalWidth > img.naturalHeight * 1.15) img.closest(card).classList.add("wide"); img.parentNode.classList.add("in"); };
+      if (img.complete && img.naturalWidth) fit(); else img.addEventListener("load", fit);
+      img.addEventListener("error", function () { img.parentNode.classList.add("in"); });
+    });
+  }
   function draw(a) {
     A = a;
     document.title = a.name + " · Subduction";
@@ -46,10 +54,13 @@
       $("showsn").textContent = a.shows.length > 1 ? a.shows.length + " upcoming" : "Next up";
       $("showrail").innerHTML = a.shows.map(function (x) {
         var line = [when(x.when), x.city].filter(Boolean).join(" · ");
-        return '<a class="ap-fly" href="' + esc(x.url) + '"><span class="ap-fi' + (x.image ? "" : " none") + '"' + bg(x.image) + ">" +
-          (x.image ? "" : "<b>" + esc(x.name) + "</b>") + '<em>' + esc(when(x.when)) + "</em></span>" +
+        // The flyer shows whole at its own shape (tall poster or wide banner), with a soft glow of itself behind it.
+        var art = x.image ? '<span class="ap-fi pic" style="--g:url(\'' + esc(String(x.image).replace(/'/g, "%27")) + '\')"><img src="' + esc(x.image) + '" alt="' + esc(x.name) + ' flyer" decoding="async"></span>'
+          : '<span class="ap-fi none"><b>' + esc(x.name) + "</b><em>" + esc(when(x.when)) + "</em></span>";
+        return '<a class="ap-fly" href="' + esc(x.url) + '">' + art +
           '<span class="ap-fm"><b>' + esc(x.name) + "</b><small>" + esc(line) + '</small></span><span class="ap-tix">Tickets</span></a>';
       }).join("");
+      fitFlyers($("showrail"), ".ap-fly");
       $("showdots").innerHTML = a.shows.length > 1 ? a.shows.map(function (_, i) { return "<i" + (i ? "" : ' class="on"') + "></i>"; }).join("") : "";
       $("shows").hidden = false;
     }

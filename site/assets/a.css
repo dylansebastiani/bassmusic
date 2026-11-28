@@ -43,9 +43,17 @@ a{color:inherit}
 .ap-rail::-webkit-scrollbar{display:none}
 .ap-rail>*{scroll-snap-align:start;flex:none}
 /* show flyers */
-.ap-fly{width:min(78%,360px);text-decoration:none;display:flex;flex-direction:column}
+.ap-fly{width:min(74%,330px);text-decoration:none;display:flex;flex-direction:column}
+.ap-fly.wide{width:min(90%,480px)}
 .ap-fly:only-child{width:100%;max-width:440px}
+.ap-fly.wide:only-child{max-width:560px}
+#showrail{align-items:flex-start;padding-top:10px;padding-bottom:16px}
 .ap-fi{position:relative;display:block;aspect-ratio:4/5;border-radius:var(--r);background:#111 center/cover no-repeat;overflow:hidden;box-shadow:0 10px 30px -14px rgba(0,0,0,.8)}
+/* a real flyer: shown whole, its own shape, a blurred glow of the same art behind it */
+.ap-fi.pic{aspect-ratio:auto;background:none;overflow:visible;box-shadow:none;isolation:isolate}
+.ap-fi.pic:before{content:"";position:absolute;inset:6% 4% -4%;z-index:-1;background-image:var(--g);background-size:cover;background-position:center;filter:blur(26px) saturate(1.4);opacity:0;transition:opacity .4s}
+.ap-fi.pic img{display:block;width:100%;height:auto;min-height:120px;border-radius:var(--r);background:#111;opacity:0;transition:opacity .3s}
+.ap-fi.pic.in img{opacity:1}.ap-fi.pic.in:before{opacity:.55}
 .ap-fi.none{background:#000 url(art/artist-stage.webp) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
 .ap-fi.none b{font:400 clamp(40px,11vw,60px)/.9 var(--disp);text-transform:uppercase;text-shadow:0 2px 24px rgba(0,0,0,.6)}
 .ap-fi em{position:absolute;left:12px;top:12px;font:700 12px/1 var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:7px 10px;border-radius:99px}
