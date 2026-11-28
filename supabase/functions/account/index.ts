@@ -20,7 +20,7 @@ import { ipFromHeaders } from "../_shared/client_ip.mjs";
 import { CONFIG } from "../_shared/config.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import QRCode from "npm:qrcode@1.5.4";
-import { slugify, freeSlug, publicBookings } from "../artist-page/page.mjs";
+import { slugify, freeSlug, publicBookings, isToftu } from "../artist-page/page.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SITE = (Deno.env.get("SITE_URL") || "https://subduction.art").replace(/\/$/, "");
@@ -180,11 +180,20 @@ function lookFor(ev: any, co: any): Look {
 async function artistHome(email: string, invites: any[], limited: boolean) {
   const claimed = invites.filter((i) => i.claimed_at);
   if (!claimed.length) return { artist_page: null, artist_tracks: [], artist_fans: null };
-  // The page address: find it, or make it from their artist name.
+  const ids = claimed.map((i) => i.id), evIds = [...new Set(claimed.map((i) => i.event_id))];
+  const [{ data: full }, { data: evs }, { data: ns }] = await Promise.all([
+    db.from("artist_invites").select("id,event_id,name,claimed_at,revoked_at,profile_hidden").in("id", ids),
+    db.from("events").select("id,slug,name,review_status,is_public,is_active,page_published_at").in("id", evIds),
+    db.from("ticket_nights").select("event_id,lineup,lineup_full").in("event_id", evIds),
+  ]);
+  const events: Record<string, any> = {}; (evs || []).forEach((e) => { events[e.id] = e; });
+  const nightsByEvent: Record<string, any[]> = {}; (ns || []).forEach((n) => { (nightsByEvent[n.event_id] ||= []).push(n); });
+  // T.O.F.T.U. passes alone never create an artist page.
+  const eligible = claimed.filter((i) => events[i.event_id] && !isToftu(events[i.event_id]));
   let { data: pg, error: pgErr } = await db.from("artist_pages").select("slug,hidden").ilike("email", likeExact(email)).maybeSingle();
   if (pgErr) throw new Error(pgErr.message);
-  if (!pg) {
-    const base = slugify(claimed[0].name);
+  if (!pg && eligible.length) {
+    const base = slugify(eligible[0].name);
     for (let tries = 0; tries < 3 && !pg; tries++) {
       const { data: taken } = await db.from("artist_pages").select("slug").ilike("slug", likeExact(base) + "%").limit(500);
       const slug = freeSlug(base, (taken || []).map((t) => t.slug));
@@ -193,15 +202,7 @@ async function artistHome(email: string, invites: any[], limited: boolean) {
       else pg = (await db.from("artist_pages").select("slug,hidden").ilike("email", likeExact(email)).maybeSingle()).data;
     }
   }
-  // Live = the same rule the public page uses (on a published lineup of an approved show, not hidden, not secret).
-  const ids = claimed.map((i) => i.id), evIds = [...new Set(claimed.map((i) => i.event_id))];
-  const [{ data: full }, { data: evs }, { data: ns }] = await Promise.all([
-    db.from("artist_invites").select("id,event_id,name,claimed_at,revoked_at,profile_hidden").in("id", ids),
-    db.from("events").select("id,name,review_status").in("id", evIds),
-    db.from("ticket_nights").select("event_id,lineup,lineup_full").in("event_id", evIds),
-  ]);
-  const events: Record<string, any> = {}; (evs || []).forEach((e) => { events[e.id] = e; });
-  const nightsByEvent: Record<string, any[]> = {}; (ns || []).forEach((n) => { (nightsByEvent[n.event_id] ||= []).push(n); });
+  // Live = the same rule the public page uses.
   const live = !!pg && !pg.hidden && publicBookings({ invites: full || [], events, nightsByEvent }).length > 0;
   const artist_page = pg ? { slug: pg.slug, url: `${SITE}/a/${pg.slug}`, live } : null;
   // Every track they've added, on any show, with a share link for the free ones.

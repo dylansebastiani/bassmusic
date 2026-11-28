@@ -34,13 +34,17 @@ export function isSecret(name, nights) {
   return (nights || []).some((night) => (Array.isArray(night.lineup_full) ? night.lineup_full : []).some((a) => a && a.secret && norm(a.name) === n));
 }
 // Which of an artist's bookings may show on their public page. All of these must hold:
-// claimed, not revoked, the artist didn't hide their profile, the show is approved, the act is on that
+// claimed, not revoked, the artist didn't hide their profile, the show is approved, public, active and published, the act is on that
 // show's published lineup, and the act is not marked secret. Anything else stays off the page.
+// T.O.F.T.U. never appears on artist pages: no shows, nights, links, tracks or flyers.
+export const TOFTU_ID = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
+export const isToftu = (ev) => !!ev && (ev.slug === "underground" || ev.id === TOFTU_ID);
 export function publicBookings({ invites, events, nightsByEvent }) {
   return (invites || []).filter((i) => {
     if (!i || i.revoked_at || !i.claimed_at || i.profile_hidden) return false;
     const ev = events[i.event_id];
-    if (!ev || ev.review_status !== "approved") return false;
+    if (!ev || isToftu(ev) || i.event_id === TOFTU_ID) return false;
+    if (ev.review_status !== "approved" || !ev.is_public || !ev.is_active || !ev.page_published_at) return false;
     const nights = nightsByEvent[i.event_id] || [];
     if (isSecret(i.name, nights)) return false;
     return nights.some((n) => onLineup(i.name, n.lineup));
@@ -64,7 +68,7 @@ const LINK_KEYS = ["instagram", "soundcloud", "spotify", "tiktok", "youtube", "w
 // Only https links that were saved cleaned (the pass page and account page already turn handles into links).
 export function publicLinks(raw) {
   const out = {};
-  for (const k of LINK_KEYS) { const v = String((raw || {})[k] || ""); if (/^https:\/\/[^\s"<>]+$/.test(v) && v.length <= 300) out[k] = v; }
+  for (const k of LINK_KEYS) { const v = String((raw || {})[k] || ""); if (/^https:\/\/[^\s"'()<>\\]+$/.test(v) && v.length <= 300) out[k] = v; }
   return out;
 }
 // Where the ticket button goes: the artist's own short link when they have one (so the sale is credited to them).

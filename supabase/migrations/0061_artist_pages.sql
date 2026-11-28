@@ -11,14 +11,17 @@ create table if not exists public.artist_pages (
 create unique index if not exists artist_pages_email_idx on public.artist_pages (lower(email));
 create unique index if not exists artist_pages_slug_idx on public.artist_pages (lower(slug));
 alter table public.artist_pages enable row level security;
+revoke all on table public.artist_pages from anon, authenticated, public;
 
 -- Every artist who has claimed a pass gets an address now, from the artist name on their latest booking.
 -- Same rule as the code: lowercase, letters and numbers, dashes between words, -2 / -3 when a name is taken.
 -- A page only shows once the artist is on a published lineup, so making the address early reveals nothing.
 with src as (
   select distinct on (lower(email)) lower(email) as email, name
-  from public.artist_invites
-  where revoked_at is null and claimed_at is not null and email is not null and email <> ''
+  from public.artist_invites ai
+  where not exists (select 1 from public.events e where e.id = ai.event_id and (e.slug = 'underground' or e.id = '63b511f3-d838-404f-9c2e-5d4b98fbf013'))
+    and ai.event_id <> '63b511f3-d838-404f-9c2e-5d4b98fbf013'
+    and revoked_at is null and claimed_at is not null and email is not null and email <> ''
   order by lower(email), created_at desc
 ), base as (
   select email,

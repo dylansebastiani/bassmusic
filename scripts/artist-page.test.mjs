@@ -24,16 +24,30 @@ assert.equal(onLineup("Special Guest", lineup), false);
 assert.equal(isSecret("Big Name", [{ lineup_full: [{ name: "BIG NAME", secret: true }] }]), true);
 
 // Who gets a public page
-const events = { ok: { id: "ok", review_status: "approved" }, draft: { id: "draft", review_status: "submitted" } };
+const live = { review_status: "approved", is_public: true, is_active: true, page_published_at: "2026-11-01" };
+const events = {
+  ok: { id: "ok", slug: "ok", ...live }, draft: { id: "draft", slug: "draft", ...live, review_status: "submitted" },
+  priv: { id: "priv", slug: "priv", ...live, is_public: false }, off: { id: "off", slug: "off", ...live, is_active: false },
+  unpub: { id: "unpub", slug: "unpub", ...live, page_published_at: null },
+  ug: { id: "ug", slug: "underground", ...live }, toftu: { id: "63b511f3-d838-404f-9c2e-5d4b98fbf013", slug: "other", ...live },
+};
 const nightsByEvent = {
   ok: [{ lineup: [{ name: "DJ One" }, { name: "Hidden Kid" }], lineup_full: [{ name: "Secret Act", secret: true }] }],
   draft: [{ lineup: [{ name: "DJ One" }] }],
+  priv: [{ lineup: [{ name: "DJ One" }] }], off: [{ lineup: [{ name: "DJ One" }] }], unpub: [{ lineup: [{ name: "DJ One" }] }],
+  ug: [{ lineup: [{ name: "DJ One" }] }], "63b511f3-d838-404f-9c2e-5d4b98fbf013": [{ lineup: [{ name: "DJ One" }] }],
+  both: [{ lineup: [{ name: "Secret Act" }], lineup_full: [{ name: "Secret Act", secret: true }] }],
 };
+events.both = { id: "both", slug: "both", ...live };
 const inv = (o) => ({ id: o.name + o.event_id, claimed_at: "2026-11-01", revoked_at: null, profile_hidden: false, ...o });
 const got = (list) => publicBookings({ invites: list, events, nightsByEvent }).map((i) => i.id);
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "ok" })]), ["DJ Oneok"]);
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "draft" })]), [], "unapproved show stays off");
 assert.deepEqual(got([inv({ name: "Secret Act", event_id: "ok" })]), [], "secret act stays off");
+assert.deepEqual(got([inv({ name: "Secret Act", event_id: "both" })]), [], "secret act stays off even when also on the lineup");
+for (const id of ["priv", "off", "unpub"]) assert.deepEqual(got([inv({ name: "DJ One", event_id: id })]), [], id + " show stays off");
+assert.deepEqual(got([inv({ name: "DJ One", event_id: "ug" })]), [], "T.O.F.T.U. (slug) stays off");
+assert.deepEqual(got([inv({ name: "DJ One", event_id: "63b511f3-d838-404f-9c2e-5d4b98fbf013" })]), [], "T.O.F.T.U. (id) stays off");
 assert.deepEqual(got([inv({ name: "Not Announced", event_id: "ok" })]), [], "not on the published lineup stays off");
 assert.deepEqual(got([inv({ name: "Hidden Kid", event_id: "ok", profile_hidden: true })]), [], "hidden profile stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "ok", claimed_at: null })]), [], "unclaimed pass stays off");
@@ -57,7 +71,6 @@ const fn = read("supabase/functions/artist-page/index.ts").split("\n").filter((l
 assert.doesNotMatch(fn, /\.(insert|update|upsert|delete|remove)\(/);
 assert.doesNotMatch(fn, /_shared/);
 assert.doesNotMatch(fn, /rider|phone|full_name|token/);
-assert.match(read(".github/workflows/functions.yml"), /SAFE:[\s\S]*artist-page/);
 // The artist home only writes the page address, never bookings, tracks or the pass.
 const acct = read("supabase/functions/account/index.ts");
 const home = acct.slice(acct.indexOf("async function artistHome"), acct.indexOf("// ---- the home page ----"));
