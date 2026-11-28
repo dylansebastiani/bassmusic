@@ -349,64 +349,132 @@
   // ---------- the 5 show questions (one per screen) ----------
   function isoDate(iso) { return iso ? new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Chicago" }) : ""; }
   function isoTime(iso) { return iso ? new Date(iso).toLocaleTimeString("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit" }) : ""; }
+  // A new show starts from the crew's last one: same venue, city, age and door times. Most crews run the same room.
   function startDraft(id) {
     var s = id === "new" ? null : showById(id);
     if (draft && draft.id === (s ? s.id : "new")) return;
+    var last = s ? null : firstShow();
+    var tiersOf = function (t) { return t.tiers.map(function (r) { return { name: r.name, price: (r.price_cents / 100).toFixed(2).replace(/\.00$/, ""), qty: r.qty }; }); };
     draft = s ? { id: s.id, name: s.name, city: s.city || "", venue: s.venue || "", secret: s.secret, reveal_date: isoDate(s.reveal_at), age: s.age || "",
+      secret_venue: s.secret_venue || "", secret_address: s.secret_address || "",
       nights: s.nights.map(function (n) { return { date: isoDate(n.starts_at), doors: isoTime(n.starts_at), ends: isoTime(n.ends_at) }; }),
-      tickets: s.tickets.map(function (t) { return { name: t.name, nights: t.nights, tiers: t.tiers.map(function (r) { return { name: r.name, price: (r.price_cents / 100).toFixed(2).replace(/\.00$/, ""), qty: r.qty }; }) }; }) }
-      : { id: "new", name: "", city: "", venue: "", secret: false, reveal_date: "", age: "", nights: [{ date: "", doors: "21:00", ends: "02:00" }], tickets: [] };
+      tickets: s.tickets.map(function (t) { return { name: t.name, nights: t.nights, tiers: tiersOf(t) }; }) }
+      : { id: "new", name: "", city: last ? last.city || "" : "", venue: last && !last.secret ? last.venue || "" : "", secret: false, reveal_date: "", age: last ? last.age || "" : "",
+        secret_venue: "", secret_address: "",
+        nights: [{ date: "", doors: last && last.nights[0] ? isoTime(last.nights[0].starts_at) : "21:00", ends: last && last.nights[0] && last.nights[0].ends_at ? isoTime(last.nights[0].ends_at) : "02:00" }], tickets: [] };
+  }
+  // Cities with a Subduction city page. Typing "peoria" becomes "Peoria, IL" so the show lands on the right page and alerts.
+  var CITY_LIST = null;
+  function cities() {
+    if (CITY_LIST) return Promise.resolve(CITY_LIST);
+    return fetch("/assets/cities.json").then(function (r) { return r.ok ? r.json() : []; }).then(function (l) { CITY_LIST = (l || []).map(function (x) { return x[1]; }); return CITY_LIST; }).catch(function () { CITY_LIST = []; return CITY_LIST; });
+  }
+  function tidyCity(v) {
+    var t = String(v || "").replace(/\s+/g, " ").trim();
+    if (!t) return { city: "" };
+    var m = t.match(/^(.+?)\s*,\s*([A-Za-z]{2})$/);
+    if (m) return { city: m[1].replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + ", " + m[2].toUpperCase() };
+    var hits = (CITY_LIST || []).filter(function (c) { return c.toLowerCase().indexOf(t.toLowerCase() + ",") === 0; });
+    if (hits.length === 1) return { city: hits[0] };
+    if (hits.length > 1) return { city: t, error: "There's more than one " + t + ". Pick one from the list, like " + hits[0] + "." };
+    return { city: t, error: "Add the state, like " + t.replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + ", IL." };
+  }
+  function nextDay(ymd) { if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || "")) return ""; var d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); }
+  function buyerPays(price) {
+    var c = Math.round(Number(price) * 100);
+    if (!(c >= 100) || !window.SubductionFees) return "";
+    return "Buyer pays " + money(SubductionFees.checkoutTotal(c, 1)) + ". You keep " + money(c) + ".";
   }
   function question(id, step) {
     startDraft(id);
     var d = draft, n = +step || 1, body = "";
     var head = top(n > 1 ? "#show/" + id + "/" + (n - 1) : homeHref()) + stepHead(1, "Your show");
-    if (n === 1) body = "<h1>What's the show called?</h1><label for=q>Show name</label><input type=text id=q maxlength=100 value=\"" + esc(d.name) + '" placeholder="e.g. Basement Frequencies Vol. 3">';
-    if (n === 2) body = "<h1>When is it?</h1><p class=lead>One block per night. Times are Central.</p>" + d.nights.map(function (x, i) {
-      return '<div class=night-row><b>Night ' + (i + 1) + '</b><label for="nd' + i + '">Date</label><input type=date id="nd' + i + '" value="' + esc(x.date) + '"><div class=row2><div><label for="no' + i + '">Doors</label><input type=time id="no' + i + '" value="' + esc(x.doors) + '"></div><div><label for="ne' + i + '">Ends</label><input type=time id="ne' + i + '" value="' + esc(x.ends) + '"></div></div>' +
+    var today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    if (n === 1) body = "<h1>Show name</h1><label for=q>What's on the flyer</label><input type=text id=q maxlength=100 value=\"" + esc(d.name) + '" placeholder="e.g. Basement Frequencies Vol. 3">';
+    if (n === 2) body = "<h1>When</h1><p class=lead>Central time. Ending after midnight is fine.</p>" + d.nights.map(function (x, i) {
+      return '<div class=night-row>' + (d.nights.length > 1 ? "<b>Night " + (i + 1) + "</b>" : "") + '<label for="nd' + i + '">Date</label><input type=date id="nd' + i + '" min="' + today + '" value="' + esc(x.date) + '"><div class=row2><div><label for="no' + i + '">Doors</label><input type=time id="no' + i + '" value="' + esc(x.doors) + '"></div><div><label for="ne' + i + '">Ends</label><input type=time id="ne' + i + '" value="' + esc(x.ends) + '"></div></div>' +
         (d.nights.length > 1 ? '<button type=button class=linkbtn data-rmn="' + i + '">Remove this night</button>' : "") + "</div>"; }).join("") + (d.nights.length < 6 ? "<button type=button class=ghost id=addn>+ Add another night</button>" : "");
-    if (n === 3) body = "<h1>Where?</h1><label for=city>City</label><input type=text id=city value=\"" + esc(d.city) + '" placeholder="Peoria, IL"><label class=toggle><input type=checkbox id=sec' + (d.secret ? " checked" : "") + "> It's a secret location</label>" +
-      '<div id=vbox' + (d.secret ? " hidden" : "") + '><label for=venue>Venue</label><input type=text id=venue value="' + esc(d.venue) + '"></div>' +
-      '<div id=rbox' + (d.secret ? "" : " hidden") + '><label for=rev>Day the address goes out to ticket holders</label><input type=date id=rev value="' + esc(d.reveal_date) + '"><p class=note>Send us the address privately. It never shows on the page.</p></div>';
-    if (n === 4) body = "<h1>Age limit?</h1><div class=choice>" + ["18+", "21+", "All ages"].map(function (a) { return '<button type=button data-age="' + a + '" aria-pressed="' + (d.age === a) + '">' + a + "</button>"; }).join("") + "</div>";
+    if (n === 3) body = "<h1>Where</h1>" +
+      '<div id=vbox' + (d.secret ? " hidden" : "") + '><label for=venue>Venue</label><input type=text id=venue maxlength=120 value="' + esc(d.venue) + '" placeholder="e.g. Sublevel"></div>' +
+      '<label for=city>City</label><input type=text id=city list=citylist autocomplete=off autocapitalize=words value="' + esc(d.city) + '" placeholder="Start typing, like Peoria"><datalist id=citylist></datalist>' +
+      "<label class=toggle><input type=checkbox id=sec" + (d.secret ? " checked" : "") + "> Secret location. Ticket holders get the address by email.</label>" +
+      '<div id=rbox' + (d.secret ? "" : " hidden") + '><label for=svenue>Venue, kept private</label><input type=text id=svenue maxlength=120 value="' + esc(d.secret_venue) + '">' +
+        '<label for=saddr>Street address, kept private</label><input type=text id=saddr maxlength=200 autocomplete=street-address value="' + esc(d.secret_address) + '">' +
+        '<label for=rev>Day the address goes out</label><input type=date id=rev min="' + today + '" value="' + esc(d.reveal_date) + '"><p class=note>Never shows on your page. We email it to every ticket holder at noon that day.</p></div>';
+    if (n === 4) body = "<h1>Age</h1><div class=choice>" + ["18+", "21+", "All ages"].map(function (a) { return '<button type=button data-age="' + a + '" aria-pressed="' + (d.age === a) + '">' + a + "</button>"; }).join("") + "</div>";
     if (n === 5) {
-      if (!d.tickets.length) d.tickets = d.nights.map(function (x, i) { return { name: d.nights.length > 1 ? "Night " + (i + 1) : "General admission", nights: [i], tiers: [{ name: "Early bird", price: "", qty: "" }, { name: "General", price: "", qty: "" }] }; });
-      body = "<h1>Tickets & prices</h1><p class=lead>The price you want per ticket. Fees are added on top for the buyer, so you keep your full price.</p>" + d.tickets.map(function (t, i) {
-        return '<div class=ticket><label for="tn' + i + '">Ticket name</label><input type=text id="tn' + i + '" value="' + esc(t.name) + '">' +
+      if (!d.tickets.length) d.tickets = d.nights.map(function (x, i) { return { name: d.nights.length > 1 ? "Night " + (i + 1) : "General admission", nights: [i], tiers: [{ name: "General", price: "", qty: "" }] }; });
+      body = "<h1>Tickets</h1><p class=lead>Set the price you want. The buyer pays the fee on top.</p>" + d.tickets.map(function (t, i) {
+        var many = t.tiers.length > 1;
+        return '<div class=ticket><label for="tn' + i + '">Ticket name</label><input type=text id="tn' + i + '" maxlength=60 value="' + esc(t.name) + '">' +
           (d.nights.length > 1 ? '<label>Good for</label><div class=nights>' + d.nights.map(function (x, j) { return '<button type=button data-tn="' + i + '" data-nn="' + j + '" aria-pressed="' + (t.nights.indexOf(j) >= 0) + '">Night ' + (j + 1) + "</button>"; }).join("") + "</div>" : "") +
-          t.tiers.map(function (r, k) { return '<div class=row3><div><label for="rn' + i + "-" + k + '">Price level</label><input type=text id="rn' + i + "-" + k + '" value="' + esc(r.name) + '"></div><div><label for="rp' + i + "-" + k + '">Price $</label><input type=number inputmode=decimal min=1 step=0.01 id="rp' + i + "-" + k + '" value="' + esc(r.price) + '"></div><div><label for="rq' + i + "-" + k + '">How many</label><input type=number inputmode=numeric min=1 id="rq' + i + "-" + k + '" value="' + esc(r.qty) + '"></div></div>'; }).join("") +
-          '<button type=button class=linkbtn data-addt="' + i + '">+ Another price level</button>' + (d.tickets.length > 1 ? ' &nbsp; <button type=button class=linkbtn data-rmt="' + i + '">Remove this ticket</button>' : "") + "</div>"; }).join("") +
-        '<button type=button class=ghost id=addt>+ Add a ticket' + (d.nights.length > 1 ? " (like an all-nights pass)" : "") + "</button>";
+          (many ? "<p class=note>Prices sell in this order. When one sells out, the next one starts.</p>" : "") +
+          t.tiers.map(function (r, k) { var key = i + "-" + k;
+            return '<div class="tier' + (many ? " many" : "") + '">' +
+              (many ? '<label for="rn' + key + '">Price name</label><input type=text id="rn' + key + '" maxlength=40 value="' + esc(r.name) + '" placeholder="e.g. Early bird">' : "") +
+              '<div class=row2><div><label for="rp' + key + '">Price $</label><input type=number inputmode=decimal min=1 step=0.01 id="rp' + key + '" data-fee="' + key + '" value="' + esc(r.price) + '"></div>' +
+              '<div><label for="rq' + key + '">How many</label><input type=number inputmode=numeric min=1 id="rq' + key + '" value="' + esc(r.qty) + '"></div></div>' +
+              '<small class=fee id="fee' + key + '">' + buyerPays(r.price) + "</small>" +
+              (many ? '<button type=button class=linkbtn data-rmp="' + key + '">Remove this price</button>' : "") + "</div>"; }).join("") +
+          (t.tiers.length < 6 ? '<button type=button class=linkbtn data-addt="' + i + '">+ Add a price, like early bird</button>' : "") +
+          (d.tickets.length > 1 ? '<button type=button class=linkbtn data-rmt="' + i + '">Remove this ticket</button>' : "") + "</div>"; }).join("") +
+        '<button type=button class=ghost id=addt>+ Add a ticket' + (d.nights.length > 1 ? ", like an all-nights pass" : ", like VIP") + "</button>";
     }
     app.innerHTML = head + body + '<button class=btn type=button id=next>' + (n < 5 ? "Next" : "Save show") + '</button><p class=msg role=status></p>';
     wireTop();
+    if (n === 3) cities().then(function (l) { var dl = document.getElementById("citylist"); if (dl) dl.innerHTML = l.map(function (c) { return '<option value="' + esc(c) + '">'; }).join(""); });
+    app.querySelectorAll("[data-fee]").forEach(function (el) { el.oninput = function () { var f = document.getElementById("fee" + el.getAttribute("data-fee")); if (f) f.textContent = buyerPays(el.value); }; });
     function collect() {
       var v = function (i) { var el = document.getElementById(i); return el ? el.value : ""; };
       if (n === 1) d.name = v("q").trim();
       if (n === 2) d.nights = d.nights.map(function (x, i) { return { date: v("nd" + i), doors: v("no" + i), ends: v("ne" + i) }; });
-      if (n === 3) { d.city = v("city"); d.secret = document.getElementById("sec").checked; d.venue = v("venue"); d.reveal_date = v("rev"); }
-      if (n === 5) d.tickets.forEach(function (t, i) { t.name = v("tn" + i); t.tiers.forEach(function (r, k) { r.name = v("rn" + i + "-" + k); r.price = v("rp" + i + "-" + k); r.qty = v("rq" + i + "-" + k); }); });
+      if (n === 3) { d.city = v("city"); d.secret = document.getElementById("sec").checked; d.venue = v("venue"); d.reveal_date = v("rev"); d.secret_venue = v("svenue"); d.secret_address = v("saddr"); }
+      if (n === 5) d.tickets.forEach(function (t, i) { t.name = v("tn" + i); t.tiers.forEach(function (r, k) { var key = i + "-" + k; if (document.getElementById("rn" + key)) r.name = v("rn" + key); r.price = v("rp" + key); r.qty = v("rq" + key); }); });
     }
     app.onclick = function (e) {
       var el = e.target.closest("button"); if (!el) return;
-      if (el.id === "addn") { collect(); var last = d.nights[d.nights.length - 1] || {}; d.nights.push({ date: "", doors: last.doors || "21:00", ends: last.ends || "02:00" }); question(id, n); }
+      if (el.id === "addn") { collect(); var last = d.nights[d.nights.length - 1] || {}; d.nights.push({ date: nextDay(last.date), doors: last.doors || "21:00", ends: last.ends || "02:00" }); question(id, n); }
       else if (el.hasAttribute("data-rmn")) { collect(); d.nights.splice(+el.getAttribute("data-rmn"), 1); d.tickets = []; question(id, n); }
       else if (el.hasAttribute("data-age")) { d.age = el.getAttribute("data-age"); app.querySelectorAll("[data-age]").forEach(function (b) { b.setAttribute("aria-pressed", b === el); }); }
       else if (el.hasAttribute("data-tn")) { collect(); var t = d.tickets[+el.getAttribute("data-tn")], j = +el.getAttribute("data-nn"), at = t.nights.indexOf(j); if (at >= 0) { if (t.nights.length > 1) t.nights.splice(at, 1); } else t.nights.push(j); t.nights.sort(); question(id, n); }
-      else if (el.hasAttribute("data-addt")) { collect(); d.tickets[+el.getAttribute("data-addt")].tiers.push({ name: "", price: "", qty: "" }); question(id, n); }
+      else if (el.hasAttribute("data-addt")) {
+        // An extra price goes first and is named Early bird: prices sell top to bottom, and early bird is the usual one.
+        collect(); var tt = d.tickets[+el.getAttribute("data-addt")];
+        if (tt.tiers.length === 1) tt.tiers.unshift({ name: "Early bird", price: "", qty: "" }); else tt.tiers.push({ name: "", price: "", qty: "" });
+        question(id, n);
+      }
+      else if (el.hasAttribute("data-rmp")) { collect(); var p = el.getAttribute("data-rmp").split("-"), tk = d.tickets[+p[0]]; tk.tiers.splice(+p[1], 1); if (tk.tiers.length === 1 && !tk.tiers[0].name) tk.tiers[0].name = "General"; question(id, n); }
       else if (el.hasAttribute("data-rmt")) { collect(); d.tickets.splice(+el.getAttribute("data-rmt"), 1); question(id, n); }
       else if (el.id === "addt") { collect(); d.tickets.push({ name: d.nights.length > 1 ? "All-nights pass" : "VIP", nights: d.nights.map(function (x, i) { return i; }), tiers: [{ name: "General", price: "", qty: "" }] }); question(id, n); }
     };
     var sec = document.getElementById("sec"); if (sec) sec.onchange = function () { document.getElementById("vbox").hidden = sec.checked; document.getElementById("rbox").hidden = !sec.checked; };
+    var cityIn = document.getElementById("city"); if (cityIn) cityIn.onblur = function () { cities().then(function () { var c = tidyCity(cityIn.value); if (!c.error) cityIn.value = c.city; }); };
     document.getElementById("next").onclick = function () {
       collect();
       if (n === 1 && !d.name) return say("Give it a name.", true);
       if (n === 2 && d.nights.some(function (x) { return !x.date || !x.doors; })) return say("Every night needs a date and a doors time.", true);
-      if (n === 3 && !d.city.trim()) return say("Which city?", true);
+      if (n === 3) {
+        var btn = this;
+        return cities().then(function () {
+          var c = tidyCity(d.city);
+          if (!c.city) return say("Add the city.", true);
+          if (c.error) return say(c.error, true);
+          d.city = c.city; var ci = document.getElementById("city"); if (ci) ci.value = c.city;
+          if (d.secret && !d.reveal_date) return say("Pick the day the address goes out.", true);
+          if (!d.secret && !d.venue.trim()) return say("Add the venue, or turn on secret location.", true);
+          btn.disabled = true; go("#show/" + id + "/4");
+        });
+      }
       if (n === 4 && !d.age) return say("Pick one.", true);
+      if (n === 5) {
+        var half = d.tickets.some(function (t) { return t.tiers.some(function (r) { return !!r.price !== !!r.qty; }); });
+        if (half) return say("Each price needs a dollar amount and how many.", true);
+        if (d.tickets.some(function (t) { return !t.tiers.some(function (r) { return r.price && r.qty; }); })) return say("Each ticket needs a price and how many.", true);
+      }
       if (n < 5) return go("#show/" + id + "/" + (n + 1));
       say("Saving…");
       var details = { name: d.name, city: d.city, venue: d.venue, secret: d.secret, reveal_date: d.reveal_date, age: d.age, nights: d.nights,
+        secret_venue: d.secret ? d.secret_venue : "", secret_address: d.secret ? d.secret_address : "",
         tickets: d.tickets.map(function (t) { return { name: t.name, nights: t.nights, tiers: t.tiers.filter(function (r) { return r.price && r.qty; }) }; }) };
       call("show-save", id === "new" ? { company: company().id, details: details } : { show: id, details: details })
         .then(function (r) { draft = null; return load().then(function () { go("#art/" + r.show.id); }); }).catch(function (x) { say(x.message, true); });
