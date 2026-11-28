@@ -1,7 +1,7 @@
 // Artist pages (/a/<name>): the rules for who gets a live page, plus guards that keep the function read-only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { slugify, freeSlug, onLineup, isSecret, publicBookings, TOFTU_ID, upcoming, pickProfile, publicLinks, ticketLink, SLUG_RE } from "../supabase/functions/artist-page/page.mjs";
+import { slugify, freeSlug, onLineup, isSecret, publicBookings, TOFTU_ID, showFor, publicFlyer, upcoming, pickProfile, publicLinks, ticketLink, SLUG_RE } from "../supabase/functions/artist-page/page.mjs";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
@@ -28,12 +28,14 @@ const pub = { review_status: "approved", is_public: true, is_active: true, page_
 const events = { ok: { id: "ok", ...pub }, draft: { id: "draft", ...pub, review_status: "submitted" },
   private: { id: "private", ...pub, is_public: false }, inactive: { id: "inactive", ...pub, is_active: false },
   unpublished: { id: "unpublished", ...pub, page_published_at: null }, slugtoftu: { id: "slugtoftu", ...pub, slug: "underground" },
-  [TOFTU_ID]: { id: TOFTU_ID, ...pub, slug: "t-o-f-t-u" } };
+  [TOFTU_ID]: { id: TOFTU_ID, ...pub, slug: "t-o-f-t-u" },
+  tunpub: { id: "tunpub", ...pub, slug: "underground", page_published_at: null } };
 const nightsByEvent = {
   // "Secret Act" is on the published lineup too, so only the secret rule keeps it off.
   ok: [{ lineup: [{ name: "DJ One" }, { name: "Hidden Kid" }, { name: "Secret Act" }], lineup_full: [{ name: "Secret Act", secret: true }] }],
   draft: [{ lineup: [{ name: "DJ One" }] }], private: [{ lineup: [{ name: "DJ One" }] }], inactive: [{ lineup: [{ name: "DJ One" }] }],
-  unpublished: [{ lineup: [{ name: "DJ One" }] }], slugtoftu: [{ lineup: [{ name: "DJ One" }] }], [TOFTU_ID]: [{ lineup: [{ name: "DJ One" }] }],
+  unpublished: [{ lineup: [{ name: "DJ One" }] }], slugtoftu: [{ lineup: [{ name: "DJ One" }] }], [TOFTU_ID]: [{ lineup: [{ name: "DJ One" }, { name: "Secret Act" }], lineup_full: [{ name: "Secret Act", secret: true }] }],
+  tunpub: [{ lineup: [{ name: "DJ One" }] }],
 };
 const inv = (o) => ({ id: o.name + o.event_id, claimed_at: "2026-11-01", revoked_at: null, profile_hidden: false, ...o });
 const got = (list) => publicBookings({ invites: list, events, nightsByEvent }).map((i) => i.id);
@@ -43,12 +45,33 @@ assert.deepEqual(got([inv({ name: "Secret Act", event_id: "ok" })]), [], "secret
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "private" })]), [], "private show stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "inactive" })]), [], "inactive show stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "unpublished" })]), [], "show without a published page stays off");
-assert.deepEqual(got([inv({ name: "DJ One", event_id: TOFTU_ID })]), [], "T.O.F.T.U. (by id) stays off");
-assert.deepEqual(got([inv({ name: "DJ One", event_id: "slugtoftu" })]), [], "T.O.F.T.U. (by slug underground) stays off");
+assert.deepEqual(got([inv({ name: "DJ One", event_id: TOFTU_ID })]), ["DJ One" + TOFTU_ID], "T.O.F.T.U. lineup act is listed");
+assert.deepEqual(got([inv({ name: "DJ One", event_id: "slugtoftu" })]), ["DJ Oneslugtoftu"], "T.O.F.T.U. by slug is listed for lineup acts");
+assert.deepEqual(got([inv({ name: "Secret Act", event_id: TOFTU_ID })]), [], "T.O.F.T.U. secret act stays off");
+assert.deepEqual(got([inv({ name: "Not Announced", event_id: TOFTU_ID })]), [], "T.O.F.T.U. act not on its lineup stays off");
+assert.deepEqual(got([inv({ name: "DJ One", event_id: "tunpub" })]), [], "unpublished T.O.F.T.U. stays off");
 assert.deepEqual(got([inv({ name: "Not Announced", event_id: "ok" })]), [], "not on the published lineup stays off");
 assert.deepEqual(got([inv({ name: "Hidden Kid", event_id: "ok", profile_hidden: true })]), [], "hidden profile stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "ok", claimed_at: null })]), [], "unclaimed pass stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "ok", revoked_at: "2026-11-02" })]), [], "revoked booking stays off");
+
+// The T.O.F.T.U. card carries only name, city, dates, the /underground/ link and a public poster.
+const tev = { ...events[TOFTU_ID], city: "Peoria", poster_url: "https://cdn.example.com/p.jpg", share_url: "https://x.example.com/s.jpg", hub_image: "https://x.example.com/h.jpg",
+  location_secret: "123 Secret St", address: "123 Secret St", company_id: "co" };
+const tnights = [{ label: "Fri", starts_at: "2027-01-15T02:00:00Z" }, { label: "Sat", starts_at: "2027-01-16T02:00:00Z", lineup: [{ name: "x" }] }];
+const card = showFor("https://s", tev, { sell_ref: "djone" }, tnights, true);
+assert.deepEqual(Object.keys(card).sort(), ["city", "image", "name", "nights", "url", "when"]);
+assert.equal(card.url, "https://s/underground/");
+assert.equal(card.city, "Peoria");
+assert.deepEqual(card.nights, ["Fri", "Sat"]);
+assert.equal(card.image, "https://cdn.example.com/p.jpg");
+assert.doesNotMatch(JSON.stringify(card), /\/go\/|Secret St|x\.example|tickets\.html/);
+assert.equal(showFor("https://s", { ...tev, slug: "underground", id: "other" }, { sell_ref: "djone" }, tnights, false).url, "https://s/underground/", "by slug too");
+for (const bad of ["https://x.supabase.co/storage/v1/object/sign/flyers/a.png?token=abc", "https://x.example.com/a.png?token=1", "https://x.example.com/a.png?X-Amz-Signature=1", "http://x.example.com/a.png", "javascript:alert(1)", "https://x.example.com/a b.png", null])
+  assert.equal(publicFlyer(bad), null, String(bad));
+assert.equal(showFor("https://s", { ...tev, poster_url: "https://x.supabase.co/storage/v1/object/sign/a.png?token=1" }, {}, tnights, false).image, null, "signed poster dropped");
+// Other shows still use the artist's own /go link.
+assert.equal(showFor("https://s", { ...events.ok, slug: "fault-line" }, { sell_ref: "djone" }, tnights, false).url, "https://s/go/djone");
 
 // Upcoming window: until 12 hours after the last night starts
 const now = Date.parse("2027-01-10T10:00:00Z");
@@ -70,9 +93,9 @@ assert.doesNotMatch(fn, /_shared/);
 assert.doesNotMatch(fn, /rider|phone|full_name|token/);
 // artist-page is deployed by hand after 0061, so it stays off the automatic deploy list.
 assert.doesNotMatch(read(".github/workflows/functions.yml"), /artist-page/);
-// T.O.F.T.U. is never read into a page, and no page address is made from a T.O.F.T.U. pass alone.
-assert.match(fn, /TOFTU_ID/);
-assert.doesNotMatch(read("supabase/functions/artist-page/page.mjs"), /\/underground\//);
+// T.O.F.T.U. tracks are never read, and no page address is made from a T.O.F.T.U. pass alone.
+assert.match(fn, /isToftu/);
+assert.doesNotMatch(fn, /location|address|\/go\//);
 const sql = read("supabase/migrations/0061_artist_pages.sql");
 assert.match(sql, /63b511f3-d838-404f-9c2e-5d4b98fbf013/);
 assert.match(sql, /revoke all on table public\.artist_pages from anon, authenticated, public/);

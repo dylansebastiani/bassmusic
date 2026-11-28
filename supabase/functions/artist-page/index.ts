@@ -5,10 +5,11 @@
 // can't disturb the ticketing functions.
 //   GET ?s=<slug>     one page: name, photo, sound, hometown, bio, links, tracks (1-hour stream links), shows with flyers
 //   GET ?a=list       every live page (slug, name, photo) so the site build can give each a real address
+// T.O.F.T.U. shows only as a small listing (name, city, dates, /underground/ link) for acts on its public lineup.
 // A page is live only when the artist is on the published lineup of an approved show, didn't hide their profile,
 // and isn't marked secret. Their rider, legal name, email and phone are never read into the answer.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import { SLUG_RE, TOFTU_ID, publicBookings, pickProfile, publicLinks, upcoming, ticketLink } from "./page.mjs";
+import { SLUG_RE, isToftu, publicBookings, pickProfile, publicLinks, upcoming, showFor } from "./page.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SITE = (Deno.env.get("SITE_URL") || "https://subduction.art").replace(/\/$/, "");
@@ -22,11 +23,10 @@ const INV_COLS = "id,event_id,email,name,claimed_at,revoked_at,profile_hidden,ph
 type Inv = Record<string, any>;
 // Everything the rules need about a set of bookings, in four queries.
 async function context(invites: Inv[]) {
-  // T.O.F.T.U. is never read at all, so nothing from it (flyers, nights, links) can reach a page.
-  const evIds = [...new Set(invites.map((i) => i.event_id).filter((id) => id && id !== TOFTU_ID))];
+  const evIds = [...new Set(invites.map((i) => i.event_id).filter(Boolean))];
   if (!evIds.length) return { events: {}, nightsByEvent: {}, legacy: new Set<string>() };
   const [{ data: evs }, { data: ns }] = await Promise.all([
-    db.from("events").select("id,slug,name,city,review_status,is_public,is_active,page_published_at,company_id,poster_url,share_url,hub_image").in("id", evIds).neq("slug", "underground"),
+    db.from("events").select("id,slug,name,city,review_status,is_public,is_active,page_published_at,company_id,poster_url,share_url,hub_image").in("id", evIds),
     db.from("ticket_nights").select("event_id,label,starts_at,sort,lineup,lineup_full").in("event_id", evIds).order("sort"),
   ]);
   const events: Record<string, any> = {}; (evs || []).forEach((e) => { events[e.id] = e; });
@@ -55,8 +55,10 @@ async function page(slug: string) {
   const name = (acct?.name || bookings[0].name || "").trim();
 
   // Their tracks across every public booking, newest first. Stream links last an hour (same as the show pages).
-  const { data: tr } = await db.from("playlist_tracks").select("id,path,title,artist,free_download,art_path,created_at")
-    .in("invite_id", bookings.map((b) => b.id)).order("created_at", { ascending: false }).limit(40);
+  // T.O.F.T.U. bookings never contribute tracks.
+  const trackIds = bookings.filter((b) => !isToftu((ctx.events as any)[b.event_id])).map((b) => b.id);
+  const { data: tr } = trackIds.length ? await db.from("playlist_tracks").select("id,path,title,artist,free_download,art_path,created_at")
+    .in("invite_id", trackIds).order("created_at", { ascending: false }).limit(40) : { data: [] as any[] };
   const rows = tr || [];
   const [{ data: sAudio }, { data: sArt }] = await Promise.all([
     rows.length ? db.storage.from("playlists").createSignedUrls(rows.map((t) => t.path), 3600) : Promise.resolve({ data: [] as any[] }),
@@ -72,10 +74,7 @@ async function page(slug: string) {
   // Upcoming shows they're on, soonest first, each with their own ticket link.
   const shows = bookings.filter((b) => upcoming(ctx.nightsByEvent[b.event_id])).map((b) => {
     const ev = (ctx.events as any)[b.event_id], nights = (ctx.nightsByEvent as any)[b.event_id] || [];
-    // The show's own flyer for the cover (the same public image its show page and link previews use).
-    const img = [ev.poster_url, ev.share_url, ev.hub_image].find((x) => typeof x === "string" && /^https:\/\/[^\s"'()<>\\]+$/.test(x)) || null;
-    return { name: ev.name, city: ev.city || null, when: nights[0]?.starts_at || null, nights: nights.map((n: any) => n.label), image: img,
-      url: ticketLink(SITE, ev, b.sell_ref, ctx.legacy.has(ev.company_id)) };
+    return showFor(SITE, ev, b, nights, ctx.legacy.has(ev.company_id));
   }).sort((a, b) => String(a.when).localeCompare(String(b.when))).slice(0, 12);
 
   return { slug: pg.slug, url: `${SITE}/a/${pg.slug}`, name, photo_url: photoUrl(prof.photo_path), genre: prof.genre || null, hometown: prof.hometown || null,

@@ -33,18 +33,18 @@ export function isSecret(name, nights) {
   const n = norm(name);
   return (nights || []).some((night) => (Array.isArray(night.lineup_full) ? night.lineup_full : []).some((a) => a && a.secret && norm(a.name) === n));
 }
-// T.O.F.T.U. stays off artist pages completely: no show, link, flyer or pass track from it.
+// T.O.F.T.U. gets a small public listing only (see showFor): name, city, nights and a link to /underground/.
 export const TOFTU_ID = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
 export const isToftu = (ev) => !!ev && (ev.slug === "underground" || ev.id === TOFTU_ID);
 // Is the show public the same way the shows directory treats it: approved, public, active, page published.
-export const showIsPublic = (ev) => !!ev && ev.review_status === "approved" && ev.is_public === true && ev.is_active === true && !!ev.page_published_at && !isToftu(ev);
+export const showIsPublic = (ev) => !!ev && ev.review_status === "approved" && ev.is_public === true && ev.is_active === true && !!ev.page_published_at;
 // Which of an artist's bookings may show on their public page. All of these must hold:
 // claimed, not revoked, the artist didn't hide their profile, the show is public (approved, public, active,
-// published, not T.O.F.T.U.), the act is on that show's published lineup, and the act is not marked secret.
+// published), the act is on that show's published lineup, and the act is not marked secret.
+// T.O.F.T.U. follows the same rules, so only artists on its public lineup get its listing.
 export function publicBookings({ invites, events, nightsByEvent }) {
   return (invites || []).filter((i) => {
     if (!i || i.revoked_at || !i.claimed_at || i.profile_hidden) return false;
-    if (i.event_id === TOFTU_ID) return false;
     const ev = events[i.event_id];
     if (!showIsPublic(ev)) return false;
     const nights = nightsByEvent[i.event_id] || [];
@@ -52,6 +52,8 @@ export function publicBookings({ invites, events, nightsByEvent }) {
     return nights.some((n) => onLineup(i.name, n.lineup));
   });
 }
+// A flyer image is only used when it is a plain public https URL: no query string, nothing signed or tokenized.
+export const publicFlyer = (u) => typeof u === "string" && u.length <= 500 && /^https:\/\/[^\s"'()<>\\?#]+$/.test(u) && !/\/sign\/|token|signature|x-amz/i.test(u) ? u : null;
 // Upcoming = the last night started less than 12 hours ago (same window the fan cards use).
 export function upcoming(nights, now = Date.now()) {
   const n = (nights || []).filter((x) => x && x.starts_at).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
@@ -78,4 +80,12 @@ export function ticketLink(site, ev, sellRef, legacy) {
   if (sellRef && /^[a-z0-9]{1,24}$/.test(sellRef)) return `${site}/go/${sellRef}`;
   if (legacy) return `${site}/tickets.html?e=${ev.slug}`;
   return `${site}/${ev.slug}`;
+}
+// One show card for the public page. T.O.F.T.U. gets only: name, city, dates, a link to /underground/, and its public
+// poster if it has one. Never a /go/ link, location, signed URL or anything from passes, tickets or crew.
+export function showFor(site, ev, booking, nights, legacy) {
+  const when = nights[0]?.starts_at || null, labels = nights.map((n) => n.label);
+  if (isToftu(ev)) return { name: ev.name, city: ev.city || null, when, nights: labels, image: publicFlyer(ev.poster_url), url: `${site}/underground/` };
+  const image = [ev.poster_url, ev.share_url, ev.hub_image].find((x) => typeof x === "string" && /^https:\/\/[^\s"'()<>\\]+$/.test(x)) || null;
+  return { name: ev.name, city: ev.city || null, when, nights: labels, image, url: ticketLink(site, ev, booking.sell_ref, legacy) };
 }
