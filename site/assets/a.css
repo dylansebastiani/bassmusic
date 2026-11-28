@@ -1,77 +1,81 @@
-/* Artist page (/a/<name>): one poster per artist. Void black, bone text, acid green once. Mobile first. */
+/* Artist page (/a/<name>): a show flyer for one artist. Pink and blue lasers behind everything, the photo
+   melts into them, poster type centered. No boxes. Acid green once (the ticket button). Mobile first. */
 :root{--bg:#000;--fg:#F4F1EE;--mute:#9A9490;--chrome:#CFC9C5;--line:#2A2627;--panel:#151515;--hot:#B6FF00;
   --disp:"Anton","Arial Narrow",Impact,sans-serif;--text:"Archivo",system-ui,sans-serif;--mono:"Space Mono",ui-monospace,Menlo,Consolas,monospace;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
-html,body{background:var(--bg)}
-body{color:var(--fg);font:15px/1.55 var(--text);-webkit-text-size-adjust:100%;overflow-x:hidden}
+html{background:var(--bg)}
+body{background:#000 url(art/artist-stage.webp) center top/100% auto no-repeat;color:var(--fg);font:15px/1.55 var(--text);-webkit-text-size-adjust:100%;overflow-x:hidden;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1) 0,rgba(0,0,0,.5) 42%,rgba(0,0,0,.9) 78%);pointer-events:none}
 img{display:block;max-width:100%}
 [hidden]{display:none!important}
 a{color:inherit}
 .ap-top{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;
-  padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));
-  background:linear-gradient(to bottom,rgba(0,0,0,.7),rgba(0,0,0,0))}
+  padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
 .ap-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--fg);line-height:1}
 .ap-brand img{width:26px;height:26px}
 .ap-brand b{font:400 20px/1 var(--disp);text-transform:uppercase;letter-spacing:.08em}
-.ap-share{background:#000;border:1px solid #6C6567;color:var(--fg);font:400 15px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;padding:9px 14px 7px;border-radius:0;cursor:pointer}
+.ap-share{background:rgba(0,0,0,.55);border:1px solid rgba(244,241,238,.5);color:var(--fg);font:400 15px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;padding:9px 14px 7px;border-radius:0;cursor:pointer}
 .ap-share:hover,.ap-share:focus-visible{background:#fff;color:#000;outline:none}
-.ap{max-width:560px;margin:0 auto;padding-bottom:max(28px,env(safe-area-inset-bottom,0px))}
-/* hero: the photo fills a square, the name sits on its bottom edge like a poster */
-.ap-hero{position:relative}
-.ap-photo{position:relative;aspect-ratio:1;background:var(--panel);overflow:hidden}
-.ap-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:contrast(1.08) saturate(.85)}
-.ap-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0,transparent 20%,transparent 48%,rgba(0,0,0,.8) 82%,#000)}
-.ap-photo.art{aspect-ratio:12/5}
-.ap-photo.art img{object-position:50% 50%;filter:none}
-.ap-photo.art:after{background:linear-gradient(180deg,transparent 40%,#000)}
-.ap-name{position:relative;z-index:1;margin-top:-78px;padding:0 16px}
-.ap-photo.art+.ap-name{margin-top:-30px}
-.ap-kick{font:12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--chrome);margin-bottom:8px}
-.ap-name h1{font:400 clamp(56px,17vw,108px)/.86 var(--disp);text-transform:uppercase;letter-spacing:-.005em;word-break:break-word}
+.ap{position:relative;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 70px) 0 max(32px,env(safe-area-inset-bottom,0px))}
+/* hero: the photo fades into the lasers, the name glows under it */
+.ap-photo{position:relative;width:80%;aspect-ratio:1;margin:0 auto;
+  -webkit-mask-image:radial-gradient(ellipse 70% 70% at 50% 45%,#000 55%,transparent 100%);mask-image:radial-gradient(ellipse 70% 70% at 50% 45%,#000 55%,transparent 100%)}
+.ap-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;filter:contrast(1.08) saturate(.9)}
+.ap-photo.art{visibility:hidden;aspect-ratio:2/1}
+.ap-name{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:-40px;padding:0 16px}
+.ap-photo.art+.ap-name{margin-top:0}
+.ap-name h1{font:400 clamp(68px,21vw,128px)/.84 var(--disp);text-transform:uppercase;letter-spacing:-.005em;word-break:break-word;text-shadow:0 0 40px rgba(255,43,214,.35)}
 .ap-name h1 em{font-style:normal;color:var(--hot)}
-.ap-msg{padding:14px 16px 0;color:var(--mute)}
+.ap-kick{order:2;margin-top:14px;font:12px/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fg)}
+.ap-msg{padding:14px 16px 0;color:var(--mute);text-align:center}
 .ap-msg:empty{display:none}
-.ap-h{font:12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0 0 4px}
-/* next show: a ticket stub */
-.ap-show{margin:26px 16px 0;display:grid;gap:12px}
-.ap-stub{border:1px solid var(--line);border-top:3px solid var(--hot);padding:16px 16px 18px;background:#000}
-.ap-stub .k{font:12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--hot)}
-.ap-stub h2{font:400 clamp(30px,9vw,42px)/.95 var(--disp);text-transform:uppercase;margin:10px 0 6px;word-break:break-word}
-.ap-stub .w{font:13px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--chrome)}
-.ap-btn{display:block;margin-top:16px;background:var(--hot);color:#000;text-align:center;text-decoration:none;font:400 22px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;padding:16px 20px 13px;border-radius:0}
+.ap-h{font:12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);text-align:center;margin:0 0 20px}
+/* shows: flyer type, no box */
+.ap-show{margin:44px 24px 0;text-align:center}
+.ap-stub .k{font:12px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--hot)}
+.ap-stub h2{font:400 clamp(40px,12vw,58px)/.92 var(--disp);text-transform:uppercase;margin:10px 0 8px;word-break:break-word}
+.ap-stub .w{font:13px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--chrome)}
+.ap-btn{display:block;margin-top:20px;background:var(--hot);color:#000;text-align:center;text-decoration:none;font:400 22px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;padding:17px 20px 14px;border-radius:0}
 .ap-btn:hover,.ap-btn:focus-visible{background:#fff;outline:none}
-.ap-more{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding:10px 0;text-decoration:none}
+.ap-more{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:14px 0 0;text-decoration:none}
 .ap-more b{font-weight:600}
-.ap-more span{font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
-/* music */
-.ap-music{margin:30px 16px 0}
-.ap-t{display:grid;grid-template-columns:20px 56px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
-.ap-t:first-of-type{border-top:1px solid var(--line)}
-.ap-n{font:12px var(--mono);color:#6C6567}
-.ap-t.on .ap-n{color:var(--hot)}
-.ap-cv{position:relative;width:56px;height:56px;padding:0;border:0;cursor:pointer;background:var(--panel) center/cover;color:#fff}
-.ap-cv i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
-.ap-cv svg{width:22px;height:22px}
-.ap-t.on .ap-cv i{background:rgba(0,0,0,.15)}
+.ap-more span{font:12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+/* music: the newest track big, the rest as quiet rows */
+.ap-music{margin:60px 24px 0}
+.ap-t{display:grid;grid-template-columns:48px 1fr auto;gap:14px;align-items:center;padding:10px 0}
+.ap-n{display:none}
+.ap-cv{position:relative;width:48px;height:48px;padding:0;border:0;cursor:pointer;background:var(--panel) center/cover;color:#fff}
+.ap-cv i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3)}
+.ap-cv svg{width:20px;height:20px}
+.ap-t.on .ap-cv i{background:rgba(0,0,0,.1)}
 .ap-tt{min-width:0}
 .ap-tt b{display:block;font-weight:600;font-size:16px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ap-tt small{display:block;font:11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ap-bar{height:2px;background:var(--line);margin-top:8px}
+.ap-bar{height:2px;background:rgba(244,241,238,.12);margin-top:8px}
 .ap-bar i{display:block;height:100%;width:0;background:var(--fg)}
-.ap-dl{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:52px;color:var(--fg);text-decoration:none;font:11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid #6C6567;padding:8px 6px}
+.ap-t.on .ap-tt b{color:#fff}
+.ap-dl{display:flex;align-items:center;gap:6px;color:var(--fg);text-decoration:none;font:11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:10px 0}
 .ap-dl svg{width:16px;height:16px}
-.ap-dl:hover,.ap-dl:focus-visible{background:#fff;color:#000;outline:none}
-.ap-only{font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#6C6567}
-.ap-bio{margin:28px 16px 0;font-size:16px;color:#d9d4d0;white-space:pre-line;max-width:40ch}
-.ap-links{display:flex;flex-wrap:wrap;gap:4px 8px;margin:22px 10px 0}
+.ap-dl:hover,.ap-dl:focus-visible{color:#fff;text-decoration:underline;outline:none}
+.ap-only{font:11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#6C6567}
+.ap-t:first-child{grid-template-columns:1fr;justify-items:center;text-align:center;padding:0 0 28px}
+.ap-t:first-child .ap-cv{width:74%;height:auto;aspect-ratio:1;box-shadow:0 0 70px rgba(0,229,255,.22),0 0 140px rgba(255,43,214,.14)}
+.ap-t:first-child .ap-cv svg{width:56px;height:56px}
+.ap-t:first-child .ap-tt{width:100%;margin-top:6px}
+.ap-t:first-child .ap-tt b{font:400 clamp(28px,8vw,38px)/1 var(--disp);text-transform:uppercase;white-space:normal}
+.ap-t:first-child .ap-tt small{margin-top:6px}
+.ap-t:first-child .ap-dl{border:1px solid var(--fg);padding:13px 24px 12px;font-size:12px}
+.ap-t:first-child .ap-dl:hover,.ap-t:first-child .ap-dl:focus-visible{background:#fff;color:#000;text-decoration:none}
+.ap-bio{margin:52px auto 0;padding:0 28px;max-width:34ch;text-align:center;font-size:18px;line-height:1.5;color:var(--fg);white-space:pre-line;box-sizing:content-box}
+.ap-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;margin:26px 16px 0}
 .ap-links a{display:flex;align-items:center;justify-content:center;width:48px;height:48px;color:var(--fg)}
 .ap-links a svg{width:24px;height:24px}
 .ap-links a:hover,.ap-links a:focus-visible{color:var(--hot);outline:none}
-.ap-foot{display:flex;flex-wrap:wrap;gap:8px 20px;margin:40px 16px 0;padding-top:16px;border-top:1px solid var(--line)}
+.ap-foot{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 22px;margin:60px 16px 0}
 .ap-foot a{font:12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);text-decoration:none}
 .ap-foot a:hover{color:var(--fg)}
-.ap-gone{padding:120px 16px 0}
-.ap-gone h1{font:400 clamp(48px,14vw,80px)/.9 var(--disp);text-transform:uppercase}
+.ap-gone{padding:90px 24px 0;text-align:center}
+.ap-gone h1{font:400 clamp(56px,16vw,90px)/.9 var(--disp);text-transform:uppercase}
 .ap-gone h1 em{font-style:normal;color:var(--hot)}
-.ap-gone p{color:var(--mute);margin-top:12px}
-@media(min-width:600px){.ap{padding-top:70px}.ap-photo{border:1px solid var(--line)}.ap-name{padding:0 22px}}
+.ap-gone p{color:var(--chrome);margin-top:14px}
+@media(min-width:700px){body{background-size:720px auto}.ap-photo{width:72%}}
