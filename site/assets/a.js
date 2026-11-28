@@ -1,5 +1,5 @@
-/* Artist page (/a/<name>): photo, name, next show with the artist's own ticket link, their music with
-   free downloads, bio and links. Everything comes from the artist-page function. Nothing here signs anyone in. */
+/* Artist page (/a/<name>): photo and name, a row of show flyers you swipe through (each with the artist's own
+   ticket link), a row of tracks you swipe through and play, then bio. A mini player stays at the bottom. Everything comes from the artist-page function. Nothing here signs anyone in. */
 (function () {
   var C = window.STACK || {}, FN = (C.supabaseUrl || "") + "/functions/v1/artist-page";
   var $ = function (id) { return document.getElementById(id); };
@@ -19,7 +19,7 @@
   var A = null, audio = null, playing = -1;
 
   function gone(title, text) {
-    $("ap").innerHTML = '<section class="ap-gone"><h1>' + title + '</h1><p>' + text + '</p><p><a class="ap-btn" href="/shows" style="display:inline-block">Find a show</a></p></section>';
+    $("ap").innerHTML = '<section class="ap-gone"><h1>' + title + '</h1><p>' + text + '</p><p><a class="ap-btn" href="/shows">Find a show</a></p></section>';
     $("ap").removeAttribute("aria-busy");
   }
   if (!slug) return gone("No <em>artist</em>", "This link isn't complete.");
@@ -40,25 +40,33 @@
       var img = $("photoimg"); img.className = ""; img.removeAttribute("width"); img.removeAttribute("height");
       img.alt = a.name; img.src = a.photo_url; $("photo").classList.remove("art");
     } else $("photo").classList.add("art");
-    // Shows: the next one as a ticket stub, any others as one line each.
+    var bg = function (u) { return u ? ' style="background-image:url(\'' + esc(u) + '\')"' : ""; };
+    // Shows: one flyer per show, swipe sideways when there's more than one.
     if (a.shows && a.shows.length) {
-      var s = a.shows[0];
-      var h = '<div class="ap-stub"><div class="k">Next show</div><h2>' + esc(s.name) + '</h2><div class="w">' + esc([when(s.when), s.city].filter(Boolean).join(" · ")) + "</div>" +
-        '<a class="ap-btn" href="' + esc(s.url) + '">Get tickets</a></div>';
-      h += a.shows.slice(1).map(function (x) { return '<a class="ap-more" href="' + esc(x.url) + '"><b>' + esc(x.name) + "</b><span>" + esc([when(x.when), x.city].filter(Boolean).join(" · ")) + "</span></a>"; }).join("");
-      $("shows").innerHTML = h; $("shows").hidden = false;
+      $("showsn").textContent = a.shows.length > 1 ? a.shows.length + " upcoming" : "Next up";
+      $("showrail").innerHTML = a.shows.map(function (x) {
+        var line = [when(x.when), x.city].filter(Boolean).join(" · ");
+        return '<a class="ap-fly" href="' + esc(x.url) + '"><span class="ap-fi' + (x.image ? "" : " none") + '"' + bg(x.image) + ">" +
+          (x.image ? "" : "<b>" + esc(x.name) + "</b>") + '<em>' + esc(when(x.when)) + "</em></span>" +
+          '<span class="ap-fm"><b>' + esc(x.name) + "</b><small>" + esc(line) + '</small></span><span class="ap-tix">Tickets</span></a>';
+      }).join("");
+      $("showdots").innerHTML = a.shows.length > 1 ? a.shows.map(function (_, i) { return "<i" + (i ? "" : ' class="on"') + "></i>"; }).join("") : "";
+      $("shows").hidden = false;
     }
+    // Music: square covers in a row. Tap one to play, the player at the bottom takes over.
     if (a.tracks && a.tracks.length) {
+      var free = a.tracks.filter(function (t) { return t.dl; }).length;
+      $("musicn").textContent = a.tracks.length + (a.tracks.length > 1 ? " tracks" : " track") + (free ? " · " + free + " free" : "");
       $("tracks").innerHTML = a.tracks.map(function (t, i) {
         var mine = String(t.artist || "").toLowerCase() === String(a.name || "").toLowerCase();
-        return '<div class="ap-t" data-i="' + i + '"><span class="ap-n">' + (i < 9 ? "0" : "") + (i + 1) + "</span>" +
-          '<button type="button" class="ap-cv" data-play="' + i + '" aria-label="Play ' + esc(t.title) + '"' + (t.artwork_url ? ' style="background-image:url(\'' + esc(t.artwork_url) + '\')"' : "") + "><i>" + ICON.play + "</i></button>" +
-          '<div class="ap-tt"><b>' + esc(t.title) + "</b>" + (mine ? "" : "<small>" + esc(t.artist) + "</small>") + '<div class="ap-bar"><i></i></div></div>' +
-          (t.dl ? '<a class="ap-dl" href="/t?d=' + encodeURIComponent(t.dl) + '" aria-label="Free download: ' + esc(t.title) + '">' + ICON.dl + "Free</a>" : '<span class="ap-only">Stream</span>') + "</div>";
+        return '<div class="ap-t" data-i="' + i + '"><button type="button" class="ap-cv' + (t.artwork_url ? "" : " none") + '" data-play="' + i + '" aria-label="Play ' + esc(t.title) + '"' + bg(t.artwork_url) + ">" +
+          '<span class="ap-eq" aria-hidden="true"><i></i><i></i><i></i></span><i class="ap-pl">' + ICON.play + "</i></button>" +
+          "<b>" + esc(t.title) + "</b>" + (mine ? "" : "<small>" + esc(t.artist) + "</small>") +
+          (t.dl ? '<a class="ap-dl" href="/t?d=' + encodeURIComponent(t.dl) + '" aria-label="Free download: ' + esc(t.title) + '">' + ICON.dl + "Free download</a>" : '<span class="ap-only">Unreleased</span>') + "</div>";
       }).join("");
       $("music").hidden = false;
     }
-    if (a.bio) { $("bio").textContent = a.bio; $("bio").hidden = false; }
+    if (a.bio) { $("bio").textContent = a.bio; $("about").hidden = false; }
     var links = Object.keys(LABEL).filter(function (k) { return a.links && /^https:\/\//.test(a.links[k] || ""); });
     if (links.length) {
       $("links").innerHTML = links.map(function (k) { return '<a href="' + esc(a.links[k]) + '" target="_blank" rel="noopener nofollow me" aria-label="' + esc(a.name) + " on " + LABEL[k] + '" title="' + LABEL[k] + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + SOCIAL[k] + '" fill="currentColor"/></svg></a>'; }).join("");
@@ -68,28 +76,41 @@
     $("ap").removeAttribute("aria-busy");
   }
 
-  // ---- player: one track at a time, tap the cover to play or pause ----
+  // ---- player: one track at a time. Tap a cover to play or pause, the bar at the bottom follows along ----
   function paint() {
-    document.querySelectorAll(".ap-t").forEach(function (row) {
-      var on = +row.getAttribute("data-i") === playing;
-      row.classList.toggle("on", on);
-      row.querySelector(".ap-cv i").innerHTML = on && audio && !audio.paused ? ICON.pause : ICON.play;
-      if (!on) row.querySelector(".ap-bar i").style.width = "0";
+    var on = audio && !audio.paused;
+    document.querySelectorAll(".ap-t").forEach(function (el) {
+      var me = +el.getAttribute("data-i") === playing;
+      el.classList.toggle("on", me); el.classList.toggle("live", me && !!on);
+      el.querySelector(".ap-pl").innerHTML = me && on ? ICON.pause : ICON.play;
     });
+    if (playing < 0) return;
+    var t = A.tracks[playing];
+    $("player").hidden = false; document.body.classList.add("has-player");
+    $("pcover").style.backgroundImage = t.artwork_url ? "url('" + t.artwork_url.replace(/'/g, "%27") + "')" : "";
+    $("ptitle").textContent = t.title; $("partist").textContent = t.artist || A.name;
+    $("pplay").innerHTML = on ? ICON.pause : ICON.play; $("pplay").setAttribute("aria-label", on ? "Pause" : "Play");
+    if (t.dl) { $("pdl").href = "/t?d=" + encodeURIComponent(t.dl); $("pdl").innerHTML = ICON.dl; $("pdl").hidden = false; } else $("pdl").hidden = true;
   }
   function toggle(i) {
     if (playing === i && audio) { if (audio.paused) audio.play().catch(function () {}); else audio.pause(); return paint(); }
     if (audio) audio.pause();
     document.querySelectorAll("audio").forEach(function (x) { try { x.pause(); } catch (e) {} });
-    var t = A.tracks[i]; playing = i;
+    var t = A.tracks[i]; playing = i; $("pbar").style.width = "0";
     audio = new Audio(t.audio_url); audio.preload = "auto";
-    var bar = document.querySelector('.ap-t[data-i="' + i + '"] .ap-bar i');
-    audio.addEventListener("timeupdate", function () { if (audio.duration) bar.style.width = (100 * audio.currentTime / audio.duration) + "%"; });
-    audio.addEventListener("ended", function () { if (i + 1 < A.tracks.length) toggle(i + 1); else { playing = -1; paint(); } });
+    audio.addEventListener("timeupdate", function () { if (audio.duration) $("pbar").style.width = (100 * audio.currentTime / audio.duration) + "%"; });
+    audio.addEventListener("ended", function () { if (i + 1 < A.tracks.length) toggle(i + 1); else { audio.pause(); paint(); } });
     audio.addEventListener("pause", paint); audio.addEventListener("play", paint);
     audio.play().catch(paint); paint();
   }
   $("tracks").addEventListener("click", function (e) { var b = e.target.closest("[data-play]"); if (b) toggle(+b.getAttribute("data-play")); });
+  $("pplay").addEventListener("click", function () { if (playing >= 0) toggle(playing); });
+  // Dots under the flyers follow the swipe.
+  $("showrail").addEventListener("scroll", function () {
+    var r = $("showrail"), c = r.firstElementChild; if (!c) return;
+    var n = Math.round(r.scrollLeft / (c.offsetWidth + 12));
+    $("showdots").querySelectorAll("i").forEach(function (d, k) { d.classList.toggle("on", k === n); });
+  }, { passive: true });
   $("share").addEventListener("click", function () {
     var url = (A && A.url) || location.href;
     if (navigator.share) return navigator.share({ title: A ? A.name : "Artist", url: url }).catch(function () {});

@@ -3,7 +3,7 @@
 // free downloads, and upcoming shows with their own sell link. It never writes anything, and never touches
 // checkout, tickets, ticket emails, passes, the door or Stripe. Self-contained (no shared imports) so a deploy
 // can't disturb the ticketing functions.
-//   GET ?s=<slug>     one page: name, photo, sound, hometown, bio, links, tracks (1-hour stream links), shows
+//   GET ?s=<slug>     one page: name, photo, sound, hometown, bio, links, tracks (1-hour stream links), shows with flyers
 //   GET ?a=list       every live page (slug, name, photo) so the site build can give each a real address
 // A page is live only when the artist is on the published lineup of an approved show, didn't hide their profile,
 // and isn't marked secret. Their rider, legal name, email and phone are never read into the answer.
@@ -25,7 +25,7 @@ async function context(invites: Inv[]) {
   const evIds = [...new Set(invites.map((i) => i.event_id).filter(Boolean))];
   if (!evIds.length) return { events: {}, nightsByEvent: {}, legacy: new Set<string>() };
   const [{ data: evs }, { data: ns }] = await Promise.all([
-    db.from("events").select("id,slug,name,city,review_status,company_id").in("id", evIds),
+    db.from("events").select("id,slug,name,city,review_status,company_id,poster_url,share_url,hub_image").in("id", evIds),
     db.from("ticket_nights").select("event_id,label,starts_at,sort,lineup,lineup_full").in("event_id", evIds).order("sort"),
   ]);
   const events: Record<string, any> = {}; (evs || []).forEach((e) => { events[e.id] = e; });
@@ -71,9 +71,11 @@ async function page(slug: string) {
   // Upcoming shows they're on, soonest first, each with their own ticket link.
   const shows = bookings.filter((b) => upcoming(ctx.nightsByEvent[b.event_id])).map((b) => {
     const ev = (ctx.events as any)[b.event_id], nights = (ctx.nightsByEvent as any)[b.event_id] || [];
-    return { name: ev.name, city: ev.city || null, when: nights[0]?.starts_at || null, nights: nights.map((n: any) => n.label),
+    // The show's own flyer for the cover (the same public image its show page and link previews use).
+    const img = [ev.poster_url, ev.share_url, ev.hub_image].find((x) => typeof x === "string" && /^https:\/\//.test(x)) || null;
+    return { name: ev.name, city: ev.city || null, when: nights[0]?.starts_at || null, nights: nights.map((n: any) => n.label), image: img,
       url: ticketLink(SITE, ev, b.sell_ref, ctx.legacy.has(ev.company_id)) };
-  }).sort((a, b) => String(a.when).localeCompare(String(b.when))).slice(0, 4);
+  }).sort((a, b) => String(a.when).localeCompare(String(b.when))).slice(0, 12);
 
   return { slug: pg.slug, url: `${SITE}/a/${pg.slug}`, name, photo_url: photoUrl(prof.photo_path), genre: prof.genre || null, hometown: prof.hometown || null,
     bio: prof.bio || null, links: publicLinks(prof.links), tracks, shows };
