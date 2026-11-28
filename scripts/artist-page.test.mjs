@@ -94,10 +94,11 @@ assert.doesNotMatch(read(".github/workflows/functions.yml"), /artist-page/);
 assert.doesNotMatch(fn, /location|address|door_pin|sell_ref\)/);
 assert.match(fn, /trackBookings\(/);
 assert.match(fn, /showCard\(/);
-// No page address is made from a T.O.F.T.U. pass alone (artist home and the 0061 backfill).
-assert.match(read("supabase/functions/account/index.ts"), /i\.event_id !== TOFTU_ID/);
+// T.O.F.T.U. lineup artists get a page address too (Dylan, Nov 28). Going live still needs publicBookings.
+assert.doesNotMatch(read("supabase/functions/account/index.ts"), /TOFTU_ID/);
+assert.match(read("supabase/functions/account/index.ts"), /const live = !!pg && !pg\.hidden && publicBookings\(/);
 const sql = read("supabase/migrations/0061_artist_pages.sql");
-assert.match(sql, /63b511f3-d838-404f-9c2e-5d4b98fbf013/);
+assert.doesNotMatch(sql, /63b511f3-d838-404f-9c2e-5d4b98fbf013/);
 assert.match(sql, /revoke all on table public\.artist_pages from anon, authenticated, public/);
 // The artist home only writes the page address, never bookings, tracks or the pass.
 const acct = read("supabase/functions/account/index.ts");

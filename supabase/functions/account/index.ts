@@ -20,7 +20,7 @@ import { ipFromHeaders } from "../_shared/client_ip.mjs";
 import { CONFIG } from "../_shared/config.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import QRCode from "npm:qrcode@1.5.4";
-import { slugify, freeSlug, publicBookings, TOFTU_ID } from "../artist-page/page.mjs";
+import { slugify, freeSlug, publicBookings } from "../artist-page/page.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SITE = (Deno.env.get("SITE_URL") || "https://subduction.art").replace(/\/$/, "");
@@ -183,8 +183,8 @@ async function artistHome(email: string, invites: any[], limited: boolean) {
   // The page address: find it, or make it from their artist name.
   let { data: pg, error: pgErr } = await db.from("artist_pages").select("slug,hidden").ilike("email", likeExact(email)).maybeSingle();
   if (pgErr) throw new Error(pgErr.message);
-  // A page address is only made from a booking outside T.O.F.T.U. A T.O.F.T.U. pass alone never makes one.
-  const pageSrc = claimed.find((i) => i.event_id && i.event_id !== TOFTU_ID);
+  // Any claimed booking makes the address, T.O.F.T.U. included. The page itself only goes live by the public rules.
+  const pageSrc = claimed[0];
   if (!pg && pageSrc) {
     const base = slugify(pageSrc.name);
     for (let tries = 0; tries < 3 && !pg; tries++) {
