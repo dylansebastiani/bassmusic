@@ -181,7 +181,8 @@ async function artistHome(email: string, invites: any[], limited: boolean) {
   const claimed = invites.filter((i) => i.claimed_at);
   if (!claimed.length) return { artist_page: null, artist_tracks: [], artist_fans: null };
   // The page address: find it, or make it from their artist name.
-  let { data: pg } = await db.from("artist_pages").select("slug,hidden").ilike("email", likeExact(email)).maybeSingle();
+  let { data: pg, error: pgErr } = await db.from("artist_pages").select("slug,hidden").ilike("email", likeExact(email)).maybeSingle();
+  if (pgErr) throw new Error(pgErr.message);
   if (!pg) {
     const base = slugify(claimed[0].name);
     for (let tries = 0; tries < 3 && !pg; tries++) {
@@ -369,7 +370,8 @@ async function home(m: { id: string; email: string; first_name: string | null; l
   const isStaff = (await admins()).includes(email);
   // Creating and editing artist profiles isn't open to everyone yet: staff see it to test it.
   const preview = isStaff || (await setting<boolean>("artist_profiles_open", false)) === true;
-  const ah = await artistHome(email, invites || [], !!m.limited);
+  // Never let the artist extras break the home page (for example before the artist_pages table exists).
+  const ah = await artistHome(email, invites || [], !!m.limited).catch((e) => { console.error("account artistHome", (e as Error).message); return { artist_page: null, artist_tracks: [], artist_fans: null }; });
   return { email: m.email, name: m.first_name || "", staff: isStaff, tickets, artist, profile, artist_preview: preview, ...ah, crews, limited: !!m.limited, tickets_note: m.limited ? "Sign in with your email to open your tickets" : null, music: `${SITE}/collection.html`, demo: `${SITE}/demo.html`, waitlist: `${SITE}/artists.html` };
 }
 
