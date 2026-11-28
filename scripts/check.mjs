@@ -25,7 +25,7 @@ for (const f of readdirSync(dist).filter((x) => x.endsWith(".html"))) {
   }
   if (!/<label[\s>]/.test(html) && /<input/.test(html)) fail(`${f}: inputs without <label>`);
   // Pages with a sign-in or member-typed content carry a Content-Security-Policy (GitHub Pages can't send the header).
-  if (/^(admin|bonus|collection|in|link|me|people|promoter|shows|shows-review|shows-send|studio|tickets|ticket|door|pass|show|artist|demo)\.html$/.test(f) && !/http-equiv="Content-Security-Policy"/.test(html)) fail(`${f}: missing Content-Security-Policy meta`);
+  if (/^(a|admin|bonus|collection|in|link|me|people|promoter|shows|shows-review|shows-send|studio|tickets|ticket|door|pass|show|artist|demo)\.html$/.test(f) && !/http-equiv="Content-Security-Policy"/.test(html)) fail(`${f}: missing Content-Security-Policy meta`);
   if (/^(admin|me|people|promoter|shows-review|studio)\.html$/.test(f) && !html.includes("window.top!==window.self")) fail(`${f}: missing the no-frame guard`);
 }
 // The functions must never ship a secret literal either.
@@ -42,8 +42,11 @@ execSync("node scripts/artist-waitlist.test.mjs", { cwd: root, stdio: "inherit" 
 execSync("node scripts/directory.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/submit.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/shows-fast.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/show-alerts.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/fan-cards.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/referrals.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/session-trust.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/promoter-signin.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/street-links.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/security-hardening.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/toftu-adjacent.test.mjs", { cwd: root, stdio: "inherit" });
@@ -58,9 +61,11 @@ execSync("node scripts/address.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/site-nav.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/homepage-clean.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/artists-copy.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/people-links.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/promoter-start.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/sample-show.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/page-art.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/artist-page.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/door-offline.test.mjs", { cwd: root, stdio: "inherit" });
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }
 console.log("check passed");
