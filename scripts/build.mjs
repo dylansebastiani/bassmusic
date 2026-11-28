@@ -301,7 +301,8 @@ async function artistPages() {
   try { pages = (await (await fetch(`${fn}/artist-page?a=list`, { signal: AbortSignal.timeout(15000) })).json()).pages || []; }
   catch (e) { console.warn("build: could not fetch artist pages, /a/ falls back to the 404 page:", e.message); return; }
   const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const base = readFileSync(join(out, "a.html"), "utf8").replace(/(href|src)="assets\//g, '$1="/assets/');
+  const base = readFileSync(join(out, "a.html"), "utf8").replace(/(href|src)="assets\//g, '$1="/assets/')
+    .replace("</head>", `<link rel="preconnect" href="${pub.supabaseUrl}" crossorigin>\n</head>`);
   let n = 0;
   for (const p of pages) {
     if (!/^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(p.slug || "") || !p.name) continue;
@@ -317,10 +318,49 @@ async function artistPages() {
       .replace(/<title>[^<]*<\/title>/, `<title>${esc(p.name)} · Subduction</title>\n<link rel="canonical" href="${pub.siteUrl}/a/${p.slug}">`)
       .replace("<script src=", `<script>window.__ARTIST=${jsonInline(p.slug)};</script><script src=`);
     mkdirSync(join(out, "a", p.slug), { recursive: true });
-    writeFileSync(join(out, "a", p.slug, "index.html"), html);
+    // Snapshot the page into the HTML so it draws instantly, before the function answers (the live answer still
+    // replaces it, and brings the 1-hour stream links). Photos and covers are resized here once, so a phone gets
+    // a ~100KB webp instead of a multi-MB original.
+    const snap = await artistSnapshot(p.slug).catch((e) => { console.warn(`build: no snapshot for /a/${p.slug}:`, e.message); return null; });
+    writeFileSync(join(out, "a", p.slug, "index.html"), snap ? html.replace("<script src=", `<script>window.__ARTIST_SNAP=${jsonInline(snap)};</script><script src=`) : html);
     n++;
   }
   console.log(`built ${n} artist page(s)`);
+}
+// One artist's page data for the snapshot, with the photo and track covers saved as small local webp files.
+// Unreleased audio is never copied: the snapshot keeps no stream links at all.
+async function artistSnapshot(slug) {
+  const r = await fetch(`${fn}/artist-page?s=${encodeURIComponent(slug)}`, { signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const a = await r.json();
+  const sharp = (await import("sharp")).default;
+  const dir = join(out, "a", slug);
+  const shrink = async (url, file, width) => {
+    if (!/^https:\/\/[^\s"'()<>\\]+$/.test(url || "")) return null;
+    const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+    if (!res.ok) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    await sharp(buf).rotate().resize({ width, withoutEnlargement: true }).webp({ quality: 74 }).toFile(join(dir, file));
+    return `/a/${slug}/${file}`;
+  };
+  const photo = await shrink(a.photo_url, "photo.webp", 900).catch(() => null);
+  const art = {};
+  for (const t of a.tracks || []) {
+    if (!t.art_key || !/^[a-z0-9-]{1,64}$/i.test(t.art_key) || art[t.art_key]) continue;
+    const local = await shrink(t.artwork_url, `cover-${t.art_key}.webp`, 480).catch(() => null);
+    if (local) art[t.art_key] = local;
+  }
+  const flyers = {};
+  let i = 0;
+  for (const s of a.shows || []) {
+    if (!s.image || flyers[s.image]) continue;
+    const local = await shrink(s.image, `flyer-${i++}.webp`, 900).catch(() => null);
+    if (local) flyers[s.image] = local;
+  }
+  return { slug: a.slug, url: a.url, name: a.name, genre: a.genre, hometown: a.hometown, bio: a.bio, links: a.links,
+    photo_url: photo || a.photo_url, shows: (a.shows || []).map((s) => ({ ...s, image: flyers[s.image] || s.image })),
+    // Track titles and covers only, so the music row has its shape right away. Stream links come from the live answer.
+    tracks: (a.tracks || []).map((t) => ({ title: t.title, artist: t.artist, art_key: t.art_key || null, dl: t.dl || null })), art, flyers };
 }
 async function trackPages() {
   if (!pub.supabaseUrl || /example\.supabase\.co/.test(pub.supabaseUrl)) return;

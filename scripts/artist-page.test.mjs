@@ -113,4 +113,11 @@ assert.doesNotMatch(home.replace(/from\("artist_pages"\)\.insert/, ""), /\.(inse
 // Pass page and the functions behind it are untouched by this feature.
 assert.doesNotMatch(read("site/assets/artist.js"), /artist-page/);
 assert.doesNotMatch(read("site/assets/a.js"), /innerHTML\s*=\s*a\.(bio|name)/);
+// The build snapshot keeps titles and covers only: never a stream link or the audio itself.
+{
+  const b = read("scripts/build.mjs"); const snap = b.slice(b.indexOf("async function artistSnapshot"), b.indexOf("async function trackPages"));
+  assert.ok(snap.length > 100, "snapshot function present");
+  assert.doesNotMatch(snap.slice(snap.indexOf("tracks: (a.tracks")), /audio_url/);
+  assert.doesNotMatch(snap, /\.wav|\.mp3|audio_url\)/);
+}
 console.log("artist-page tests passed");

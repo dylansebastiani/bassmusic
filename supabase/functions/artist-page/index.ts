@@ -46,10 +46,10 @@ async function page(slug: string) {
   if (!pg || pg.hidden) return null;
   const email = lc(pg.email);
   const { data: invites } = await db.from("artist_invites").select(INV_COLS).ilike("email", email.replace(/[\\%_]/g, "\\$&")).order("created_at", { ascending: false });
-  const ctx = await context(invites || []);
+  // The booking rules and the account profile don't depend on each other, so fetch them together.
+  const [ctx, acct] = await Promise.all([context(invites || []), accountProfile(email)]);
   const bookings: Inv[] = publicBookings({ invites: invites || [], ...ctx });
   if (!bookings.length) return null;
-  const acct = await accountProfile(email);
   const prof = pickProfile(acct, bookings) || {};
   const name = (acct?.name || bookings[0].name || "").trim();
 
@@ -66,6 +66,8 @@ async function page(slug: string) {
   const art = new Map((sArt || []).filter((x: any) => x.path && x.signedUrl).map((x: any) => [x.path, x.signedUrl]));
   const tracks = rows.filter((t) => audio.has(t.path)).map((t) => ({
     title: t.title, artist: t.artist || name, audio_url: audio.get(t.path), artwork_url: (t.art_path && art.get(t.art_path)) || null,
+    // A stable name for the cover (its random file name), so the site build can keep a small copy of it.
+    art_key: t.art_path ? String(t.art_path).split("/").pop()!.replace(/\.[a-z0-9]+$/i, "") : null,
     dl: t.free_download ? t.id : null,
   }));
 
