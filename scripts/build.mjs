@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, cpSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { refsProblem } from "./refs-check.mjs";
+import { fetchRefsWithRetry } from "./refs-check.mjs";
 import vm from "node:vm";
 import { KNOWN_CITIES, jsonInline } from "./cities.mjs";
 import { withChrome } from "./chrome.mjs";
@@ -250,17 +250,12 @@ async function goPages() {
   // The pages build and the functions deploy start from the same push and can land in either order. If the function is
   // still the old one (or mid-deploy), the list comes back short, empty or not at all. In CI, wait and ask again a few
   // times before giving up; the held functions are never touched. Locally one try is enough.
-  const tries = process.env.CI ? Number(process.env.BUILD_REFS_TRIES || 5) : 1, waitMs = Number(process.env.BUILD_REFS_WAIT_MS || 20000);
-  let refs = [], body = null, problem = null, lastErr = null;
-  for (let i = 1; i <= tries; i++) {
-    lastErr = null; body = null;
-    try { body = await (await fetch(`${fn}/artist-sales?a=refs`, { headers: process.env.BUILD_REFS_KEY ? { "x-build-key": process.env.BUILD_REFS_KEY } : {}, signal: AbortSignal.timeout(15000) })).json(); refs = body.refs || []; }
-    catch (e) { lastErr = e; }
-    // Live /go/ links must never 404. In CI a missing key or an empty list fails the build instead of quietly building zero pages.
-    problem = lastErr ? null : refsProblem(body, { ci: !!process.env.CI, hasKey: !!process.env.BUILD_REFS_KEY });
-    if (!lastErr && !problem) break;
-    if (i < tries && (lastErr || process.env.BUILD_REFS_KEY)) { console.warn(`build: artist links not ready (${lastErr ? lastErr.message : problem}); retry ${i}/${tries - 1} in ${waitMs / 1000}s`); await new Promise((r) => setTimeout(r, waitMs)); }
-  }
+  const tries = process.env.CI ? Number(process.env.BUILD_REFS_TRIES || 6) : 1, waitMs = Number(process.env.BUILD_REFS_WAIT_MS || 20000);
+  // Live /go/ links must never 404. In CI a missing key or an empty list fails the build instead of quietly building zero pages.
+  const { refs, problem, lastErr } = await fetchRefsWithRetry({
+    getBody: async () => { const b = await (await fetch(`${fn}/artist-sales?a=refs`, { headers: process.env.BUILD_REFS_KEY ? { "x-build-key": process.env.BUILD_REFS_KEY } : {}, signal: AbortSignal.timeout(15000) })).json(); return b; },
+    ci: !!process.env.CI, hasKey: !!process.env.BUILD_REFS_KEY, tries, waitMs, warn: (m) => console.warn(m),
+  });
   if (lastErr) {
     if (process.env.CI) throw new Error(`build: could not fetch artist links (${lastErr.message}); refusing to ship without /go/ pages`);
     console.warn("build: could not fetch artist links, /go/ falls back to the 404 page:", lastErr.message); return;
