@@ -70,7 +70,7 @@ const LINK_KEYS = ["instagram", "soundcloud", "spotify", "tiktok", "youtube", "w
 // Only https links that were saved cleaned (the pass page and account page already turn handles into links).
 export function publicLinks(raw) {
   const out = {};
-  for (const k of LINK_KEYS) { const v = String((raw || {})[k] || ""); if (/^https:\/\/[^\s"<>]+$/.test(v) && v.length <= 300) out[k] = v; }
+  for (const k of LINK_KEYS) { const v = String((raw || {})[k] || ""); if (/^https:\/\/[^\s"'()<>\\]+$/.test(v) && v.length <= 300) out[k] = v; }
   return out;
 }
 // Where the ticket button goes: the artist's own short link when they have one (so the sale is credited to them).
