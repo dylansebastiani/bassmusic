@@ -20,6 +20,7 @@ import { ipFromHeaders } from "../_shared/client_ip.mjs";
 import { CONFIG } from "../_shared/config.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import QRCode from "npm:qrcode@1.5.4";
+import { slugify, freeSlug, publicBookings } from "../artist-page/page.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SITE = (Deno.env.get("SITE_URL") || "https://subduction.art").replace(/\/$/, "");
@@ -173,6 +174,57 @@ function lookFor(ev: any, co: any): Look {
     colors: { main: c.main || bc.main || "#b6ff00", accent: c.accent || bc.accent || "#f4f1ee", deep: c.deep || bc.dark || "#1a1a1a" } };
 }
 
+// ---- the artist home: their page address, every track across their shows, and one fan list ----
+// Reads bookings, tracks and downloads. The only write is the page address itself (artist_pages), made the first
+// time a booked artist opens this page. Nothing here touches the pass page, playlists, checkout or tickets.
+async function artistHome(email: string, invites: any[], limited: boolean) {
+  const claimed = invites.filter((i) => i.claimed_at);
+  if (!claimed.length) return { artist_page: null, artist_tracks: [], artist_fans: null };
+  // The page address: find it, or make it from their artist name.
+  let { data: pg } = await db.from("artist_pages").select("slug,hidden").ilike("email", likeExact(email)).maybeSingle();
+  if (!pg) {
+    const base = slugify(claimed[0].name);
+    for (let tries = 0; tries < 3 && !pg; tries++) {
+      const { data: taken } = await db.from("artist_pages").select("slug").ilike("slug", likeExact(base) + "%").limit(500);
+      const slug = freeSlug(base, (taken || []).map((t) => t.slug));
+      const { data: made } = await db.from("artist_pages").insert({ email, slug }).select("slug,hidden").maybeSingle();
+      if (made) pg = made;
+      else pg = (await db.from("artist_pages").select("slug,hidden").ilike("email", likeExact(email)).maybeSingle()).data;
+    }
+  }
+  // Live = the same rule the public page uses (on a published lineup of an approved show, not hidden, not secret).
+  const ids = claimed.map((i) => i.id), evIds = [...new Set(claimed.map((i) => i.event_id))];
+  const [{ data: full }, { data: evs }, { data: ns }] = await Promise.all([
+    db.from("artist_invites").select("id,event_id,name,claimed_at,revoked_at,profile_hidden").in("id", ids),
+    db.from("events").select("id,name,review_status").in("id", evIds),
+    db.from("ticket_nights").select("event_id,lineup,lineup_full").in("event_id", evIds),
+  ]);
+  const events: Record<string, any> = {}; (evs || []).forEach((e) => { events[e.id] = e; });
+  const nightsByEvent: Record<string, any[]> = {}; (ns || []).forEach((n) => { (nightsByEvent[n.event_id] ||= []).push(n); });
+  const live = !!pg && !pg.hidden && publicBookings({ invites: full || [], events, nightsByEvent }).length > 0;
+  const artist_page = pg ? { slug: pg.slug, url: `${SITE}/a/${pg.slug}`, live } : null;
+  // Every track they've added, on any show, with a share link for the free ones.
+  const { data: tr } = await db.from("playlist_tracks").select("id,title,free_download,art_path,event_id,created_at").in("invite_id", ids).order("created_at", { ascending: false }).limit(60);
+  const arts = [...new Set((tr || []).map((t) => t.art_path).filter(Boolean))] as string[];
+  const signed = arts.length ? (await db.storage.from("playlists").createSignedUrls(arts, 3600)).data || [] : [];
+  const art = new Map(signed.filter((x) => x.path && x.signedUrl).map((x) => [x.path as string, x.signedUrl]));
+  const artist_tracks = (tr || []).map((t) => ({ id: t.id, title: t.title, free: !!t.free_download, show: events[t.event_id]?.name || null,
+    art_url: (t.art_path && art.get(t.art_path)) || null, link: t.free_download ? `${SITE}/t?d=${t.id}` : null }));
+  // One fan list across all their shows. A member-key session (lower trust) never gets contact details.
+  if (limited) return { artist_page, artist_tracks, artist_fans: null };
+  const { data: dl } = await db.from("track_downloads").select("name,email,phone,zip,track_title,created_at,subscriber_id").in("invite_id", ids).order("created_at", { ascending: false }).limit(5000);
+  const subIds = [...new Set((dl || []).map((r) => r.subscriber_id).filter(Boolean))] as string[];
+  const by = new Map<string, any>();
+  for (let i = 0; i < subIds.length; i += 500) ((await db.from("subscribers").select("id,email,first_name,phone,zip,status").in("id", subIds.slice(i, i + 500))).data || []).forEach((s) => by.set(s.id, s));
+  // Current details (fans may add name, phone and ZIP after downloading). Deleted members drop off the list.
+  const artist_fans = (dl || []).flatMap(({ subscriber_id, ...r }) => {
+    if (!subscriber_id) return [r];
+    const s = by.get(subscriber_id); if (!s || s.status === "deleted") return [];
+    return [{ ...r, name: s.first_name || r.name || null, email: s.email || r.email, phone: s.phone || r.phone || null, zip: s.zip || r.zip || null }];
+  });
+  return { artist_page, artist_tracks, artist_fans };
+}
+
 // ---- the home page ----
 type Night = { id: string; label: string; starts_at: string; capacity: number | null };
 async function nightsFor(eventIds: string[]) {
@@ -317,7 +369,8 @@ async function home(m: { id: string; email: string; first_name: string | null; l
   const isStaff = (await admins()).includes(email);
   // Creating and editing artist profiles isn't open to everyone yet: staff see it to test it.
   const preview = isStaff || (await setting<boolean>("artist_profiles_open", false)) === true;
-  return { email: m.email, name: m.first_name || "", staff: isStaff, tickets, artist, profile, artist_preview: preview, crews, limited: !!m.limited, tickets_note: m.limited ? "Sign in with your email to open your tickets" : null, music: `${SITE}/collection.html`, demo: `${SITE}/demo.html`, waitlist: `${SITE}/artists.html` };
+  const ah = await artistHome(email, invites || [], !!m.limited);
+  return { email: m.email, name: m.first_name || "", staff: isStaff, tickets, artist, profile, artist_preview: preview, ...ah, crews, limited: !!m.limited, tickets_note: m.limited ? "Sign in with your email to open your tickets" : null, music: `${SITE}/collection.html`, demo: `${SITE}/demo.html`, waitlist: `${SITE}/artists.html` };
 }
 
 // ---- a show's numbers for its crew (read-only) ----

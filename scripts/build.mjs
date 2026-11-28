@@ -87,7 +87,7 @@ const TAG_CONNECT = "https://www.facebook.com https://connect.facebook.net https
 // member-typed content carry the same policy as a <meta> tag instead. Pages with ad tags are left as they are for now,
 // and T.O.F.T.U.'s pages (tickets, ticket, door, pass) already carry their own policy and are never changed here.
 const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://js.stripe.com ${TAG_SCRIPT}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co ${TAG_IMG}; media-src 'self' blob: https://*.supabase.co; connect-src 'self' ${pub.supabaseUrl || "https://*.supabase.co"} https://api.stripe.com ${TAG_CONNECT}; frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://*.stripe.com; form-action 'self'; object-src 'none'`;
-const META_CSP_PAGES = /^(admin|bonus|collection|in|link|me|people|promoter|shows|shows-review|shows-send|studio)\.html$/;
+const META_CSP_PAGES = /^(a|admin|bonus|collection|in|link|me|people|promoter|shows|shows-review|shows-send|studio)\.html$/;
 // Staff and account pages refuse to show inside another site's frame (clickjacking). A real header would do this,
 // but GitHub Pages can't send one, and a <meta> policy can't set frame-ancestors.
 const NO_FRAME_PAGES = /^(admin|me|people|promoter|shows-review|studio)\.html$/;
@@ -106,7 +106,7 @@ for (const f of readdirSync(out)) {
   const p = join(out, f);
   // The music bar rides along on every public page. Staff pages (door, admin, people) stay quiet.
   // The homepage is promoter-first, so it stays quiet too, except for fans arriving from a show QR or friend link.
-  const bar = /^(door|admin|studio|promoter|demo|pass|people|fees|artists|shows-review|shows-send)\.html$/.test(f) ? ""
+  const bar = /^(a|door|admin|studio|promoter|demo|pass|people|fees|artists|shows-review|shows-send)\.html$/.test(f) ? ""
     : f === "index.html" ? '<script>if(/[?&](e|r|src)=/.test(location.search)){var s=document.createElement("script");s.src="/assets/player.js";s.defer=true;document.head.appendChild(s);}</script>'
     : PLAYER;
   // Every script and stylesheet link gets ?v=<content hash>, so a page and its code always update together
@@ -140,7 +140,9 @@ try {
 } catch (e) { console.warn("build: /underground/ ships without inlined tickets:", e.message); }
 // Any address that isn't a file falls back to the show page, which reads the show from the address:
 // subduction.art/<slug> works the moment a show is published, before the next rebuild gives it its own page below.
-writeFileSync(join(out, "404.html"), readFileSync(join(out, "show.html"), "utf8").replace("<head>", '<head>\n<base href="/">'));
+// An artist page made since the last build (/a/<name>) hands off to the artist page, which puts the address back.
+const A_FALLBACK = '<script>(function(){var m=location.pathname.match(/^\\/a\\/([a-z0-9-]{1,60})\\/?$/i);if(m){document.documentElement.style.display="none";location.replace("/a.html?n="+m[1].toLowerCase()+location.hash)}})()</script>';
+writeFileSync(join(out, "404.html"), readFileSync(join(out, "show.html"), "utf8").replace("<head>", '<head>\n<base href="/">\n' + A_FALLBACK));
 // GitHub Pages ignores _redirects, so these folder addresses get a tiny stub that hands off to the real page,
 // keeping any ?query and #hash. A show named after one of these folders is skipped by the slug-clash check in showPages().
 const stubs = [["artists", "/artists.html"], ["promoter", "/promoter.html"], ["account", "/me.html"], ["login", "/me.html"], ["signin", "/me.html"], ["shows-send", "/shows-send.html"]];
@@ -289,6 +291,37 @@ async function goPages() {
   }
   console.log(`built ${n} artist link page(s)`);
 }
+// Artist pages (subduction.art/a/<name>) get a real page each, with the artist's name and photo in link previews.
+// Pages made between builds still work through the 404 page. The folder always exists, so no show can take the name.
+async function artistPages() {
+  mkdirSync(join(out, "a"), { recursive: true });
+  writeFileSync(join(out, "a", "index.html"), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=/artists"><script>location.replace("/artists");</script></head><body></body></html>`);
+  if (!pub.supabaseUrl || /example\.supabase\.co/.test(pub.supabaseUrl)) return;
+  let pages = [];
+  try { pages = (await (await fetch(`${fn}/artist-page?a=list`, { signal: AbortSignal.timeout(15000) })).json()).pages || []; }
+  catch (e) { console.warn("build: could not fetch artist pages, /a/ falls back to the 404 page:", e.message); return; }
+  const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const base = readFileSync(join(out, "a.html"), "utf8").replace(/(href|src)="assets\//g, '$1="/assets/');
+  let n = 0;
+  for (const p of pages) {
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/.test(p.slug || "") || !p.name) continue;
+    const title = `${p.name} on Subduction`, desc = `Music, free downloads and shows from ${p.name}.`;
+    const image = /^https:\/\/[^"<>\s]+$/.test(p.photo_url || "") ? p.photo_url : `${pub.siteUrl}/assets/og.jpg`;
+    const html = base
+      .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">\n<meta property="og:url" content="${pub.siteUrl}/a/${p.slug}">`)
+      .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(desc)}">`)
+      .replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(image)}">`)
+      .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${esc(title)}">`)
+      .replace(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${esc(desc)}">`)
+      .replace(/<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${esc(image)}">`)
+      .replace(/<title>[^<]*<\/title>/, `<title>${esc(p.name)} · Subduction</title>\n<link rel="canonical" href="${pub.siteUrl}/a/${p.slug}">`)
+      .replace("<script src=", `<script>window.__ARTIST=${jsonInline(p.slug)};</script><script src=`);
+    mkdirSync(join(out, "a", p.slug), { recursive: true });
+    writeFileSync(join(out, "a", p.slug, "index.html"), html);
+    n++;
+  }
+  console.log(`built ${n} artist page(s)`);
+}
 async function trackPages() {
   if (!pub.supabaseUrl || /example\.supabase\.co/.test(pub.supabaseUrl)) return;
   let tracks = [];
@@ -398,6 +431,7 @@ async function directoryPages() {
   console.log(`built ${n} city page(s)`);
 }
 await trackPages();
+await artistPages();
 await showPages();
 await goPages();
 await directoryPages();

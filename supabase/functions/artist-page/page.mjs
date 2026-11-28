@@ -1,0 +1,75 @@
+// Pure rules for artist pages (subduction.art/a/<name>), shared by the function and the tests.
+// No database calls in here, so every rule can be checked with plain node.
+
+export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
+
+// "PATCHES." -> "patches", "Treegaud b2b Waylo" -> "treegaud-b2b-waylo". Never empty.
+export function slugify(name) {
+  const s = String(name || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 56).replace(/-+$/g, "");
+  return s || "artist";
+}
+// First free slug: base, base-2, base-3 ... given the slugs already taken.
+export function freeSlug(base, taken) {
+  const t = new Set([...taken].map((x) => String(x).toLowerCase()));
+  if (!t.has(base)) return base;
+  for (let n = 2; n < 1000; n++) if (!t.has(`${base}-${n}`)) return `${base}-${n}`;
+  return `${base}-${Date.now().toString(36)}`;
+}
+
+const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Is this act on the night's public lineup? Whole-word match, so "EKIM" is on "EKIM x B3RMUDA"
+// and on "Treegaud b2b Waylo" only "Treegaud" or "Waylo" match, never "Tree".
+export function onLineup(name, lineup) {
+  const n = norm(name);
+  if (!n) return false;
+  return (Array.isArray(lineup) ? lineup : []).some((x) => {
+    if (!x || x.tba) return false;
+    return (" " + norm(x.name) + " ").includes(" " + n + " ");
+  });
+}
+// Acts a promoter marked secret in the lineup draft. They never get a public page from that show.
+export function isSecret(name, nights) {
+  const n = norm(name);
+  return (nights || []).some((night) => (Array.isArray(night.lineup_full) ? night.lineup_full : []).some((a) => a && a.secret && norm(a.name) === n));
+}
+// Which of an artist's bookings may show on their public page. All of these must hold:
+// claimed, not revoked, the artist didn't hide their profile, the show is approved, the act is on that
+// show's published lineup, and the act is not marked secret. Anything else stays off the page.
+export function publicBookings({ invites, events, nightsByEvent }) {
+  return (invites || []).filter((i) => {
+    if (!i || i.revoked_at || !i.claimed_at || i.profile_hidden) return false;
+    const ev = events[i.event_id];
+    if (!ev || ev.review_status !== "approved") return false;
+    const nights = nightsByEvent[i.event_id] || [];
+    if (isSecret(i.name, nights)) return false;
+    return nights.some((n) => onLineup(i.name, n.lineup));
+  });
+}
+// Upcoming = the last night started less than 12 hours ago (same window the fan cards use).
+export function upcoming(nights, now = Date.now()) {
+  const n = (nights || []).filter((x) => x && x.starts_at).sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)));
+  if (!n.length) return false;
+  return Date.parse(n[n.length - 1].starts_at) + 12 * 3600e3 > now;
+}
+// The profile shown on the page: their one account profile when they have it, else the fullest booking profile.
+export function pickProfile(account, bookings) {
+  const filled = (p) => p && (p.photo_path || p.bio || p.hometown || p.genre || Object.keys(p.links || {}).length);
+  if (filled(account)) return account;
+  const best = (bookings || []).slice().sort((a, b) => score(b) - score(a))[0];
+  return best || account || null;
+  function score(p) { return (p.photo_path ? 4 : 0) + (p.bio ? 3 : 0) + (p.genre ? 1 : 0) + (p.hometown ? 1 : 0) + Object.keys(p.links || {}).length; }
+}
+const LINK_KEYS = ["instagram", "soundcloud", "spotify", "tiktok", "youtube", "website"];
+// Only https links that were saved cleaned (the pass page and account page already turn handles into links).
+export function publicLinks(raw) {
+  const out = {};
+  for (const k of LINK_KEYS) { const v = String((raw || {})[k] || ""); if (/^https:\/\/[^\s"<>]+$/.test(v) && v.length <= 300) out[k] = v; }
+  return out;
+}
+// Where the ticket button goes: the artist's own short link when they have one (so the sale is credited to them).
+export function ticketLink(site, ev, sellRef, legacy) {
+  if (sellRef && /^[a-z0-9]{1,24}$/.test(sellRef)) return `${site}/go/${sellRef}`;
+  if (legacy) return ev.slug === "underground" ? `${site}/underground/` : `${site}/tickets.html?e=${ev.slug}`;
+  return `${site}/${ev.slug}`;
+}

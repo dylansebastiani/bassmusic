@@ -112,6 +112,49 @@
       '<button class="mbtn" type="submit">Save profile</button> ' + (me.profile ? '<button class="mbtn ghost" type="button" data-cancel>Cancel</button>' : "") +
       '<p class="msg" id="pmsg" role="status"></p></form>';
   }
+
+  // ---- artist home: the page address, every track with a share link, one fan list ----
+  function artistPageCard(d) {
+    var p = d.artist_page; if (!p) return "";
+    var host = p.url.replace(/^https?:\/\//, "").replace(/[^/]+$/, "");
+    return '<div class="mcard apg"><div class="apg-k">Your page</div><div class="apg-h">' + esc(host) + '</div><div class="apg-u">' + esc(p.slug) + "</div>" +
+      (p.live ? '<div class="sub">Your photo, music, free downloads and next show. Put it in your bio.</div>'
+        : '<div class="sub">Goes live once you\'re on a published lineup. Until then it stays private.</div>') +
+      '<div class="apg-b">' + (p.live ? '<button type="button" class="mbtn" data-share-page="' + esc(p.url) + '">Share</button><button type="button" class="mbtn ghost" data-copy="' + esc(p.url) + '">Copy link</button><a class="mbtn ghost" href="' + esc(p.url) + '" target="_blank" rel="noopener">Open</a>' : "") + "</div></div>";
+  }
+  function artistTracks(d) {
+    var t = d.artist_tracks || []; if (!t.length) return "";
+    var dash = (d.artist || []).filter(function (a) { return a.url && a.claimed; })[0];
+    return '<div class="roleh">Your tracks · ' + t.length + "</div>" + '<div class="atg">' + t.map(function (x) {
+      return '<div class="att"><div class="att-c"' + (x.art_url ? ' style="background-image:url(\'' + esc(x.art_url) + '\')"' : "") + "></div>" +
+        '<b>' + esc(x.title) + "</b><span>" + (x.free ? "Free download" : "Stream only") + "</span>" +
+        (x.link ? '<button type="button" data-copy="' + esc(x.link) + '">Copy link</button>' : "") + "</div>";
+    }).join("") + "</div>" +
+      (dash ? '<p class="atg-n">Add, swap or change tracks on <a href="' + esc(dash.url) + '">your artist dashboard</a>. Free tracks are the ones fans can grab, and every grab adds them to your fans.</p>' : "");
+  }
+  function artistFans(d) {
+    var f = d.artist_fans; if (!f || !(d.artist_tracks || []).length) return "";
+    var people = {}; f.forEach(function (r) { people[(r.email || r.name || "").toLowerCase()] = r; });
+    var n = Object.keys(people).length, names = Object.keys(people).slice(0, 3).map(function (k) { return people[k].name || people[k].email; });
+    return '<div class="mcard afn"><div class="afn-n">' + n + '</div><div><h3>' + (n === 1 ? "Fan" : "Fans") + '</h3><div class="sub">' +
+      (n ? f.length + (f.length === 1 ? " download" : " downloads") + " across your shows" + (names.length ? ". Latest: " + names.map(esc).join(", ") : "") : "Everyone who grabs a free track shows up here with name, email, phone and ZIP.") + "</div>" +
+      (n ? '<button type="button" class="mbtn ghost" data-fans-csv>Download list (CSV)</button>' : "") + "</div></div>";
+  }
+  function fansCsv() {
+    var rows = me.artist_fans || [], cols = ["name", "email", "phone", "zip", "track_title", "created_at"];
+    var q = function (v) { v = String(v == null ? "" : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+    var csv = ["Name,Email,Phone,ZIP,Track,Date"].concat(rows.map(function (r) { return cols.map(function (c) { return q(r[c]); }).join(","); })).join("\n");
+    var a = document.createElement("a"), name = ((me.profile && me.profile.name) || (me.artist[0] && me.artist[0].name) || "fans").replace(/[^\w -]+/g, "");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = name + " - fans.csv";
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("[data-fans-csv]")) return fansCsv();
+    var sp = e.target.closest && e.target.closest("[data-share-page]"); if (!sp) return;
+    var url = sp.getAttribute("data-share-page");
+    if (navigator.share) navigator.share({ title: "My artist page", url: url }).catch(function () {});
+    else { var c = document.querySelector('.apg [data-copy]'); if (c) c.click(); }
+  });
   function draw() {
     var d = me, h = "";
     if (tab === "fan") {
@@ -122,6 +165,7 @@
       h += '<div class="mcard"><h3>Your music</h3><div class="sub">Every track you\'ve unlocked, to play or download.</div><a class="mbtn" href="' + esc(d.music) + '">Open my collection</a></div>';
     }
     if (tab === "artist") {
+      h += artistPageCard(d);
       if (editing) h += profileForm(d.profile);
       else if (d.profile) {
         var p = d.profile, ls = LINKS.filter(function (l) { return p.links && p.links[l[0]]; });
@@ -131,6 +175,7 @@
           (ls.length ? '<div class="plinks">' + ls.map(function (l) { return '<a href="' + esc(p.links[l[0]]) + '" target="_blank" rel="noopener">' + l[1] + "</a>"; }).join("") + "</div>" : "") +
           (d.artist_preview ? '<button type="button" class="mbtn ghost" data-edit>Edit profile</button>' : "") + "</div></div>";
       }
+      h += artistTracks(d) + artistFans(d);
       if (d.artist.length) {
         h += '<div class="roleh">Your shows</div>' + d.artist.map(function (a) {
           return '<div class="mcard"><h3>' + esc(a.show) + '</h3><div class="sub">As ' + esc(a.name) + " · " + esc(a.nights.join(" + ")) + "</div>" +
