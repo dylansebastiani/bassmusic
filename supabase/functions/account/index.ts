@@ -148,19 +148,18 @@ async function sendSignin(email: string) {
   if (!row) return;
   const url = `${SITE}/me.html#invite=${row.id}.${secret}`, F = "font-family:Arial,Helvetica,sans-serif";
   const addr = await mailingAddress();
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Sign in</title></head>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Your Subduction sign-in code is ${code}</title></head>
 <body style="margin:0;background:#0a0a0a"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0a"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#111110;border:1px solid #2b2927">
-<tr><td style="padding:28px 24px 0;${F};font-size:26px;line-height:1.15;font-weight:bold;color:#f4f1ee">Tap to sign in</td></tr>
-<tr><td style="padding:12px 24px 0;${F};font-size:15px;line-height:1.6;color:#d9d5cf">Use the button or the code below to sign in.</td></tr>
+<tr><td style="padding:28px 24px 0;${F};font-size:22px;line-height:1.3;font-weight:bold;color:#f4f1ee">Your Subduction sign-in code is ${code}</td></tr>
+<tr><td style="padding:18px 24px 0;font-family:Courier,monospace;font-size:34px;font-weight:bold;letter-spacing:8px;color:#f4f1ee;text-align:center">${code}</td></tr>
+<tr><td style="padding:16px 24px 0;${F};font-size:15px;line-height:1.6;color:#d9d5cf">Type it on the sign-in page, or tap the button to sign in on this device.</td></tr>
 <tr><td style="padding:22px 24px 0"><a href="${url}" style="display:block;background:#b6ff00;color:#000;${F};font-size:16px;font-weight:bold;text-align:center;text-decoration:none;padding:16px 12px;text-transform:uppercase;letter-spacing:1px">Sign me in</a></td></tr>
-<tr><td style="padding:20px 24px 0;${F};font-size:13px;line-height:1.5;color:#9a958f;text-align:center">Or type this code on the sign-in page:</td></tr>
-<tr><td style="padding:6px 24px 0;font-family:Courier,monospace;font-size:34px;font-weight:bold;letter-spacing:8px;color:#f4f1ee;text-align:center">${code}</td></tr>
 <tr><td style="padding:18px 24px 26px;${F};font-size:12px;line-height:1.6;color:#6f6b66">Works once, for 20 minutes. Didn't ask for this? Ignore it and nothing changes.${addr && !/TBD/i.test(addr) ? "<br>" + esc(addr) : ""}</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = ["Tap to sign in:", url, "", `Or type this code on the sign-in page: ${code}`, "", "Works once, for 20 minutes. Didn't ask for this? Ignore it and nothing changes."].join("\n");
+  const text = [`Your Subduction sign-in code is ${code}`, "", "Type it on the sign-in page, or tap to sign in on this device:", url, "", "Works once, for 20 minutes. Didn't ask for this? Ignore it and nothing changes."].join("\n");
   const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", headers: { "api-key": key, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ sender: { name: "Subduction", email: Deno.env.get("FROM_EMAIL") || CONTACT }, to: [{ email }], subject: `Your sign-in code: ${code}`, htmlContent: html, textContent: text, tags: ["signin"] }) });
+    body: JSON.stringify({ sender: { name: "Subduction", email: Deno.env.get("FROM_EMAIL") || CONTACT }, to: [{ email }], subject: `${code} is your Subduction sign-in code`, htmlContent: html, textContent: text, tags: ["signin"] }) });
   if (!r.ok) console.error("account: sign-in email failed", r.status, (await r.text().catch(() => "")).slice(0, 200));
 }
 
