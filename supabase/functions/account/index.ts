@@ -20,7 +20,7 @@ import { ipFromHeaders } from "../_shared/client_ip.mjs";
 import { CONFIG } from "../_shared/config.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import QRCode from "npm:qrcode@1.5.4";
-import { slugify, freeSlug, publicBookings } from "../artist-page/page.mjs";
+import { slugify, freeSlug, publicBookings, showFlyer } from "../artist-page/page.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const SITE = (Deno.env.get("SITE_URL") || "https://subduction.art").replace(/\/$/, "");
@@ -314,6 +314,7 @@ async function home(m: { id: string; email: string; first_name: string | null; l
     }
   }
   let artist = (invites || []).filter((i) => evMap[i.event_id]).map((i) => ({ name: i.name, show: evMap[i.event_id].name, when: firstNight(i.event_id),
+    city: evMap[i.event_id].city || null, image: showFlyer(evMap[i.event_id]), link: showLink(evMap[i.event_id]), ends: lastNight(i.event_id),
     nights: (nights[i.event_id] || []).map((n) => n.label), url: `${SITE}/artist.html?k=${i.token}`, claimed: !!i.claimed_at,
     sell_link: i.sell_ref ? `${SITE}/go/${i.sell_ref}` : null, code: i.sell_promo_id ? codes[i.sell_promo_id] || "" : "", sold: sold[i.id] || 0 }));
   // A member-key session is lower trust: no ticket links, ticket codes or artist pass links until they sign in with their email.

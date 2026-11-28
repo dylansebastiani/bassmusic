@@ -1,7 +1,7 @@
 // Artist pages (/a/<name>): the rules for who gets a live page, plus guards that keep the function read-only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { slugify, freeSlug, onLineup, isSecret, publicBookings, trackBookings, showCard, TOFTU_ID, upcoming, pickProfile, publicLinks, ticketLink, SLUG_RE } from "../supabase/functions/artist-page/page.mjs";
+import { slugify, freeSlug, onLineup, isSecret, publicBookings, trackBookings, showCard, showFlyer, TOFTU_ID, TOFTU_FLYER, upcoming, pickProfile, publicLinks, ticketLink, SLUG_RE } from "../supabase/functions/artist-page/page.mjs";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
@@ -52,11 +52,15 @@ assert.deepEqual(got([inv({ name: "DJ One", event_id: TOFTU_ID })]), ["DJ One" +
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "slugtoftu" })]), ["DJ Oneslugtoftu"], "T.O.F.T.U. by slug lists too");
 assert.deepEqual(got([inv({ name: "Big Guest", event_id: TOFTU_ID })]), [], "T.O.F.T.U. secret act stays off");
 assert.deepEqual(got([inv({ name: "Nobody", event_id: TOFTU_ID })]), [], "not on the T.O.F.T.U. lineup stays off");
-// T.O.F.T.U. card: only name, city, dates and /underground/. No location, flyer, signed URL or /go/ link, even with a sell ref.
+// T.O.F.T.U. card: only name, city, dates, its public share image and /underground/. No location, signed URL or /go/ link, even with a sell ref.
 {
   const b = inv({ name: "DJ One", event_id: TOFTU_ID, sell_ref: "djone" });
   const card = showCard("https://s", events[TOFTU_ID], nightsByEvent[TOFTU_ID], b, true);
-  assert.deepEqual(card, { name: "T.O.F.T.U.", city: "Peoria, IL", when: "2027-01-09T02:00:00Z", nights: ["Fri Jan 8", "Sat Jan 9"], image: null, url: "https://s/underground/" });
+  assert.deepEqual(card, { name: "T.O.F.T.U.", city: "Peoria, IL", when: "2027-01-09T02:00:00Z", nights: ["Fri Jan 8", "Sat Jan 9"], image: TOFTU_FLYER, url: "https://s/underground/" });
+  // The share image is the public one /underground already uses, never a signed URL.
+  assert.match(read("site/tickets.html"), new RegExp('og:image" content="' + TOFTU_FLYER.replace(/[.]/g, "\\.") + '"'));
+  assert.match(TOFTU_FLYER, /\/object\/public\//);
+  assert.equal(showFlyer(events[TOFTU_ID]), TOFTU_FLYER);
   const txt = JSON.stringify(card);
   assert.doesNotMatch(txt, /\/go\/|token=|sign\/|Secret St|Hangovers|location/);
   // Its pass tracks never play on the page.

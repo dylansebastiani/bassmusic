@@ -33,9 +33,11 @@ export function isSecret(name, nights) {
   const n = norm(name);
   return (nights || []).some((night) => (Array.isArray(night.lineup_full) ? night.lineup_full : []).some((a) => a && a.secret && norm(a.name) === n));
 }
-// T.O.F.T.U. shows on an artist page only as a plain listing (name, city, dates, /underground/ link) and only
-// for acts on its public lineup. Never its location, flyer, pass tracks, /go/ links or anything from its passes.
+// T.O.F.T.U. shows on an artist page only as a plain listing (name, city, dates, its public share image and the
+// /underground/ link) and only for acts on its public lineup. Never its location, pass tracks, /go/ links or pass data.
 export const TOFTU_ID = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
+// T.O.F.T.U.'s public share image: the same file /underground and the shows directory already show.
+export const TOFTU_FLYER = "https://hxfuelulxsituzcgsvhg.supabase.co/storage/v1/object/public/media/underground/share.jpg";
 export const isToftu = (ev) => !!ev && (ev.slug === "underground" || ev.id === TOFTU_ID);
 export const isToftuBooking = (i, events) => !!i && (i.event_id === TOFTU_ID || isToftu(events[i.event_id]));
 // Is the show public the same way the shows directory treats it: approved, public, active, page published.
@@ -57,12 +59,11 @@ export function publicBookings({ invites, events, nightsByEvent }) {
 // Bookings whose pass tracks may play on the page. T.O.F.T.U. pass tracks never do.
 export const trackBookings = (bookings, events) => (bookings || []).filter((b) => !isToftuBooking(b, events));
 const SAFE_IMG = /^https:\/\/[^\s"'()<>\\]+$/;
-// One show card. T.O.F.T.U. gets only its name, city, dates and the /underground/ link: no flyer, no /go/ link.
+// One show card. T.O.F.T.U. gets only its name, city, dates, its public share image and /underground/: no /go/ link.
 export function showCard(site, ev, nights, booking, legacy) {
   const base = { name: ev.name, city: ev.city || null, when: nights[0]?.starts_at || null, nights: nights.map((n) => n.label) };
-  if (isToftu(ev) || booking?.event_id === TOFTU_ID) return { ...base, image: null, url: `${site}/underground/` };
-  const image = [ev.poster_url, ev.share_url, ev.hub_image].find((x) => typeof x === "string" && SAFE_IMG.test(x)) || null;
-  return { ...base, image, url: ticketLink(site, ev, booking?.sell_ref, legacy) };
+  if (isToftu(ev) || booking?.event_id === TOFTU_ID) return { ...base, image: TOFTU_FLYER, url: `${site}/underground/` };
+  return { ...base, image: showFlyer(ev), url: ticketLink(site, ev, booking?.sell_ref, legacy) };
 }
 // Upcoming = the last night started less than 12 hours ago (same window the fan cards use).
 export function upcoming(nights, now = Date.now()) {
@@ -86,6 +87,8 @@ export function publicLinks(raw) {
   return out;
 }
 // Where the ticket button goes: the artist's own short link when they have one (so the sale is credited to them).
+// The show's own public flyer (T.O.F.T.U.: its public share image). Plain https only.
+export const showFlyer = (ev) => isToftu(ev) ? TOFTU_FLYER : [ev?.poster_url, ev?.share_url, ev?.hub_image].find((x) => typeof x === "string" && SAFE_IMG.test(x)) || null;
 export function ticketLink(site, ev, sellRef, legacy) {
   if (sellRef && /^[a-z0-9]{1,24}$/.test(sellRef)) return `${site}/go/${sellRef}`;
   if (legacy) return `${site}/tickets.html?e=${ev.slug}`;

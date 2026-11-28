@@ -122,15 +122,56 @@
         : '<div class="sub">Goes live once you\'re on a published lineup. Until then it stays private.</div>') +
       '<div class="apg-b">' + (p.live ? '<button type="button" class="mbtn" data-share-page="' + esc(p.url) + '">Share</button><button type="button" class="mbtn ghost" data-copy="' + esc(p.url) + '">Copy link</button><a class="mbtn ghost" href="' + esc(p.url) + '" target="_blank" rel="noopener">Open</a>' : "") + "</div></div>";
   }
+  var bgUrl = function (u) { return u ? ' style="background-image:url(\'' + esc(String(u).replace(/'/g, "%27")) + '\')"' : ""; };
+  var dayOf = function (iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/Chicago" }) : ""; };
+  // Shows they're booked on: the flyer, then the pass right under it (the thing they open most), then their sell link.
+  function artistShows(d) {
+    var list = (d.artist || []).filter(function (a) { return !a.ends || Date.parse(a.ends) + 12 * 3600e3 > Date.now(); });
+    if (!list.length) return "";
+    return '<div class="arh"><h2>Your shows</h2><span>' + list.length + " booked" + '</span></div><div class="arail">' + list.map(function (a) {
+      return '<div class="ash' + (list.length === 1 ? " solo" : "") + '"><a class="ash-f' + (a.image ? "" : " none") + '" href="' + esc(a.link || "#") + '"' + bgUrl(a.image) + ">" +
+        (a.image ? "" : "<b>" + esc(a.show) + "</b>") + (a.when ? "<em>" + esc(dayOf(a.when)) + "</em>" : "") + "</a>" +
+        '<div class="ash-m"><b>' + esc(a.show) + "</b><small>" + esc(["As " + a.name, a.city].filter(Boolean).join(" · ")) + "</small>" +
+        (a.sell_link || a.sold ? '<small class="ash-s"><i>' + a.sold + (a.sold === 1 ? " ticket" : " tickets") + " sold</i>" + (a.code ? " · code " + esc(a.code) : "") + "</small>" : "") + "</div>" +
+        '<div class="ash-b">' + (a.url ? '<a class="mbtn" href="' + esc(a.url) + '">' + (a.claimed ? "Open artist pass" : "Get my artist pass") + "</a>" : '<span class="ash-n">Sign in with your email to open your pass.</span>') +
+        (a.sell_link ? '<button type="button" class="mbtn ghost" data-copy="' + esc(a.sell_link) + '">Copy sell link</button>' : "") + "</div></div>";
+    }).join("") + "</div>";
+  }
+  // Other shows near the ones they play (same state), from the public show directory. Filled in after the page draws.
+  var nearbyCache = null;
+  function nearbyStates(d) {
+    var st = {};
+    (d.artist || []).concat(d.profile ? [{ city: d.profile.hometown }] : []).forEach(function (a) { var m = String(a.city || "").match(/,\s*([A-Za-z]{2})\b/); if (m) st[m[1].toUpperCase()] = 1; });
+    return st;
+  }
+  function drawNearby() {
+    var el = document.getElementById("nearby"); if (!el || !nearbyCache) return;
+    var st = nearbyStates(me), mine = {};
+    (me.artist || []).forEach(function (a) { mine[String(a.show).toLowerCase()] = 1; });
+    var near = nearbyCache.filter(function (c) { return c && !mine[String(c.name).toLowerCase()] && (!Object.keys(st).length || st[String(c.state || "").toUpperCase()]); }).slice(0, 12);
+    if (!near.length) { el.innerHTML = ""; return; }
+    el.innerHTML = '<div class="arh"><h2>Shows near you</h2><a href="/shows">See all</a></div><div class="arail">' + near.map(function (c) {
+      var href = /^\/[a-z0-9-]/.test(c.url || "") || /^https:\/\//.test(c.url || "") ? c.url : "/shows";
+      return '<a class="anb" href="' + esc(href) + '"' + (/^https:/.test(href) ? ' target="_blank" rel="noopener"' : "") + '><span class="anb-f' + (c.flyer ? "" : " none") + '"' + bgUrl(c.flyer) + ">" +
+        (c.flyer ? "" : "<b>" + esc(c.name) + "</b>") + "</span><b>" + esc(c.name) + "</b><small>" + esc([c.when, [c.city, c.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")) + "</small></a>";
+    }).join("") + "</div>";
+  }
+  function loadNearby() {
+    if (nearbyCache) return drawNearby();
+    fetch((C.supabaseUrl || "") + "/functions/v1/directory").then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+      nearbyCache = Array.isArray(j && j.shows) ? j.shows : []; drawNearby();
+    }).catch(function () {});
+  }
+  // Their music in one swipe row: tap a cover to copy the share link of a free track.
   function artistTracks(d) {
     var t = d.artist_tracks || []; if (!t.length) return "";
     var dash = (d.artist || []).filter(function (a) { return a.url && a.claimed; })[0];
-    return '<div class="roleh">Your tracks · ' + t.length + "</div>" + '<div class="atg">' + t.map(function (x) {
-      return '<div class="att"><div class="att-c"' + (x.art_url ? ' style="background-image:url(\'' + esc(x.art_url) + '\')"' : "") + "></div>" +
-        '<b>' + esc(x.title) + "</b><span>" + (x.free ? "Free download" : "Stream only") + "</span>" +
+    return '<div class="arh"><h2>Your music</h2><span>' + t.length + (t.length === 1 ? " track" : " tracks") + '</span></div><div class="arail">' + t.map(function (x) {
+      return '<div class="att"><div class="att-c' + (x.art_url ? "" : " none") + '"' + bgUrl(x.art_url) + "></div>" +
+        '<b>' + esc(x.title) + "</b><span" + (x.free ? ' class="free"' : "") + ">" + (x.free ? "Free download" : "Stream only") + "</span>" +
         (x.link ? '<button type="button" data-copy="' + esc(x.link) + '">Copy link</button>' : "") + "</div>";
     }).join("") + "</div>" +
-      (dash ? '<p class="atg-n">Add, swap or change tracks on <a href="' + esc(dash.url) + '">your artist dashboard</a>. Free tracks are the ones fans can grab, and every grab adds them to your fans.</p>' : "");
+      (dash ? '<p class="atg-n">Add or swap tracks on <a href="' + esc(dash.url) + '">your artist pass</a>. Every free download adds that fan to your list.</p>' : "");
   }
   function artistFans(d) {
     var f = d.artist_fans; if (!f || !(d.artist_tracks || []).length) return "";
@@ -165,26 +206,16 @@
       h += '<div class="mcard"><h3>Your music</h3><div class="sub">Every track you\'ve unlocked, to play or download.</div><a class="mbtn" href="' + esc(d.music) + '">Open my collection</a></div>';
     }
     if (tab === "artist") {
-      h += artistPageCard(d);
+      // Page address, then the shows they're booked on (with the pass), shows nearby, their music, fans, profile.
+      h += artistPageCard(d) + artistShows(d) + (d.artist.length || d.profile ? '<div id="nearby"></div>' : "") + artistTracks(d) + artistFans(d);
       if (editing) h += profileForm(d.profile);
       else if (d.profile) {
         var p = d.profile, ls = LINKS.filter(function (l) { return p.links && p.links[l[0]]; });
-        h += '<div class="mcard prof">' + (p.photo ? '<img class="pimg" src="' + esc(p.photo) + '" alt="">' : "") +
+        h += '<div class="arh"><h2>Profile</h2></div><div class="mcard prof">' + (p.photo ? '<img class="pimg" src="' + esc(p.photo) + '" alt="">' : "") +
           "<div><h3>" + esc(p.name || "") + '</h3><div class="sub">' + esc([p.genre, p.hometown].filter(Boolean).join(" · ")) + "</div>" +
           (p.bio ? '<p class="pbio">' + esc(p.bio) + "</p>" : "") +
           (ls.length ? '<div class="plinks">' + ls.map(function (l) { return '<a href="' + esc(p.links[l[0]]) + '" target="_blank" rel="noopener">' + l[1] + "</a>"; }).join("") + "</div>" : "") +
           (d.artist_preview ? '<button type="button" class="mbtn ghost" data-edit>Edit profile</button>' : "") + "</div></div>";
-      }
-      h += artistTracks(d) + artistFans(d);
-      if (d.artist.length) {
-        h += '<div class="roleh">Your shows</div>' + d.artist.map(function (a) {
-          return '<div class="mcard"><h3>' + esc(a.show) + '</h3><div class="sub">As ' + esc(a.name) + " · " + esc(a.nights.join(" + ")) + "</div>" +
-            (a.sell_link || a.code || a.sold ? '<div class="mrow"><span><b>' + a.sold + (a.sold === 1 ? " ticket" : " tickets") + ' sold</b>' +
-              (a.sell_link ? '<br><span class="mono">' + esc(a.sell_link.replace(/^https?:\/\//, "")) + "</span>" : "") +
-              (a.code ? '<br><span class="mono">Code ' + esc(a.code) + "</span>" : "") + "</span>" +
-              (a.sell_link ? '<button type="button" class="mbtn ghost" data-copy="' + esc(a.sell_link) + '">Copy link</button>' : "") + "</div>" : "") +
-            '<a class="mbtn" href="' + esc(a.url) + '">' + (a.claimed ? "Artist dashboard" : "Get my artist pass") + "</a></div>";
-        }).join("");
       }
       if (!d.profile && !d.artist.length && !editing) {
         h += d.artist_preview
@@ -224,6 +255,7 @@
       if (!d.crews.length && !d.staff) h += '<div class="mcard"><h3>Throw a show?</h3><div class="sub">Sell tickets with your own Stripe and a custom page for every show. Your buyers pay the fee, so you keep your full ticket price.</div><a class="mbtn" href="promoter.html">Open a promoter account</a> <a class="mbtn ghost" href="' + esc(d.demo) + '">Try a test ticket first</a></div>';
     }
     $("panes").innerHTML = h;
+    if (tab === "artist" && $("nearby")) loadNearby();
     if (tab === "fan" && $("fanShows")) window.Fan.draw($("fanShows"), d.tickets, { signin: "/me.html?signin=1" });
   }
 

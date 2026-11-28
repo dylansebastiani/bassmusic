@@ -193,15 +193,41 @@ img.av{object-fit:cover;padding:0;background:var(--d)}
 .apg-u{font-family:var(--disp);font-weight:400;font-size:clamp(40px,13vw,60px);line-height:.92;text-transform:uppercase;margin:2px 0 10px;overflow-wrap:anywhere;text-shadow:0 0 30px rgba(255,43,214,.35)}
 .apg .sub{color:var(--fg);max-width:32ch;margin:0 auto 16px}
 .apg-b{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.apg-b .mbtn.ghost{background:rgba(0,0,0,.5)}
-.atg{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px}
-.att{min-width:0}
-.att-c{aspect-ratio:1;background:#151515 center/cover}
-.att b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.25;margin-top:8px}
-.att span{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-top:2px}
-.att button{margin-top:6px;background:none;border:0;padding:4px 0;color:var(--fg);font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.apg-b .mbtn{border-radius:99px}.apg-b .mbtn.ghost{background:rgba(0,0,0,.5)}
+/* artist home rows: a heading, then cards you swipe sideways (same look as the public artist page) */
+.arh{display:flex;align-items:baseline;justify-content:space-between;margin:30px 0 12px}
+.arh h2{font-family:var(--disp);font-weight:400;font-size:28px;line-height:1;text-transform:uppercase;margin:0}
+.arh span,.arh a{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.arh a{color:var(--fg)}.arh a:hover{color:var(--hot)}
+.arail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:0 18px 6px;scroll-padding-inline:18px;scrollbar-width:none}
+.arail::-webkit-scrollbar{display:none}
+.arail>*{flex:none;scroll-snap-align:start}
+.ash{width:min(80%,340px);display:flex;flex-direction:column}
+.ash.solo{width:100%;max-width:420px}
+.ash-f,.anb-f{position:relative;display:block;aspect-ratio:4/5;border-radius:14px;background:#111 center/cover no-repeat;overflow:hidden;text-decoration:none;color:var(--fg)}
+.ash-f.none,.anb-f.none{background:#000 url(art/artist-stage.webp) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px}
+.ash-f.none b,.anb-f.none b{font-family:var(--disp);font-weight:400;font-size:34px;line-height:.92;text-transform:uppercase;text-shadow:0 2px 20px rgba(0,0,0,.6)}
+.ash-f em{position:absolute;left:10px;top:10px;font:700 11px/1 var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:7px 10px;border-radius:99px}
+.ash-m{padding:12px 2px 0}
+.ash-m b{display:block;font-family:var(--disp);font-weight:400;font-size:24px;line-height:1;text-transform:uppercase}
+.ash-m small{display:block;margin-top:5px;color:var(--mute);font-size:13px}
+.ash-m .ash-s i{font-style:normal;color:var(--hot)}
+.ash-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ash-b .mbtn{border-radius:99px}
+.ash-n{color:var(--mute);font-size:13px}
+.anb{width:min(46%,200px);text-decoration:none;color:var(--fg)}
+.anb>b{display:block;font-weight:600;font-size:14px;line-height:1.25;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anb small{display:block;color:var(--mute);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anb:hover>b{color:var(--hot)}
+.att{width:min(40%,170px);min-width:0}
+.att-c{aspect-ratio:1;border-radius:12px;background:#151515 center/cover}
+.att-c.none{background:#000 url(art/fans-burst.webp) center/cover}
+.att b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;line-height:1.25;margin-top:8px}
+.att span{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-top:3px}
+.att span.free{color:var(--hot)}
+.att button{margin-top:4px;background:none;border:0;padding:4px 0;color:var(--fg);font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .att button:hover{color:var(--hot)}
-.atg-n{color:var(--mute);font-size:13px;margin:14px 0 18px}.atg-n a{color:var(--fg)}
+.atg-n{color:var(--mute);font-size:13px;margin:12px 0 4px}.atg-n a{color:var(--fg)}
 .afn{display:flex;gap:18px;align-items:center;border:0;padding:18px 0;margin:6px 0 4px}
 .afn-n{font-family:var(--disp);font-size:72px;line-height:.85;color:var(--fg);min-width:52px}
 .afn h3{font-family:var(--disp);font-weight:400;font-size:26px;text-transform:uppercase;margin:0}
