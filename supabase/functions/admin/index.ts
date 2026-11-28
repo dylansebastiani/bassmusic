@@ -2,7 +2,7 @@ import QRCode from "npm:qrcode@1.5.4";
 import { db, setting } from "../_shared/db.ts";
 import { json, err, preflight, EMAIL_RE, clean, ipHash } from "../_shared/util.ts";
 import { SITE_URL } from "../_shared/config.ts";
-import { sendSignin, MEMBER_COLS, codeHash, type SigninMember } from "../_shared/signin.ts";
+import { sendSignin, MEMBER_COLS, codeHash, linkHash, type SigninMember } from "../_shared/signin.ts";
 import { isAdminEmail, newSession, requireAdmin } from "../_shared/admin.ts";
 import { brevoLists, brevoSyncAll } from "../_shared/crm.ts";
 
@@ -22,6 +22,22 @@ Deno.serve(async (req) => {
   const ok = (body: unknown, extra: Record<string, string> = {}) => json(body, 200, { "Cache-Control": "no-store", ...CORS_ADMIN, ...extra });
   const no = (m: string, s = 400) => json({ error: m }, s, CORS_ADMIN);
 
+  // ---- one-tap sign in: the button in the code email. Works once, for 10 minutes, allow-listed members only ----
+  if (a === "redeem") {
+    const { data: n } = await db.rpc("bump_rate_limit", { p_ip_hash: await ipHash(req, (await setting("ip_salt", "unset")) + "|admin") });
+    if ((n ?? 0) > 10) return no("Too many tries. Wait a minute.", 429);
+    const bad = () => no("That sign-in link expired. Send a new code.");
+    const t = /^([0-9a-f-]{36})\.([0-9a-f]{36})$/.exec(clean(b.t, 120) || "");
+    if (!t) return bad();
+    const { data: c } = await db.from("signin_codes").select("id,subscriber_id,code_hash,expires_at,used_at").eq("id", t[1]).maybeSingle();
+    if (!c || c.used_at || new Date(c.expires_at).getTime() < Date.now() || c.code_hash !== await linkHash(c.subscriber_id, t[2])) return bad();
+    const { data: m } = await db.from("subscribers").select("id,email,status").eq("id", c.subscriber_id).maybeSingle();
+    if (!m || m.status === "deleted" || !(await isAdminEmail(m.email))) return bad();
+    // The link and the typed code from the same email both stop working.
+    await db.from("signin_codes").update({ used_at: new Date().toISOString() }).eq("subscriber_id", m.id).is("used_at", null);
+    return ok({ token: await newSession(m.id), email: m.email });
+  }
+
   // ---- sign in: email -> code (only for allow-listed members), code -> session token ----
   if (a === "login" || a === "verify") {
     const email = (clean(b.email, 254) || "").toLowerCase();
@@ -32,12 +48,23 @@ Deno.serve(async (req) => {
     if (!(await isAdminEmail(email))) return a === "login" ? ok({ code_sent: true }) : no("That code didn't match.");
     const { data: m } = await db.from("subscribers").select(MEMBER_COLS).eq("email", email).maybeSingle();
     if (!m || m.status === "deleted") return a === "login" ? ok({ code_sent: true, note: "Join on the homepage with this email first." }) : no("That code didn't match.");
-    if (a === "login") { await sendSignin(m as SigninMember); return ok({ code_sent: true }); }
+    if (a === "login") {
+      // The email's button signs straight in to this page. Same 10 minutes as the code.
+      const link = async (id: string) => {
+        const secret = Array.from(crypto.getRandomValues(new Uint8Array(18))).map((x) => x.toString(16).padStart(2, "0")).join("");
+        const { data: row } = await db.from("signin_codes").insert({ subscriber_id: id, code_hash: await linkHash(id, secret), expires_at: new Date(Date.now() + 10 * 60000).toISOString() }).select("id").single();
+        return row ? `${SITE_URL}/admin.html#login=${row.id}.${secret}` : null;
+      };
+      await sendSignin(m as SigninMember, { link });
+      return ok({ code_sent: true });
+    }
     const code = (clean(b.code, 12) || "").replace(/\D/g, "");
     const { data: c } = await db.from("signin_codes").select("id,code_hash,expires_at,attempts").eq("subscriber_id", m.id).is("used_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!c || new Date(c.expires_at).getTime() < Date.now() || c.attempts >= 5) return no("That code expired. Send a new one.");
     if (c.code_hash !== await codeHash(m.id, code)) { await db.from("signin_codes").update({ attempts: c.attempts + 1 }).eq("id", c.id); return no("That code didn't match."); }
-    await db.from("signin_codes").update({ used_at: new Date().toISOString() }).eq("id", c.id);
+    // The typed code and the one-tap link from the same email both stop working.
+    // (The link row is saved just before the code row, so the newest row above is always the code.)
+    await db.from("signin_codes").update({ used_at: new Date().toISOString() }).eq("subscriber_id", m.id).is("used_at", null);
     return ok({ token: await newSession(m.id), email });
   }
 
