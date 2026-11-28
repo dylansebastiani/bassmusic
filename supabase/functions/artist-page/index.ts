@@ -53,7 +53,7 @@ async function page(slug: string) {
   const prof = pickProfile(acct, bookings) || {};
   const name = (acct?.name || bookings[0].name || "").trim();
 
-  // Their tracks across every public booking except T.O.F.T.U. (its pass tracks stay on the pass), newest first. Stream links last an hour (same as the show pages).
+  // Their tracks across every public booking (T.O.F.T.U. included, never secret acts), newest first. Stream links last an hour (same as the show pages).
   const trackIds = (trackBookings(bookings, ctx.events) as Inv[]).map((b) => b.id);
   const { data: tr } = trackIds.length ? await db.from("playlist_tracks").select("id,path,title,artist,free_download,art_path,created_at")
     .in("invite_id", trackIds).order("created_at", { ascending: false }).limit(40) : { data: [] as any[] };

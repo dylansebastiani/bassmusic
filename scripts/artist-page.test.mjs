@@ -63,8 +63,9 @@ assert.deepEqual(got([inv({ name: "Nobody", event_id: TOFTU_ID })]), [], "not on
   assert.equal(showFlyer(events[TOFTU_ID]), TOFTU_FLYER);
   const txt = JSON.stringify(card);
   assert.doesNotMatch(txt, /\/go\/|token=|sign\/|Secret St|Hangovers|location/);
-  // Its pass tracks never play on the page.
-  assert.deepEqual(trackBookings([b, inv({ name: "DJ One", event_id: "ok" })], events).map((x) => x.event_id), ["ok"]);
+  // A lineup act's own T.O.F.T.U. tracks play. A secret act never reaches trackBookings, so its tracks never do.
+  const pubs = publicBookings({ invites: [b, inv({ name: "Big Guest", event_id: TOFTU_ID })], events, nightsByEvent });
+  assert.deepEqual(trackBookings(pubs, events).map((x) => x.name), ["DJ One"]);
   // A normal show keeps its own flyer and the artist's /go/ link.
   assert.equal(showCard("https://s", { ...events.ok, name: "F", poster_url: "https://cdn/f.jpg" }, nightsByEvent.ok, inv({ name: "DJ One", event_id: "ok", sell_ref: "djone" }), false).url, "https://s/go/djone");
   assert.equal(showCard("https://s", { ...events.ok, name: "F", poster_url: "https://cdn/f'x.jpg" }, [], null, false).image, null, "unsafe flyer URL dropped");

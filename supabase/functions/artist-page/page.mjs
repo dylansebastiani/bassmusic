@@ -34,7 +34,8 @@ export function isSecret(name, nights) {
   return (nights || []).some((night) => (Array.isArray(night.lineup_full) ? night.lineup_full : []).some((a) => a && a.secret && norm(a.name) === n));
 }
 // T.O.F.T.U. shows on an artist page only as a plain listing (name, city, dates, its public share image and the
-// /underground/ link) and only for acts on its public lineup. Never its location, pass tracks, /go/ links or pass data.
+// /underground/ link) and only for acts on its public lineup. Never its location, /go/ links or buyer/pass data.
+// The act's own uploaded tracks do play (see trackBookings).
 export const TOFTU_ID = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
 // T.O.F.T.U.'s public share image: the same file /underground and the shows directory already show.
 export const TOFTU_FLYER = "https://hxfuelulxsituzcgsvhg.supabase.co/storage/v1/object/public/media/underground/share.jpg";
@@ -56,8 +57,9 @@ export function publicBookings({ invites, events, nightsByEvent }) {
     return nights.some((n) => onLineup(i.name, n.lineup));
   });
 }
-// Bookings whose pass tracks may play on the page. T.O.F.T.U. pass tracks never do.
-export const trackBookings = (bookings, events) => (bookings || []).filter((b) => !isToftuBooking(b, events));
+// Bookings whose pass tracks may play on the page: every public booking, T.O.F.T.U. included (Dylan, Nov 28).
+// Secret acts and acts off the lineup never get here, so their tracks never play.
+export const trackBookings = (bookings, _events) => (bookings || []).slice();
 const SAFE_IMG = /^https:\/\/[^\s"'()<>\\]+$/;
 // One show card. T.O.F.T.U. gets only its name, city, dates, its public share image and /underground/: no /go/ link.
 export function showCard(site, ev, nights, booking, legacy) {
