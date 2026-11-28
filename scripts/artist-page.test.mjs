@@ -1,7 +1,7 @@
 // Artist pages (/a/<name>): the rules for who gets a live page, plus guards that keep the function read-only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { slugify, freeSlug, onLineup, isSecret, publicBookings, TOFTU_ID, upcoming, pickProfile, publicLinks, ticketLink, SLUG_RE } from "../supabase/functions/artist-page/page.mjs";
+import { slugify, freeSlug, onLineup, isSecret, publicBookings, trackBookings, showCard, TOFTU_ID, upcoming, pickProfile, publicLinks, ticketLink, SLUG_RE } from "../supabase/functions/artist-page/page.mjs";
 
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
 
@@ -28,12 +28,16 @@ const pub = { review_status: "approved", is_public: true, is_active: true, page_
 const events = { ok: { id: "ok", ...pub }, draft: { id: "draft", ...pub, review_status: "submitted" },
   private: { id: "private", ...pub, is_public: false }, inactive: { id: "inactive", ...pub, is_active: false },
   unpublished: { id: "unpublished", ...pub, page_published_at: null }, slugtoftu: { id: "slugtoftu", ...pub, slug: "underground" },
-  [TOFTU_ID]: { id: TOFTU_ID, ...pub, slug: "t-o-f-t-u" } };
+  // T.O.F.T.U. is a legacy show: no published page, not in the directory. It still lists for its lineup acts.
+  [TOFTU_ID]: { id: TOFTU_ID, slug: "underground", name: "T.O.F.T.U.", city: "Peoria, IL", review_status: "approved", is_public: false, is_active: true, page_published_at: null,
+    company_id: "co", location_secret: "Hangovers, 123 Secret St", poster_url: "https://x.supabase.co/storage/v1/object/sign/flyer.jpg?token=abc", share_url: "https://subduction.art/toftu.jpg", hub_image: null } };
 const nightsByEvent = {
   // "Secret Act" is on the published lineup too, so only the secret rule keeps it off.
   ok: [{ lineup: [{ name: "DJ One" }, { name: "Hidden Kid" }, { name: "Secret Act" }], lineup_full: [{ name: "Secret Act", secret: true }] }],
   draft: [{ lineup: [{ name: "DJ One" }] }], private: [{ lineup: [{ name: "DJ One" }] }], inactive: [{ lineup: [{ name: "DJ One" }] }],
-  unpublished: [{ lineup: [{ name: "DJ One" }] }], slugtoftu: [{ lineup: [{ name: "DJ One" }] }], [TOFTU_ID]: [{ lineup: [{ name: "DJ One" }] }],
+  unpublished: [{ lineup: [{ name: "DJ One" }] }], slugtoftu: [{ lineup: [{ name: "DJ One" }] }],
+  [TOFTU_ID]: [{ label: "Fri Jan 8", starts_at: "2027-01-09T02:00:00Z", lineup: [{ name: "DJ One" }, { name: "Big Guest" }], lineup_full: [{ name: "Big Guest", secret: true }] },
+    { label: "Sat Jan 9", starts_at: "2027-01-10T02:00:00Z", lineup: [{ name: "DJ One" }] }],
 };
 const inv = (o) => ({ id: o.name + o.event_id, claimed_at: "2026-11-01", revoked_at: null, profile_hidden: false, ...o });
 const got = (list) => publicBookings({ invites: list, events, nightsByEvent }).map((i) => i.id);
@@ -43,8 +47,24 @@ assert.deepEqual(got([inv({ name: "Secret Act", event_id: "ok" })]), [], "secret
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "private" })]), [], "private show stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "inactive" })]), [], "inactive show stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "unpublished" })]), [], "show without a published page stays off");
-assert.deepEqual(got([inv({ name: "DJ One", event_id: TOFTU_ID })]), [], "T.O.F.T.U. (by id) stays off");
-assert.deepEqual(got([inv({ name: "DJ One", event_id: "slugtoftu" })]), [], "T.O.F.T.U. (by slug underground) stays off");
+// T.O.F.T.U.: lineup acts list it, secret acts and acts not on its lineup don't.
+assert.deepEqual(got([inv({ name: "DJ One", event_id: TOFTU_ID })]), ["DJ One" + TOFTU_ID], "T.O.F.T.U. lineup act lists it");
+assert.deepEqual(got([inv({ name: "DJ One", event_id: "slugtoftu" })]), ["DJ Oneslugtoftu"], "T.O.F.T.U. by slug lists too");
+assert.deepEqual(got([inv({ name: "Big Guest", event_id: TOFTU_ID })]), [], "T.O.F.T.U. secret act stays off");
+assert.deepEqual(got([inv({ name: "Nobody", event_id: TOFTU_ID })]), [], "not on the T.O.F.T.U. lineup stays off");
+// T.O.F.T.U. card: only name, city, dates and /underground/. No location, flyer, signed URL or /go/ link, even with a sell ref.
+{
+  const b = inv({ name: "DJ One", event_id: TOFTU_ID, sell_ref: "djone" });
+  const card = showCard("https://s", events[TOFTU_ID], nightsByEvent[TOFTU_ID], b, true);
+  assert.deepEqual(card, { name: "T.O.F.T.U.", city: "Peoria, IL", when: "2027-01-09T02:00:00Z", nights: ["Fri Jan 8", "Sat Jan 9"], image: null, url: "https://s/underground/" });
+  const txt = JSON.stringify(card);
+  assert.doesNotMatch(txt, /\/go\/|token=|sign\/|Secret St|Hangovers|location/);
+  // Its pass tracks never play on the page.
+  assert.deepEqual(trackBookings([b, inv({ name: "DJ One", event_id: "ok" })], events).map((x) => x.event_id), ["ok"]);
+  // A normal show keeps its own flyer and the artist's /go/ link.
+  assert.equal(showCard("https://s", { ...events.ok, name: "F", poster_url: "https://cdn/f.jpg" }, nightsByEvent.ok, inv({ name: "DJ One", event_id: "ok", sell_ref: "djone" }), false).url, "https://s/go/djone");
+  assert.equal(showCard("https://s", { ...events.ok, name: "F", poster_url: "https://cdn/f'x.jpg" }, [], null, false).image, null, "unsafe flyer URL dropped");
+}
 assert.deepEqual(got([inv({ name: "Not Announced", event_id: "ok" })]), [], "not on the published lineup stays off");
 assert.deepEqual(got([inv({ name: "Hidden Kid", event_id: "ok", profile_hidden: true })]), [], "hidden profile stays off");
 assert.deepEqual(got([inv({ name: "DJ One", event_id: "ok", claimed_at: null })]), [], "unclaimed pass stays off");
@@ -70,9 +90,12 @@ assert.doesNotMatch(fn, /_shared/);
 assert.doesNotMatch(fn, /rider|phone|full_name|token/);
 // artist-page is deployed by hand after 0061, so it stays off the automatic deploy list.
 assert.doesNotMatch(read(".github/workflows/functions.yml"), /artist-page/);
-// T.O.F.T.U. is never read into a page, and no page address is made from a T.O.F.T.U. pass alone.
-assert.match(fn, /TOFTU_ID/);
-assert.doesNotMatch(read("supabase/functions/artist-page/page.mjs"), /\/underground\//);
+// The function never reads T.O.F.T.U.'s location, and builds every show card through showCard.
+assert.doesNotMatch(fn, /location|address|door_pin|sell_ref\)/);
+assert.match(fn, /trackBookings\(/);
+assert.match(fn, /showCard\(/);
+// No page address is made from a T.O.F.T.U. pass alone (artist home and the 0061 backfill).
+assert.match(read("supabase/functions/account/index.ts"), /i\.event_id !== TOFTU_ID/);
 const sql = read("supabase/migrations/0061_artist_pages.sql");
 assert.match(sql, /63b511f3-d838-404f-9c2e-5d4b98fbf013/);
 assert.match(sql, /revoke all on table public\.artist_pages from anon, authenticated, public/);

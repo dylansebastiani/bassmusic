@@ -33,24 +33,36 @@ export function isSecret(name, nights) {
   const n = norm(name);
   return (nights || []).some((night) => (Array.isArray(night.lineup_full) ? night.lineup_full : []).some((a) => a && a.secret && norm(a.name) === n));
 }
-// T.O.F.T.U. stays off artist pages completely: no show, link, flyer or pass track from it.
+// T.O.F.T.U. shows on an artist page only as a plain listing (name, city, dates, /underground/ link) and only
+// for acts on its public lineup. Never its location, flyer, pass tracks, /go/ links or anything from its passes.
 export const TOFTU_ID = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
 export const isToftu = (ev) => !!ev && (ev.slug === "underground" || ev.id === TOFTU_ID);
+export const isToftuBooking = (i, events) => !!i && (i.event_id === TOFTU_ID || isToftu(events[i.event_id]));
 // Is the show public the same way the shows directory treats it: approved, public, active, page published.
 export const showIsPublic = (ev) => !!ev && ev.review_status === "approved" && ev.is_public === true && ev.is_active === true && !!ev.page_published_at && !isToftu(ev);
 // Which of an artist's bookings may show on their public page. All of these must hold:
 // claimed, not revoked, the artist didn't hide their profile, the show is public (approved, public, active,
-// published, not T.O.F.T.U.), the act is on that show's published lineup, and the act is not marked secret.
+// published) or is T.O.F.T.U., the act is on that show's published lineup, and the act is not marked secret.
 export function publicBookings({ invites, events, nightsByEvent }) {
   return (invites || []).filter((i) => {
     if (!i || i.revoked_at || !i.claimed_at || i.profile_hidden) return false;
-    if (i.event_id === TOFTU_ID) return false;
     const ev = events[i.event_id];
-    if (!showIsPublic(ev)) return false;
+    if (!ev) return false;
+    if (!isToftuBooking(i, events) && !showIsPublic(ev)) return false;
     const nights = nightsByEvent[i.event_id] || [];
     if (isSecret(i.name, nights)) return false;
     return nights.some((n) => onLineup(i.name, n.lineup));
   });
+}
+// Bookings whose pass tracks may play on the page. T.O.F.T.U. pass tracks never do.
+export const trackBookings = (bookings, events) => (bookings || []).filter((b) => !isToftuBooking(b, events));
+const SAFE_IMG = /^https:\/\/[^\s"'()<>\\]+$/;
+// One show card. T.O.F.T.U. gets only its name, city, dates and the /underground/ link: no flyer, no /go/ link.
+export function showCard(site, ev, nights, booking, legacy) {
+  const base = { name: ev.name, city: ev.city || null, when: nights[0]?.starts_at || null, nights: nights.map((n) => n.label) };
+  if (isToftu(ev) || booking?.event_id === TOFTU_ID) return { ...base, image: null, url: `${site}/underground/` };
+  const image = [ev.poster_url, ev.share_url, ev.hub_image].find((x) => typeof x === "string" && SAFE_IMG.test(x)) || null;
+  return { ...base, image, url: ticketLink(site, ev, booking?.sell_ref, legacy) };
 }
 // Upcoming = the last night started less than 12 hours ago (same window the fan cards use).
 export function upcoming(nights, now = Date.now()) {
