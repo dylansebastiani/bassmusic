@@ -75,6 +75,7 @@ a{color:inherit}
 .ap-pl{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--hot);color:#000;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 .ap-pl svg{width:20px;height:20px}
 .ap-cv:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.ap-cv.wait .ap-pl{animation:apw 1s ease-in-out infinite alternate}@keyframes apw{to{opacity:.4}}
 .ap-t.on .ap-cv{box-shadow:0 0 0 2px var(--hot)}
 .ap-eq{position:absolute;left:10px;bottom:12px;display:none;gap:3px;align-items:flex-end;height:18px}
 .ap-eq i{width:4px;background:var(--hot);border-radius:2px;animation:eq .9s ease-in-out infinite alternate}

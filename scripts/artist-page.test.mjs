@@ -113,4 +113,24 @@ assert.doesNotMatch(home.replace(/from\("artist_pages"\)\.insert/, ""), /\.(inse
 // Pass page and the functions behind it are untouched by this feature.
 assert.doesNotMatch(read("site/assets/artist.js"), /artist-page/);
 assert.doesNotMatch(read("site/assets/a.js"), /innerHTML\s*=\s*a\.(bio|name)/);
+// The build snapshot keeps titles and covers only: never a stream link or the audio itself.
+{
+  const b = read("scripts/build.mjs"); const snap = b.slice(b.indexOf("async function artistSnapshot"), b.indexOf("async function trackPages"));
+  assert.ok(snap.length > 100, "snapshot function present");
+  assert.doesNotMatch(snap.slice(snap.indexOf("tracks: (a.tracks")), /audio_url/);
+  assert.doesNotMatch(snap, /\.wav|\.mp3|audio_url\)/);
+}
 console.log("artist-page tests passed");
+
+// MP3 copies: only lossless uploads, redone when the file is swapped, named by track id next to the original.
+{
+  const { needsCopy, copyPath } = await import("./transcode.mjs");
+  const t = { id: "abc", path: "e1/inv/x.wav", stream_of: null };
+  if (!needsCopy(t) || needsCopy({ ...t, stream_of: t.path }) || !needsCopy({ ...t, stream_of: "e1/inv/old.wav" }) || needsCopy({ ...t, path: "e1/a.mp3" })) throw new Error("transcode: needsCopy rules");
+  if (copyPath(t) !== "e1/inv/stream-abc.mp3") throw new Error("transcode: copy path");
+  const src = (await import("node:fs")).readFileSync(new URL("./transcode.mjs", import.meta.url), "utf8");
+  if (/method:\s*"DELETE"|\/remove/.test(src)) throw new Error("transcode must never delete uploads");
+  const ap = (await import("node:fs")).readFileSync(new URL("../supabase/functions/artist-page/index.ts", import.meta.url), "utf8");
+  if (!/stream_of === t\.path/.test(ap)) throw new Error("artist-page must only play an MP3 made from the current file");
+  console.log("track mp3 checks passed");
+}
