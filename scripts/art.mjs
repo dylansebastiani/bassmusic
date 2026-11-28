@@ -100,6 +100,8 @@ export const SET = [
   ["fans-burst", "burst", 960, 400, { pal: "laser", seed: 11 }, 62],
   // artist pages (/a/<name>): tall laser stage behind the photo and name
   ["artist-stage", "burst", 720, 1280, { pal: "laser", cx: 0.5, cy: 0.42, rays: 90, seed: 23 }, 58],
+  // /me sign-in: full-bleed laser hero, phone-shaped and light enough to load first
+  ["signin-stage", "burst", 600, 780, { pal: "laser", cx: 0.5, cy: 0.4, rays: 80, seed: 29 }, 48],
   // /privacy and /terms strip, green sub rings
   ["legal-rings", "rings", 960, 160, { pal: "brand", cx: 0.82, n: 28 }, 62],
 ];

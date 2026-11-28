@@ -17,7 +17,11 @@
   if (artistLink) {
     tab = "artist"; try { localStorage.setItem("me_tab", "artist"); history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     (function () {
-      var lead = document.querySelector("#signin .lead"), say = function (n) { if (lead) lead.textContent = "Artists" + (n ? " on " + n : "") + ": sign in with the email your promoter has for you. You'll land on your artist home with your pass, your profile and your tracks."; };
+      var lead = document.querySelector("#signin .lead"), kick = $("skick"), head = $("shead"), say = function (n) {
+        if (lead) lead.textContent = "Use the email your promoter has for you. Your pass, your profile and your tracks are inside.";
+        if (kick) kick.textContent = (n ? n + " / " : "") + "Artists";
+      };
+      if (head) head.innerHTML = "<span>Your</span> <span>artist</span> <em>home</em>";
       say("");
       if (artistLink[1]) fetch(FN + "?a=show_name&e=" + encodeURIComponent(artistLink[1])).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { if (j && j.name) say(j.name); }).catch(function () {});
     })();
@@ -39,6 +43,7 @@
   function signOut() { tok = ""; try { localStorage.removeItem(KEY); } catch (e) {} show("signin"); }
   function show(which) {
     if (which !== "home") document.body.classList.remove("ah");
+    document.body.classList.toggle("si", which === "signin");
     $("signin").hidden = which !== "signin"; $("home").hidden = which !== "home"; $("signout").hidden = which !== "home";
     if (which === "signin") $("msg").textContent = "";
   }
