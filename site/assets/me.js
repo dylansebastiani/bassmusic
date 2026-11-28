@@ -129,9 +129,11 @@
     var list = (d.artist || []).filter(function (a) { return !a.ends || Date.parse(a.ends) + 12 * 3600e3 > Date.now(); });
     if (!list.length) return "";
     return '<div class="arh"><h2>Your shows</h2><span>' + list.length + " booked" + '</span></div><div class="arail">' + list.map(function (a) {
-      return '<div class="ash' + (list.length === 1 ? " solo" : "") + '"><a class="ash-f' + (a.image ? "" : " none") + '" href="' + esc(a.link || "#") + '"' + bgUrl(a.image) + ">" +
-        (a.image ? "" : "<b>" + esc(a.show) + "</b>") + (a.when ? "<em>" + esc(dayOf(a.when)) + "</em>" : "") + "</a>" +
-        '<div class="ash-m"><b>' + esc(a.show) + "</b><small>" + esc(["As " + a.name, a.city].filter(Boolean).join(" · ")) + "</small>" +
+      // The flyer whole, at its own shape, with a soft glow of itself behind it. No flyer: laser cover with the name.
+      var art = a.image ? '<a class="ash-f pic" href="' + esc(a.link || "#") + '" style="--g:url(\'' + esc(String(a.image).replace(/'/g, "%27")) + '\')"><img src="' + esc(a.image) + '" alt="' + esc(a.show) + ' flyer" decoding="async"></a>'
+        : '<a class="ash-f none" href="' + esc(a.link || "#") + '"><b>' + esc(a.show) + "</b>" + (a.when ? "<em>" + esc(dayOf(a.when)) + "</em>" : "") + "</a>";
+      return '<div class="ash' + (list.length === 1 ? " solo" : "") + '">' + art +
+        '<div class="ash-m"><b>' + esc(a.show) + "</b><small>" + esc([dayOf(a.when), a.city, "as " + a.name].filter(Boolean).join(" · ")) + "</small>" +
         (a.sell_link || a.sold ? '<small class="ash-s"><i>' + a.sold + (a.sold === 1 ? " ticket" : " tickets") + " sold</i>" + (a.code ? " · code " + esc(a.code) : "") + "</small>" : "") + "</div>" +
         '<div class="ash-b">' + (a.url ? '<a class="mbtn" href="' + esc(a.url) + '">' + (a.claimed ? "Open artist pass" : "Get my artist pass") + "</a>" : '<span class="ash-n">Sign in with your email to open your pass.</span>') +
         (a.sell_link ? '<button type="button" class="mbtn ghost" data-copy="' + esc(a.sell_link) + '">Copy sell link</button>' : "") + "</div></div>";
@@ -152,8 +154,8 @@
     if (!near.length) { el.innerHTML = ""; return; }
     el.innerHTML = '<div class="arh"><h2>Shows near you</h2><a href="/shows">See all</a></div><div class="arail">' + near.map(function (c) {
       var href = /^\/[a-z0-9-]/.test(c.url || "") || /^https:\/\//.test(c.url || "") ? c.url : "/shows";
-      return '<a class="anb" href="' + esc(href) + '"' + (/^https:/.test(href) ? ' target="_blank" rel="noopener"' : "") + '><span class="anb-f' + (c.flyer ? "" : " none") + '"' + bgUrl(c.flyer) + ">" +
-        (c.flyer ? "" : "<b>" + esc(c.name) + "</b>") + "</span><b>" + esc(c.name) + "</b><small>" + esc([c.when, [c.city, c.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")) + "</small></a>";
+      return '<a class="anb" href="' + esc(href) + '"' + (/^https:/.test(href) ? ' target="_blank" rel="noopener"' : "") + '><span class="anb-f' + (c.flyer ? " fit" : " none") + '"' + (c.flyer ? ' style="--g:url(\'' + esc(String(c.flyer).replace(/'/g, "%27")) + '\')"' : "") + ">" +
+        (c.flyer ? '<img src="' + esc(c.flyer) + '" alt="" loading="lazy" decoding="async">' : "<b>" + esc(c.name) + "</b>") + "</span><b>" + esc(c.name) + "</b><small>" + esc([c.when, [c.city, c.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")) + "</small></a>";
     }).join("") + "</div>";
   }
   function loadNearby() {
@@ -255,7 +257,15 @@
       if (!d.crews.length && !d.staff) h += '<div class="mcard"><h3>Throw a show?</h3><div class="sub">Sell tickets with your own Stripe and a custom page for every show. Your buyers pay the fee, so you keep your full ticket price.</div><a class="mbtn" href="promoter.html">Open a promoter account</a> <a class="mbtn ghost" href="' + esc(d.demo) + '">Try a test ticket first</a></div>';
     }
     $("panes").innerHTML = h;
-    if (tab === "artist" && $("nearby")) loadNearby();
+    if (tab === "artist") {
+      // Wide flyers get a wider card so nothing is cropped.
+      document.querySelectorAll(".ash-f.pic img").forEach(function (img) {
+        var fit = function () { if (img.naturalWidth > img.naturalHeight * 1.15) img.closest(".ash").classList.add("wide"); img.parentNode.classList.add("in"); };
+        if (img.complete && img.naturalWidth) fit(); else img.addEventListener("load", fit);
+        img.addEventListener("error", function () { img.parentNode.classList.add("in"); });
+      });
+      if ($("nearby")) loadNearby();
+    }
     if (tab === "fan" && $("fanShows")) window.Fan.draw($("fanShows"), d.tickets, { signin: "/me.html?signin=1" });
   }
 

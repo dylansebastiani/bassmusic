@@ -199,11 +199,17 @@ img.av{object-fit:cover;padding:0;background:var(--d)}
 .arh h2{font-family:var(--disp);font-weight:400;font-size:28px;line-height:1;text-transform:uppercase;margin:0}
 .arh span,.arh a{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .arh a{color:var(--fg)}.arh a:hover{color:var(--hot)}
-.arail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:0 18px 6px;scroll-padding-inline:18px;scrollbar-width:none}
+.arail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:8px 18px 18px;scroll-padding-inline:18px;scrollbar-width:none}
 .arail::-webkit-scrollbar{display:none}
 .arail>*{flex:none;scroll-snap-align:start}
 .ash{width:min(80%,340px);display:flex;flex-direction:column}
 .ash.solo{width:100%;max-width:420px}
+.ash.wide{width:min(90%,460px)}.ash.wide.solo{max-width:560px}
+.arail{align-items:flex-start}
+.ash-f.pic{aspect-ratio:auto;background:none;overflow:visible;isolation:isolate}
+.ash-f.pic:before{content:"";position:absolute;inset:6% 4% -4%;z-index:-1;background-image:var(--g);background-size:cover;background-position:center;filter:blur(24px) saturate(1.4);opacity:0;transition:opacity .4s}
+.ash-f.pic img{display:block;width:100%;height:auto;min-height:100px;border-radius:14px;background:#111;opacity:0;transition:opacity .3s}
+.ash-f.pic.in img{opacity:1}.ash-f.pic.in:before{opacity:.5}
 .ash-f,.anb-f{position:relative;display:block;aspect-ratio:4/5;border-radius:14px;background:#111 center/cover no-repeat;overflow:hidden;text-decoration:none;color:var(--fg)}
 .ash-f.none,.anb-f.none{background:#000 url(art/artist-stage.webp) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px}
 .ash-f.none b,.anb-f.none b{font-family:var(--disp);font-weight:400;font-size:34px;line-height:.92;text-transform:uppercase;text-shadow:0 2px 20px rgba(0,0,0,.6)}
@@ -216,6 +222,10 @@ img.av{object-fit:cover;padding:0;background:var(--d)}
 .ash-b .mbtn{border-radius:99px}
 .ash-n{color:var(--mute);font-size:13px}
 .anb{width:min(46%,200px);text-decoration:none;color:var(--fg)}
+/* nearby flyers of any shape: the whole flyer on a blurred fill of itself */
+.anb-f.fit{background:#111}
+.anb-f.fit:before{content:"";position:absolute;inset:-20px;background-image:var(--g);background-size:cover;background-position:center;filter:blur(18px) brightness(.55)}
+.anb-f.fit img{position:relative;width:100%;height:100%;object-fit:contain}
 .anb>b{display:block;font-weight:600;font-size:14px;line-height:1.25;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .anb small{display:block;color:var(--mute);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .anb:hover>b{color:var(--hot)}
