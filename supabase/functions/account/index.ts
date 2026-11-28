@@ -74,6 +74,16 @@ function cleanLink(key: string, raw: unknown): string | null {
 const admins = async () => ((await setting<unknown[]>("admin_emails", [])) || []).map((e) => String(e).toLowerCase());
 
 // Who's signed in (or null). Same session table and header as the promoter and staff apps.
+const PHOTO_EXT: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+// Who may edit an artist profile here: staff, anyone with a claimed pass, or everyone once artist_profiles_open is on.
+async function canEditProfile(me: { email: string; limited?: boolean }, email: string) {
+  if ((await admins()).includes(email)) return true;
+  if (!me.limited) {
+    const { data } = await db.from("artist_invites").select("id").ilike("email", likeExact(email)).is("revoked_at", null).not("claimed_at", "is", null).limit(1);
+    if ((data || []).length) return true;
+  }
+  return (await setting<boolean>("artist_profiles_open", false)) === true;
+}
 async function who(req: Request) {
   const token = (req.headers.get("x-admin-token") || "").trim();
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
@@ -371,7 +381,9 @@ async function home(m: { id: string; email: string; first_name: string | null; l
   }
   const isStaff = (await admins()).includes(email);
   // Creating and editing artist profiles isn't open to everyone yet: staff see it to test it.
-  const preview = isStaff || (await setting<boolean>("artist_profiles_open", false)) === true;
+  // Anyone booked on a show (a claimed pass) edits their own profile here too, the same fields their pass edits.
+  const booked = !m.limited && (invites || []).some((i) => i.claimed_at);
+  const preview = isStaff || booked || (await setting<boolean>("artist_profiles_open", false)) === true;
   // Never let the artist extras break the home page (for example before the artist_pages table exists).
   const ah = await artistHome(email, invites || [], !!m.limited).catch((e) => { console.error("account artistHome", (e as Error).message); return { artist_page: null, artist_tracks: [], artist_fans: null }; });
   return { email: m.email, name: m.first_name || "", staff: isStaff, tickets, artist, profile, artist_preview: preview, ...ah, crews, limited: !!m.limited, tickets_note: m.limited ? "Sign in with your email to open your tickets" : null, music: `${SITE}/collection.html`, demo: `${SITE}/demo.html`, waitlist: `${SITE}/artists.html` };
@@ -621,12 +633,43 @@ Deno.serve(async (req) => {
         await db.from("admin_sessions").insert({ subscriber_id: m.id, token_hash: await sha256(token), expires_at: new Date(Date.now() + 86400000).toISOString() });
         return json({ token, email: m.email, limited: true });
       }
+      // Press photo from the artist home: one upload, used on their page and copied onto every pass they hold.
+      // Each pass gets its own copy, so changing a photo on one pass never removes the file another one uses.
+      if (b.a === "photo-url" || b.a === "photo") {
+        const me = await who(req);
+        if (!me) return no("Sign in again.", 401);
+        const email = String(me.email).toLowerCase();
+        if (!(await canEditProfile(me, email))) return no("Artist profiles are coming soon.", 403);
+        if (b.a === "photo-url") {
+          const ext = String(b.ext || "").toLowerCase().replace("jpeg", "jpg");
+          if (!PHOTO_EXT[ext]) return no("Use a JPG, PNG or WebP photo.");
+          const path = `p/${me.id}/${hex(6)}.${ext}`;
+          const { data, error } = await db.storage.from("artist-photos").createSignedUploadUrl(path);
+          if (error || !data) { console.error("account photo-url", error?.message); return no("Couldn't start the upload. Try again.", 500); }
+          return json({ upload_url: data.signedUrl, content_type: PHOTO_EXT[ext], path });
+        }
+        const path = clean(b.path, 200) || "";
+        const m = path.match(new RegExp("^p/" + me.id + "/[0-9a-f]{12}\\.(jpg|png|webp)$"));
+        if (!m) return no("That photo didn't finish uploading. Try again.");
+        const { data: cur } = await db.from("artist_profiles").select("photo_path").eq("subscriber_id", me.id).maybeSingle();
+        if (!cur) return no("Save your profile first.");
+        await db.from("artist_profiles").update({ photo_path: path, updated_at: new Date().toISOString() }).eq("subscriber_id", me.id);
+        // Only remove the old file when it was a home upload (p/<them>/...). Pass photos belong to the pass.
+        if (cur.photo_path && cur.photo_path !== path && cur.photo_path.startsWith(`p/${me.id}/`)) await db.storage.from("artist-photos").remove([cur.photo_path]);
+        const { data: invs } = await db.from("artist_invites").select("id").ilike("email", likeExact(email)).is("revoked_at", null).not("claimed_at", "is", null);
+        for (const i of invs || []) {
+          const to = `${i.id}/${hex(6)}.${m[1]}`;
+          const { error: ce } = await db.storage.from("artist-photos").copy(path, to);
+          if (ce) { console.error("account photo copy", ce.message); continue; }
+          await db.from("artist_invites").update({ photo_path: to }).eq("id", i.id);
+        }
+        return json({ saved: true });
+      }
       if (b.a === "profile") {
         const me = await who(req);
         if (!me) return no("Sign in again.", 401);
         const email = String(me.email).toLowerCase();
-        const preview = (await admins()).includes(email) || (await setting<boolean>("artist_profiles_open", false)) === true;
-        if (!preview) return no("Artist profiles are coming soon.", 403);
+        if (!(await canEditProfile(me, email))) return no("Artist profiles are coming soon.", 403);
         const name = clean(b.name, 60);
         if (!name) return no("Add your artist name.");
         const typed = (b.links && typeof b.links === "object" ? b.links : {}) as Record<string, unknown>;
@@ -717,6 +760,12 @@ Deno.serve(async (req) => {
       const { data: co } = await db.from("companies").select("legacy_stripe").eq("id", ev.company_id).maybeSingle();
       const png = await QRCode.toBuffer(lookFor(ev, co).link, { type: "png", width: 480, margin: 2, errorCorrectionLevel: "M" });
       return new Response(new Uint8Array(png), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600", ...CORS } });
+    }
+    // The show's name for the artist sign-in line (/me.html#artist=<slug>). Name only, active shows only.
+    if (u.searchParams.get("a") === "show_name") {
+      const slug = (u.searchParams.get("e") || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 80);
+      const { data: ev } = slug ? await db.from("events").select("name,is_active").eq("slug", slug).maybeSingle() : { data: null };
+      return ev && ev.is_active ? json({ name: ev.name }) : no("Not found", 404);
     }
     const m = await who(req);
     if (!m) return no("Sign in again.", 401);

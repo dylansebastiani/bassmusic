@@ -28,6 +28,7 @@
 .pform label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:12px 0 4px}
 .pform input,.pform textarea{width:100%;background:#000;border:1px solid #6c6567;color:var(--fg);padding:10px;font:inherit;font-size:16px;border-radius:0}
 .pform .mbtn{margin-top:14px}
+.pph{display:flex;gap:14px;align-items:center;margin-top:14px}.pph-i{width:84px;height:84px;flex:none;background:#151515 center/cover no-repeat;border:1px solid var(--line)}.pph .mbtn{margin-top:0}.pph .msg{margin:6px 0 0}
 /* Promoter: crews and their shows as poster cards */
 .crewh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:26px 0 12px}.crewh h3{margin:0;font-size:20px;font-weight:600}
 .crewh .sub{margin:2px 0 0}

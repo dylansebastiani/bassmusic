@@ -134,3 +134,17 @@ console.log("artist-page tests passed");
   if (!/stream_of === t\.path/.test(ap)) throw new Error("artist-page must only play an MP3 made from the current file");
   console.log("track mp3 checks passed");
 }
+
+// Artist home: booked artists edit their own profile and photo; the per-show artist link unlocks nothing by itself.
+{
+  const fs = await import("node:fs");
+  const acc = fs.readFileSync(new URL("../supabase/functions/account/index.ts", import.meta.url), "utf8");
+  const gate = acc.slice(acc.indexOf("async function canEditProfile"), acc.indexOf("async function who"));
+  if (!/me\.limited/.test(gate) || !/claimed_at/.test(gate) || !/revoked_at/.test(gate)) throw new Error("profile edits need an email sign-in and a claimed, live pass");
+  if (!/"\^p\/" \+ me\.id \+/.test(acc)) throw new Error("home photo paths must be pinned to the signed-in person");
+  const sn = acc.slice(acc.indexOf('"show_name"'), acc.indexOf('"show_name"') + 500);
+  if (!/json\(\{ name: ev\.name \}\)/.test(sn) || /select\("[^"]*(email|token|location|address)/.test(sn)) throw new Error("show_name returns the name only");
+  const mejs = fs.readFileSync(new URL("../site/assets/me.js", import.meta.url), "utf8");
+  if (!/#artist\(\?:=\(\[a-z0-9-\]\{1,80\}\)\)\?\$/.test(mejs)) throw new Error("me.js must handle #artist=<show>");
+  console.log("artist link checks passed");
+}
