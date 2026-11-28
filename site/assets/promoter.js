@@ -165,7 +165,7 @@
   }
   // One link per show for the artist group chat. Each artist signs in with their own email and lands on their artist home
   // (profile, pass, tracks). Only emails on this show's lineup get artist access. A backup for the one-tap email each artist gets.
-  function artistLink(s) { return "https://subduction.art/me.html#artist=" + encodeURIComponent(s.slug); }
+  function artistLink(s) { return "https://subduction.art/me#artist=" + encodeURIComponent(s.slug); }
   function artistLinkCard(s) {
     return '<div class=card><b>Artist link</b><small>Drop it in your artist group chat. Each artist signs in with their email to open their pass, edit their profile and add tracks.</small>' +
       '<div class=linkrow><span class=streetcode>' + esc(artistLink(s).replace("https://", "")) + '</span><button type=button class=ghostbtn data-artlink="' + esc(artistLink(s)) + '">Copy</button></div></div>';
