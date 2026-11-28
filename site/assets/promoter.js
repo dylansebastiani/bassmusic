@@ -163,6 +163,14 @@
   function stepList(steps, nextI, plain) {
     return '<ol class="steps' + (plain ? " plain" : "") + '">' + steps.map(function (x, i) { return '<li class="' + (x.done ? "done" : "") + (i === nextI ? " next" : "") + '"' + (plain ? "" : ' data-href="' + x.href + '"') + '><span class=n>' + (x.done ? "&#10003;" : i + 1) + "</span><span><b>" + x.t + "</b><small>" + x.d + "</small></span></li>"; }).join("") + "</ol>";
   }
+  // One link per show for the artist group chat. Each artist signs in with their own email and lands on their artist home
+  // (profile, pass, tracks). Only emails on this show's lineup get artist access. A backup for the one-tap email each artist gets.
+  function artistLink(s) { return "https://subduction.art/me.html#artist=" + encodeURIComponent(s.slug); }
+  function artistLinkCard(s) {
+    return '<div class=card><b>Artist link</b><small>Drop it in your artist group chat. Each artist signs in with their email to open their pass, edit their profile and add tracks.</small>' +
+      '<div class=linkrow><span class=streetcode>' + esc(artistLink(s).replace("https://", "")) + '</span><button type=button class=ghostbtn data-artlink="' + esc(artistLink(s)) + '">Copy</button></div></div>';
+  }
+  function wireArtistLink() { app.querySelectorAll("[data-artlink]").forEach(function (b) { copyBtn(b, b.getAttribute("data-artlink")); }); }
   function copyBtn(el, text) {
     if (el) el.onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { el.textContent = "Copied"; }, function () { say(text); }); };
   }
@@ -204,6 +212,7 @@
       if (s) main += "<h2>Sell more</h2>" +
         '<div class=card data-href="#links/' + s.id + '"><b>Street team</b><small>A link for each seller. See who sold what.</small></div>' +
         '<div class=card data-href="#crowd/' + s.id + '"><b>Message my crowd</b><small>Email the people who bought tickets.</small></div>' +
+        artistLinkCard(s) +
         (s.sales ? '<button class=ghost type=button id=buyers>Download buyers</button>' : "") +
         (s.sales && s.sales.count ? '<div class=card>' + StackSavings.line(s.sales) + "</div>" : "");
     }
@@ -219,6 +228,7 @@
     app.querySelectorAll("[data-href]").forEach(function (el) { el.onclick = function () { go(el.getAttribute("data-href")); }; });
     if (flash) { say(flash); flash = ""; }
     if (s) copyBtn(document.getElementById("copylink"), "https://subduction.art/" + s.slug);
+    wireArtistLink();
     var hc = document.getElementById("hconnect");
     if (hc) hc.onclick = function () {
       say("Opening Stripe…");
@@ -534,10 +544,10 @@
           "<p class=note>Only upload music and pictures you have the right to share.</p>"
           : "<p class=note>Your page plays a random mix of Subduction's tracks. Nothing to upload.</p>") +
         '<button class=btn type=button id=save>Save music</button><p class=msg role=status></p>' +
-        "<h2>From your artists</h2>" + ((pl.artist_tracks || []).length ? pl.artist_tracks.map(function (t) { return "<div class=card><b>" + esc(t.title) + "</b><small>" + esc(t.artist || "") + (t.free_download ? " · free download on" : "") + '</small><button type=button class=linkbtn data-arm="' + esc(t.id) + '">Remove</button></div>'; }).join("")
+        "<h2>From your artists</h2>" + artistLinkCard(s) + ((pl.artist_tracks || []).length ? pl.artist_tracks.map(function (t) { return "<div class=card><b>" + esc(t.title) + "</b><small>" + esc(t.artist || "") + (t.free_download ? " · free download on" : "") + '</small><button type=button class=linkbtn data-arm="' + esc(t.id) + '">Remove</button></div>'; }).join("")
           : "<p class=note>Artists with an artist pass can add their own tracks. They show up here and go straight into the mix.</p>");
       wireTop();
-      app.querySelectorAll("[data-arm]").forEach(function (b) { b.onclick = function () { keep(); b.disabled = true; api(PL, { a: "artist-remove", show: s.id, id: b.getAttribute("data-arm") }).then(function (r) { pl.artist_tracks = r.artist_tracks; draw(); }).catch(function (x) { say(x.message, true); }); }; });
+      wireArtistLink(); app.querySelectorAll("[data-arm]").forEach(function (b) { b.onclick = function () { keep(); b.disabled = true; api(PL, { a: "artist-remove", show: s.id, id: b.getAttribute("data-arm") }).then(function (r) { pl.artist_tracks = r.artist_tracks; draw(); }).catch(function (x) { say(x.message, true); }); }; });
       app.querySelectorAll("[data-mode]").forEach(function (b) { b.onclick = function () { keep(); pl.mode = b.getAttribute("data-mode"); draw(); }; });
       app.querySelectorAll("[data-rm]").forEach(function (b) { b.onclick = function () { keep(); pl.tracks.splice(+b.getAttribute("data-rm"), 1); draw(); }; });
       var inp = app.querySelector("#d-track input"); if (inp) inp.onchange = function () { add(inp); };
