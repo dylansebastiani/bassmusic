@@ -33,14 +33,20 @@ export function isSecret(name, nights) {
   const n = norm(name);
   return (nights || []).some((night) => (Array.isArray(night.lineup_full) ? night.lineup_full : []).some((a) => a && a.secret && norm(a.name) === n));
 }
+// T.O.F.T.U. stays off artist pages completely: no show, link, flyer or pass track from it.
+export const TOFTU_ID = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
+export const isToftu = (ev) => !!ev && (ev.slug === "underground" || ev.id === TOFTU_ID);
+// Is the show public the same way the shows directory treats it: approved, public, active, page published.
+export const showIsPublic = (ev) => !!ev && ev.review_status === "approved" && ev.is_public === true && ev.is_active === true && !!ev.page_published_at && !isToftu(ev);
 // Which of an artist's bookings may show on their public page. All of these must hold:
-// claimed, not revoked, the artist didn't hide their profile, the show is approved, the act is on that
-// show's published lineup, and the act is not marked secret. Anything else stays off the page.
+// claimed, not revoked, the artist didn't hide their profile, the show is public (approved, public, active,
+// published, not T.O.F.T.U.), the act is on that show's published lineup, and the act is not marked secret.
 export function publicBookings({ invites, events, nightsByEvent }) {
   return (invites || []).filter((i) => {
     if (!i || i.revoked_at || !i.claimed_at || i.profile_hidden) return false;
+    if (i.event_id === TOFTU_ID) return false;
     const ev = events[i.event_id];
-    if (!ev || ev.review_status !== "approved") return false;
+    if (!showIsPublic(ev)) return false;
     const nights = nightsByEvent[i.event_id] || [];
     if (isSecret(i.name, nights)) return false;
     return nights.some((n) => onLineup(i.name, n.lineup));
@@ -70,6 +76,6 @@ export function publicLinks(raw) {
 // Where the ticket button goes: the artist's own short link when they have one (so the sale is credited to them).
 export function ticketLink(site, ev, sellRef, legacy) {
   if (sellRef && /^[a-z0-9]{1,24}$/.test(sellRef)) return `${site}/go/${sellRef}`;
-  if (legacy) return ev.slug === "underground" ? `${site}/underground/` : `${site}/tickets.html?e=${ev.slug}`;
+  if (legacy) return `${site}/tickets.html?e=${ev.slug}`;
   return `${site}/${ev.slug}`;
 }

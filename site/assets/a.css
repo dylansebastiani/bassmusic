@@ -82,7 +82,7 @@ a{color:inherit}
 .ap-only{color:var(--mute);font:11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;margin-top:4px;padding:4px 0}
 /* about */
 .ap-about{margin:44px 20px 0}
-.ap-about p{margin-top:12px;color:var(--chrome);font-size:16px;line-height:1.6;white-space:pre-line;max-width:60ch}
+.ap-about p{margin-top:12px;color:var(--chrome);font-size:16px;line-height:1.6;white-space:pre-line;max-width:60ch;overflow-wrap:anywhere}
 .ap-foot{display:flex;justify-content:space-between;gap:16px;margin:56px 20px 0;padding-top:18px;font-size:14px}
 .ap-foot a{color:var(--mute);text-decoration:none}
 .ap-foot a:first-child{color:var(--fg);font-weight:600}

@@ -40,7 +40,7 @@
       var img = $("photoimg"); img.className = ""; img.removeAttribute("width"); img.removeAttribute("height");
       img.alt = a.name; img.src = a.photo_url; $("photo").classList.remove("art");
     } else $("photo").classList.add("art");
-    var bg = function (u) { return u ? ' style="background-image:url(\'' + esc(u) + '\')"' : ""; };
+    var bg = function (u) { return u ? ' style="background-image:url(\'' + esc(String(u).replace(/'/g, "%27")) + '\')"' : ""; };
     // Shows: one flyer per show, swipe sideways when there's more than one.
     if (a.shows && a.shows.length) {
       $("showsn").textContent = a.shows.length > 1 ? a.shows.length + " upcoming" : "Next up";
