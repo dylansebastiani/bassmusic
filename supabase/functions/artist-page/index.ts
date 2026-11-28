@@ -55,17 +55,18 @@ async function page(slug: string) {
 
   // Their tracks across every public booking (T.O.F.T.U. included, never secret acts), newest first. Stream links last an hour (same as the show pages).
   const trackIds = (trackBookings(bookings, ctx.events) as Inv[]).map((b) => b.id);
-  const { data: tr } = trackIds.length ? await db.from("playlist_tracks").select("id,path,title,artist,free_download,art_path,created_at")
+  const { data: tr } = trackIds.length ? await db.from("playlist_tracks").select("id,path,stream_path,stream_of,title,artist,free_download,art_path,created_at")
     .in("invite_id", trackIds).order("created_at", { ascending: false }).limit(40) : { data: [] as any[] };
-  const rows = tr || [];
+  // Play the small MP3 copy when it was made from the current file (see 0062), else the original upload.
+  const rows = (tr || []).map((t) => ({ ...t, play: t.stream_path && t.stream_of === t.path ? t.stream_path : t.path }));
   const [{ data: sAudio }, { data: sArt }] = await Promise.all([
-    rows.length ? db.storage.from("playlists").createSignedUrls(rows.map((t) => t.path), 3600) : Promise.resolve({ data: [] as any[] }),
+    rows.length ? db.storage.from("playlists").createSignedUrls(rows.map((t) => t.play), 3600) : Promise.resolve({ data: [] as any[] }),
     rows.some((t) => t.art_path) ? db.storage.from("playlists").createSignedUrls(rows.map((t) => t.art_path).filter(Boolean), 3600) : Promise.resolve({ data: [] as any[] }),
   ]);
   const audio = new Map((sAudio || []).filter((x: any) => x.path && x.signedUrl).map((x: any) => [x.path, x.signedUrl]));
   const art = new Map((sArt || []).filter((x: any) => x.path && x.signedUrl).map((x: any) => [x.path, x.signedUrl]));
-  const tracks = rows.filter((t) => audio.has(t.path)).map((t) => ({
-    title: t.title, artist: t.artist || name, audio_url: audio.get(t.path), artwork_url: (t.art_path && art.get(t.art_path)) || null,
+  const tracks = rows.filter((t) => audio.has(t.play)).map((t) => ({
+    title: t.title, artist: t.artist || name, audio_url: audio.get(t.play), artwork_url: (t.art_path && art.get(t.art_path)) || null,
     // A stable name for the cover (its random file name), so the site build can keep a small copy of it.
     art_key: t.art_path ? String(t.art_path).split("/").pop()!.replace(/\.[a-z0-9]+$/i, "") : null,
     dl: t.free_download ? t.id : null,
