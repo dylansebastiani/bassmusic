@@ -219,7 +219,7 @@
       S.session = j.session || "";
       try { if (S.session) sessionStorage.setItem("show_edit", S.session); } catch (x) {}
       say("m4", ""); $("go4").disabled = false;
-      $("mailnote").textContent = "We sent an edit link to " + em + ". It works once and stops after 7 days.";
+      $("mailnote").textContent = "Check " + em + ". We sent what happens next and a link to edit your show. We email again when it's live.";
       return loadMine();
     }).catch(function (err) { say("m4", err.message || "Couldn't send that. Try again."); $("go4").disabled = false; });
   });

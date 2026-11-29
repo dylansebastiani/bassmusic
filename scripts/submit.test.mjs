@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  LINK_DAYS, SESSION_HOURS, chicagoLocalToIso, cleanHandle, expiry, flyerHints, hashToken, isToken, linkMail, linkState, newLinkMail,
-  newToken, ownerView, parseAge, parseEvent, parseSounds, readShow, redeemLink, reviewExtras, sessionFor, ticketSite, UNSUB_HEADER,
+  LINK_DAYS, SESSION_HOURS, chicagoLocalToIso, cleanHandle, expiry, flyerHints, hashToken, isToken, linkMail, liveMail, ADDR_SLOT, linkState, newLinkMail,
+  newToken, ownerView, titleName, parseAge, parseEvent, parseSounds, readShow, redeemLink, reviewExtras, sessionFor, ticketSite, UNSUB_HEADER,
   linkCapReached, mayMailLink, publicFlyerPath, impersonates, canonicalEmail, emailPattern, NEUTRAL_SUBMIT,
 } from "../supabase/functions/directory/submit.mjs";
 import { cityPath, externalCard, publicCard, secretNow } from "../supabase/functions/directory/listing.mjs";
@@ -175,6 +175,9 @@ for (const bad of ["http://posh.vip/e/x", "https://posh.vip.evil.example/e", "ht
   assert.equal(ticketSite(bad), "", "fetchable: " + bad);
 }
 const ld = (o) => `<html><head><title>Fallback</title><script type="application/ld+json">${JSON.stringify(o)}</script></head></html>`;
+assert.equal(titleName("Taylor Aesthetics Presents HYDRAULIX | Bourbon on Division | Sat, Dec 5, 2026 | Bourbon on Division"), "Taylor Aesthetics Presents HYDRAULIX");
+assert.equal(titleName("Bass Night"), "Bass Night");
+assert.equal(parseEvent('<html><head><meta property="og:title" content="Big Show | The Venue | Sat, Dec 5"></head></html>', "https://posh.vip/e/x").fields.name, "Big Show");
 const ev = parseEvent(ld({
   "@context": "https://schema.org", "@type": "MusicEvent", name: "Basement &amp; Co", startDate: "2027-03-01T21:00:00-06:00",
   location: { "@type": "Place", name: "The Room", address: { addressLocality: "Chicago", addressRegion: "Illinois" } },
@@ -195,8 +198,20 @@ for (const junk of ["", null, undefined, "<html>", '<script type="application/ld
 assert.equal(parseEvent(ld({ "@type": "Event", name: "x", image: "javascript:alert(1)" }), "https://posh.vip/e").fields.flyer_url, undefined);
 
 // ---------- email ----------
-const m = linkMail({ name: "Night", url: "https://subduction.art/shows-send?k=" + "a".repeat(64) });
+const m = linkMail({ name: "Night", when: "Sat, Dec 5", place: "Chicago, IL", url: "https://subduction.art/shows-send?k=" + "a".repeat(64) });
 assert.match(m.text, /stops working after 7 days/);
+assert.match(m.text, /What happens next/);
+assert.match(m.text, /Thanks for listing Night, Sat, Dec 5 in Chicago, IL\./);
+assert.match(m.html, /Edit your listing/);
+assert.ok(m.html.includes(ADDR_SLOT), "html has a slot for the mailing address");
+assert.doesNotMatch(m.text, /—|–|;/);
+const lm = liveMail({ name: "Night", when: "Sat, Dec 5", place: "Chicago, IL", showsUrl: "https://subduction.art/shows/chicago-il", editUrl: "https://subduction.art/shows-send?k=x" });
+assert.equal(lm.subject, "Your show is live on Subduction", "no show name in the subject");
+assert.match(lm.text, /reply with the word stop/);
+assert.match(lm.html, /See your show/);
+assert.doesNotMatch(lm.text, /—|–|;/);
+assert.match(fn, /if \(status === "approved"\) await tellLive\(row\.id\)/);
+assert.match(fn.slice(fn.indexOf("async function tellLive")), /mayMailLink\(await artistContact\(email\)\) \|\| await linkCapHit\(email\)/, "live mail has the same guards");
 assert.match(m.text, /reply with the word stop/);
 assert.equal(UNSUB_HEADER.startsWith("<mailto:"), true);
 assert.equal(m.fromName, "Subduction");
@@ -212,7 +227,7 @@ for (const n of [1, 2, 3, 4, 5]) assert.ok(page.includes(`data-n="${n}"`), "step
 assert.match(page, /name="robots" content="noindex"|name="robots" content="noindex"/);
 assert.match(page, /name="referrer" content="no-referrer"/);
 assert.equal((page.match(/Helps us promote the show/g) || []).length >= 5, true);
-assert.match(page, /Send my link/);
+assert.match(page, /List my show/);
 assert.match(page, /Looks right/);
 assert.match(page, /Send another show/);
 assert.match(page, /Edit my show/);

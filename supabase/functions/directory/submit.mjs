@@ -244,6 +244,13 @@ function stateCode(raw) {
 
 const first = (v) => (Array.isArray(v) ? v[0] : v);
 
+// Page titles often stack the venue and date after the show name: "Show | Venue | Sat, Dec 5, 2026 | Venue".
+// Keep only the show name.
+export function titleName(raw) {
+  const parts = String(raw || "").split(/\s+[|\u2022]\s+/).map((x) => x.trim()).filter(Boolean);
+  return parts[0] || "";
+}
+
 // html + page url -> { fields, from }. Never throws. A page with nothing usable gives empty fields.
 // `from` says where each prefilled value came from, shown next to the field.
 export function parseEvent(html, pageUrl) {
@@ -288,7 +295,7 @@ export function parseEvent(html, pageUrl) {
     }
     const meta = metaTags(src);
     const title = (src.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
-    put("name", meta["og:title"] || meta["twitter:title"] || title, site + " page title");
+    put("name", titleName(meta["og:title"] || meta["twitter:title"] || title), site + " page title");
     if (!fields.flyer_url && /^https:\/\//.test(meta["og:image"] || "")) fields.flyer_url = meta["og:image"].slice(0, 400);
   } catch { /* fall through with whatever was found */ }
   if (fields.flyer_url) from.flyer_url = site + " page";
@@ -337,18 +344,43 @@ export function ownerView(row, flyerUrl, siteUrl, cityPathFn) {
 
 // ---------- mail ----------
 // The signature and mailing address are added by the sender, so they are never missing.
-export function linkMail({ name, url }) {
-  const lines = [
-    "Your link to edit " + name + " on Subduction:",
-    "",
-    url,
-    "",
-    "It opens once and stops working after " + LINK_DAYS + " days. You can ask for a new one any time at " + url.replace(/\?.*$/, "") + ".",
-    "Anything you change while it's in review is free. A change to a live show goes back for a look first.",
-    "",
-    "You get this because you sent a show in. To stop these, reply with the word stop.",
-  ];
-  return { subject: "Your link to edit your show on Subduction", text: lines.join("\n"), fromName: "Subduction", tag: "directory-link" };
+// html carries ADDR_SLOT where the sender puts the mailing address.
+export const ADDR_SLOT = "<!--ADDR-->";
+const escH = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const FF = "font-family:Arial,Helvetica,sans-serif";
+function htmlMail({ title, intro, steps, button, after, edit, footer }) {
+  const p = (t, extra = "") => `<tr><td style="padding:14px 28px 0;${FF};font-size:16px;line-height:1.55;color:#f4f1ee;${extra}">${t}</td></tr>`;
+  const list = (steps || []).map((t, i) => `<tr><td style="padding:10px 28px 0;${FF};font-size:16px;line-height:1.5;color:#f4f1ee"><span style="color:#b6ff00;font-weight:bold">${i + 1}.</span>&nbsp; ${escH(t)}</td></tr>`).join("");
+  const btn = button ? `<tr><td style="padding:24px 28px 0"><a href="${escH(button.url)}" style="display:inline-block;background:#b6ff00;color:#000;${FF};font-size:16px;font-weight:bold;text-decoration:none;padding:15px 26px">${escH(button.label)}</a></td></tr>` : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${escH(title)}</title></head>
+<body style="margin:0;background:#000"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#000">
+<tr><td style="padding:8px 28px 0;font-family:Impact,'Arial Narrow',sans-serif;font-size:18px;letter-spacing:2px;text-transform:uppercase;color:#f4f1ee">Subduction</td></tr>
+<tr><td style="padding:22px 28px 0;${FF};font-size:26px;line-height:1.2;font-weight:bold;color:#f4f1ee">${escH(title)}</td></tr>
+${(intro || []).map((t) => p(escH(t))).join("")}${list}${btn}${edit ? p(`Need a change? <a href="${escH(edit)}" style="color:#f4f1ee">Edit your listing</a>. The link opens once and works for ${LINK_DAYS} days.`, "font-size:14px;color:#9a9490") : ""}${(after || []).map((t) => p(escH(t), "font-size:14px;color:#9a9490")).join("")}
+<tr><td style="padding:28px 28px 8px;${FF};font-size:12px;line-height:1.6;color:#9a9490">${escH(footer)}${ADDR_SLOT}</td></tr>
+</table></td></tr></table></body></html>`;
+}
+const showLine = (name, when, place) => [name, [when, place].filter(Boolean).join(" in ")].filter(Boolean).join(", ");
+const FOOT = "You get this because you listed a show on Subduction. To stop these, reply with the word stop.";
+
+// Sent right after someone lists a show: we got it, what happens next, and their edit link.
+export function linkMail({ name, when, place, url }) {
+  const title = "We got your show";
+  const intro = ["Thanks for listing " + showLine(name, when, place) + "."];
+  const steps = ["We take a quick look.", "It goes up free on subduction.art/shows with your flyer and ticket link.", "We email you the minute it's live."];
+  const after = ["Need to fix something before then? Use the button. It opens once and stops working after " + LINK_DAYS + " days. You can get a new one any time at " + url.replace(/\?.*$/, "") + "."];
+  const text = [title, "", ...intro, "", "What happens next", ...steps.map((t, i) => i + 1 + ". " + t), "", "Edit your listing:", url, "", ...after, "", FOOT].join("\n");
+  return { subject: "We got your show. Here's what's next", text, html: htmlMail({ title, intro, steps, button: { label: "Edit your listing", url }, after, footer: FOOT }), fromName: "Subduction", tag: "directory-link" };
+}
+
+// Sent when a listing goes live: where it is, how to share it, and a fresh edit link.
+export function liveMail({ name, when, place, showsUrl, editUrl }) {
+  const title = "Your show is live";
+  const intro = [showLine(name, when, place) + " is up on Subduction now, with your flyer and ticket link.", "Share it in your story or link in bio. Fans on show alerts for your city get an email about it."];
+  const after = ["See it here: " + showsUrl, ...(editUrl ? ["Need a change? Edit it here (opens once, works for " + LINK_DAYS + " days): " + editUrl, "A change to a live show gets a quick look before it updates."] : [])];
+  const text = [title, "", ...intro, "", "See your show:", showsUrl, "", ...after.slice(1), "", FOOT].join("\n");
+  return { subject: "Your show is live on Subduction", text, html: htmlMail({ title, intro, button: { label: "See your show", url: showsUrl }, edit: editUrl, after: editUrl ? after.slice(2) : [], footer: FOOT }), fromName: "Subduction", tag: "directory-live" };
 }
 
 export function newLinkMail({ shows, base }) {

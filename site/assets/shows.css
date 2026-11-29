@@ -151,3 +151,77 @@ form[hidden]{display:none}
 .send .btn{width:auto}
 #form .btn{width:100%}
 .quiet .soft{margin:10px 0 0}
+
+/* 3D look on /shows and the city pages (body.ui, see DESIGN.md "3D look"). Scoped to .ui so /shows-send and
+   /shows-review keep their current look until they move over. Anton only for the page title. Geist, centered, cut corners. */
+.ui{font-size:16px}
+.ui .wrap{max-width:760px;margin:0 auto;padding-top:112px}
+.ui .kick{font:500 15px/1.4 var(--ui);letter-spacing:0;text-transform:none;color:#e6e1dd}
+.ui h1.disp{font:400 clamp(64px,21vw,120px)/.9 var(--disp);max-width:none;margin:10px auto 0;letter-spacing:-.005em}
+.ui .lead{font:400 16px/1.5 var(--ui);color:var(--mute);margin:14px auto 0}
+.ui .feat,.ui .feat .meta{justify-items:center;align-items:center;text-align:center}
+.ui .feat{display:flex;flex-direction:column;gap:20px;margin-top:40px}
+.ui .feat .flyer.wide{width:100%;max-width:none}
+.ui .feat h2{font:500 clamp(30px,8vw,44px)/1.05 var(--ui);letter-spacing:-.02em;text-transform:none;margin-top:4px}
+.ui .flyer{border:0;background:#0c0c0c;clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.ui .flyer img{object-fit:cover}
+.ui .when{font:500 15px/1.3 var(--ui);letter-spacing:0;text-transform:none;color:var(--hot)}
+.ui .city{font:400 15px/1.3 var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+.ui .tags{justify-content:center;margin-top:6px}
+.ui .tag{font:500 12px/1 var(--ui);letter-spacing:0;text-transform:none;border:0;background:var(--glass-fill);color:var(--chrome);padding:7px 10px;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.ui .tag.new{background:var(--hot);color:#000}
+.ui .btn{font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;padding:19px 16px;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.ui .feat .btn{display:block;width:100%;min-width:0;margin-top:22px}
+.ui .feat .meta{width:100%;max-width:420px}
+.ui .fee{font:400 13px var(--ui);letter-spacing:0;color:var(--mute);margin-top:8px}
+
+/* filters: cities as plain words with a line under the chosen one, fields as glass wells */
+.ui .filters{margin-top:56px;border:0;background:none}
+.ui .cities{justify-content:center;gap:8px 24px;padding:0;border:0}
+.ui .chip{min-height:0;padding:6px 0 5px;border:0;border-bottom:2px solid transparent;background:none;color:var(--mute);font:500 15px/1 var(--ui);letter-spacing:0;text-transform:none}
+.ui .chip b{font-weight:400;color:var(--mute);opacity:.7}
+.ui .chip:hover{color:var(--fg)}
+.ui .chip.on{background:none;color:var(--fg);border-bottom-color:var(--fg)}
+.ui .chip.on b{color:var(--fg)}
+.ui .fbar{gap:10px;margin-top:18px}
+.ui .fbar div{border:0!important;padding:0;text-align:left}
+.ui .fbar label{font:500 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute);margin-bottom:4px}
+.ui .fbar input,.ui .fbar select{background:var(--glass-fill);font:400 17px var(--ui);padding:14px 16px;clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+
+/* the wall: centered flyers, one under another on a phone, side by side when there's room */
+.ui .wall{display:flex;flex-wrap:wrap;justify-content:center;gap:56px 28px;margin-top:40px}
+.ui .wall .cell{flex:0 1 340px;align-items:center;text-align:center;gap:14px}
+.ui .wall .cell .flyer{width:100%}
+.ui .meta{align-items:center;gap:6px}
+.ui .cell h3{font:500 24px/1.15 var(--ui);letter-spacing:-.015em;text-transform:none;overflow-wrap:anywhere}
+.ui .tix{align-self:center;min-height:0;margin-top:10px;padding:0 0 3px;font:500 17px/1.2 var(--ui);letter-spacing:0;text-transform:none;color:var(--fg);border-bottom:2px solid var(--hot)}
+.ui .tix::after{content:" \2192";font-weight:300}
+.ui .tix:hover{color:var(--hot)}
+.ui .tools{justify-content:center;margin-top:0}
+.ui .tool{min-height:0;border:0;background:var(--glass-fill);color:var(--chrome);font:500 13px var(--ui);letter-spacing:0;text-transform:none;padding:10px 13px;clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui .tool:hover{color:var(--fg)}
+.ui .soft{font:400 14px/1.6 var(--ui);margin-top:6px}
+.ui .soft a{border:0;text-decoration:underline;text-underline-offset:3px}
+.ui .loading{font:500 15px var(--ui);letter-spacing:0;text-transform:none}
+.ui .quiet{align-items:center;text-align:center;border:0}
+.ui .quiet .disp{font:500 clamp(30px,8vw,44px)/1.05 var(--ui);text-transform:none;letter-spacing:-.02em}
+.ui .quiet .art{border:0;margin-inline:auto}
+.ui .quiet .actions,.ui .quiet .chips{justify-content:center}
+
+/* alerts and free listing: one glass panel, Geist headings */
+.ui .alerts{max-width:560px;margin:80px auto 0;padding:30px 22px 24px;border:0;background:var(--glass);clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.ui .alerts h2,.ui .send h2{font:500 clamp(28px,7.5vw,38px)/1.1 var(--ui);letter-spacing:-.02em;text-transform:none;margin-top:6px}
+.ui .alert-lead{font:400 15px/1.5 var(--ui);color:var(--mute);margin:10px auto 0}
+.ui .alert-form select,.ui .alert-form .unit{border:0;background-color:var(--glass-fill);clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui .alert-form select{font:400 17px var(--ui);margin-bottom:10px}
+.ui .alert-form .unit{background:none;clip-path:none;gap:10px}
+.ui .alert-form input[type=email]{background:var(--glass-fill);font:400 17px var(--ui);clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui .alert-form .btn{border:0}
+.ui .alerts.done{border:0}
+.ui .send{display:block;max-width:560px;margin:72px auto 0;padding:0;border:0}
+.ui .send-copy{position:static}
+.ui .send .lead{margin-inline:auto}
+.ui .send .btn{display:inline-block;width:auto;margin-top:22px;background:var(--glass-fill);color:var(--fg);padding:16px 26px}
+.ui .send .btn:hover{background:var(--fg);color:#000}
+.ui .send .hooks{margin-top:18px}
+@media (min-width:800px){.ui .wrap{padding-inline:40px}.ui .feat:has(.flyer.wide){display:flex}}
