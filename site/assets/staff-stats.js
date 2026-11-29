@@ -21,6 +21,13 @@
       '<div class="ui-nums"><div><b>' + usd(m7.fees) + "</b><span>7 days</span></div><div><b>" + num(m30.tickets) + "</b><span>Tickets</span></div><div><b>" + usd(all.fees) + "</b><span>All time</span></div></div></div>";
   }
 
+  // The four counts under the money: tap one to see everyone behind it in People.
+  function counts(o) {
+    var t = o && o.analytics ? o.analytics.totals : null; if (!t) return "";
+    var tile = function (n, label, sub, href) { return '<a class="st-tile" href="' + href + '"><b>' + num(n) + "</b><span>" + esc(label) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</a>"; };
+    return '<div class="st-tiles">' + tile(t.artists, "Artists", num(t.waitlist) + " on waitlist", "people.html#artists") + tile(t.shows, "Shows", num(t.shows_upcoming) + " coming up", "people.html#shows") +
+      tile(t.promoters, "Promoters", num(t.leads) + " leads", "people.html#promoters") + tile(t.members, "Fans", o.analytics.traffic ? num(o.analytics.traffic.joined30) + " new in 30 days" : "", "people.html#fans") + "</div>";
+  }
   function top(o) {
     var list = o && o.analytics ? o.analytics.top_shows.slice(0, 3) : null;
     if (!list) return "";
@@ -50,31 +57,40 @@
     return '<div class="st-chart"><p class="st-ct"><b>' + esc(fmt(total)) + "</b> " + esc(label) + '</p><svg viewBox="0 0 ' + W + " " + (H - 18) + '" role="img" aria-label="' + esc(label + ", " + fmt(total)) + '" preserveAspectRatio="none">' + grid + marks + "</svg>" + ax + "</div>";
   }
 
+  function list(title, rows, empty) { return '<p class="ui-lab">' + esc(title) + '</p><div class="ui-glass">' + (rows.length ? rows.join("") : row(empty)) + "</div>"; }
+  function section(t, sub) { return '<h2 class="st-h">' + esc(t) + "</h2>" + (sub ? '<p class="ui-note st-hs">' + esc(sub) + "</p>" : ""); }
+  function share(n, all) { return all ? Math.round(100 * n / all) + "%" : ""; }
   function analytics(box, o) {
     if (!o || !o.analytics) { box.innerHTML = '<p class="ui-note">Loading...</p>'; return; }
-    var a = o.analytics, t = a.totals, m30 = (o.today && o.today.money[1]) || {};
-    var last30 = a.by_day.slice(-30);
-    box.innerHTML =
-      '<div class="ui-stat"><b>' + usd(t.fees) + '</b><span>our fees,<br>all time</span></div>' +
-      '<div class="ui-nums"><div><b>' + usd(m30.fees) + "</b><span>Last 30 days</span></div><div><b>" + num(t.tickets) + "</b><span>Tickets sold</span></div><div><b>" + num(t.members) + "</b><span>Members</span></div></div>" +
-      '<p class="ui-note st-why">Our fee is the flat $1.50 buyers pay per ticket. Shows on their original Stripe account (like T.O.F.T.U.) pay no fee, so their sales count as tickets but not money.</p>' +
-      '<p class="ui-lab">Our fees per day</p>' + bars(last30, "fees", function (v, ax) { return ax ? "$" + Math.round(v) : usd(v); }, "in the last 30 days") +
-      '<p class="ui-lab">Tickets per day</p>' + bars(a.by_day, "tickets", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + (v === 1 ? " ticket" : " tickets"); }, "tickets in the last 90 days") +
-      '<p class="ui-lab">New members per week</p>' + bars(a.members_by_week, "n", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + " joined"; }, "joined in 12 weeks") +
-      '<p class="ui-lab">Top shows</p><div class="ui-glass">' + (a.top_shows.length ? a.top_shows.map(function (s) {
-        return row(s.name, s.belongs_to, [usd(s.fees), num(s.tickets) + " tickets"], 'data-open="' + esc(s.slug) + '"');
-      }).join("") : row("No ticket sales yet.")) + "</div>" +
-      '<p class="ui-lab">Top promoters</p><div class="ui-glass">' + (a.top_promoters.length ? a.top_promoters.map(function (p) {
-        return row(p.name, num(p.shows) + (p.shows === 1 ? " show" : " shows"), [usd(p.fees), num(p.tickets) + " tickets"]);
-      }).join("") : row("No promoter sales yet.")) + "</div>" +
-      '<p class="ui-lab">Top artist links</p><div class="ui-glass">' + (a.top_links.length ? a.top_links.map(function (l) {
-        return row("/go/" + l.ref, "Tickets bought through their link", [num(l.tickets) + " tickets", usd(l.fees)]);
-      }).join("") : row("No sales through artist links yet.")) + "</div>" +
-      '<p class="ui-lab">Where new members come from</p><div class="ui-glass">' + (a.member_sources.length ? a.member_sources.map(function (s) {
-        return row(s.label, "Last 90 days", [num(s.n)]);
-      }).join("") : row("No new members in 90 days.")) + "</div>" +
-      '<p class="ui-note">' + num(t.shows) + " shows · " + num(t.promoters) + " promoters · " + num(t.orders) + " paid orders · " + usd(t.gross) + " in ticket sales across every show</p>";
+    var a = o.analytics, t = a.totals, m30 = (o.today && o.today.money[1]) || {}, m7 = (o.today && o.today.money[0]) || {}, tr = a.traffic || { views30: 0, views7: 0, by_day: [], pages: [], sources: [], campaigns: [], joined30: 0 };
+    var nav = '<nav class="st-jump">' + [["money", "Money"], ["web", "Website"], ["fans", "Fans"], ["shows", "Shows"], ["artists", "Artists"]].map(function (x) { return '<a href="#an-' + x[0] + '" data-jump="an-' + x[0] + '">' + x[1] + "</a>"; }).join("") + "</nav>";
+    box.innerHTML = nav +
+      '<div class="ui-stat"><b>' + usd(t.fees) + '</b><span>our fees,<br>all time</span></div>' + counts(o) +
+      // Money
+      '<section id="an-money">' + section("Money", "Our fee is the flat $1.50 buyers pay per ticket. Shows on their original Stripe account (like T.O.F.T.U.) pay no fee, so they count as tickets but not money.") +
+      '<div class="ui-nums st-nums"><div><b>' + usd(m7.fees) + "</b><span>Last 7 days</span></div><div><b>" + usd(m30.fees) + "</b><span>Last 30 days</span></div><div><b>" + num(t.tickets) + "</b><span>Tickets sold</span></div><div><b>" + num(t.orders) + "</b><span>Paid orders</span></div></div>" +
+      '<p class="ui-lab">Our fees per day</p>' + bars(a.by_day.slice(-30), "fees", function (v, ax) { return ax ? "$" + Math.round(v) : usd(v); }, "in the last 30 days") +
+      '<p class="ui-lab">Tickets per day</p>' + bars(a.by_day, "tickets", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + (v === 1 ? " ticket" : " tickets"); }, "tickets in the last 90 days") + "</section>" +
+      // Website
+      '<section id="an-web">' + section("Website", "Every page view on subduction.art and the show pages. Staff pages are left out.") +
+      '<div class="ui-nums st-nums"><div><b>' + num(tr.views7) + "</b><span>Views, 7 days</span></div><div><b>" + num(tr.views30) + "</b><span>Views, 30 days</span></div><div><b>" + num(tr.joined30) + "</b><span>Joined, 30 days</span></div><div><b>" + (share(tr.joined30, tr.views30) || "0%") + "</b><span>Views that joined</span></div></div>" +
+      '<p class="ui-lab">Page views per day</p>' + bars(tr.by_day, "n", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + (v === 1 ? " view" : " views"); }, "views in the last 30 days") +
+      list("Top pages", tr.pages.map(function (p) { return row(p.label === "/" ? "Homepage" : p.label, share(p.n, tr.views30) + " of views", [num(p.n)]); }), "No views logged yet.") +
+      list("Where visitors come from", tr.sources.map(function (p) { return row(p.label === "direct" ? "Typed it in or a saved link" : p.label, share(p.n, tr.views30) + " of views", [num(p.n)]); }), "No views logged yet.") +
+      (tr.campaigns.length ? list("Campaign links", tr.campaigns.map(function (p) { return row(p.label, "Views from links tagged with this campaign", [num(p.n)]); }), "") : "") + "</section>" +
+      // Fans
+      '<section id="an-fans">' + section("Fans", num(t.members) + " people on the list right now.") +
+      '<p class="ui-lab">New fans per week</p>' + bars(a.members_by_week, "n", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + " joined"; }, "joined in 12 weeks") +
+      list("How new fans found us", a.member_sources.map(function (s) { return row(s.label, "Last 90 days", [num(s.n)]); }), "No new fans in 90 days.") + "</section>" +
+      // Shows and promoters
+      '<section id="an-shows">' + section("Shows and promoters", num(t.shows) + " shows, " + num(t.shows_upcoming) + " coming up, " + num(t.promoters) + " promoters.") +
+      list("Top shows", a.top_shows.map(function (s) { return row(s.name, s.belongs_to, [usd(s.fees), num(s.tickets) + " tickets"], 'data-open="' + esc(s.slug) + '"'); }), "No ticket sales yet.") +
+      list("Top promoters", a.top_promoters.map(function (p) { return row(p.name, num(p.shows) + (p.shows === 1 ? " show" : " shows"), [usd(p.fees), num(p.tickets) + " tickets"]); }), "No promoter sales yet.") + "</section>" +
+      // Artists
+      '<section id="an-artists">' + section("Artists", num(t.artists) + " artists with passes, " + num(t.waitlist) + " on the waitlist.") +
+      list("Top artist links", a.top_links.map(function (l) { return row("/go/" + l.ref, "Tickets bought through their link", [num(l.tickets) + " tickets", usd(l.fees)]); }), "No sales through artist links yet.") + "</section>" +
+      '<p class="ui-note">' + usd(t.gross) + " in ticket sales across every show, all time.</p>";
   }
 
-  window.StaffStats = { money: money, top: top, analytics: analytics, usd: usd };
+  window.StaffStats = { money: money, counts: counts, top: top, analytics: analytics, usd: usd };
 })();

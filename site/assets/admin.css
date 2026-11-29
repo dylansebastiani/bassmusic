@@ -302,3 +302,18 @@
 .adminbody #tnMoney .st-money{margin-top:0}
 .adminbody #tnMoney{padding-top:30px}
 .adminbody #tnNeeds .ui-lab:first-child{margin-top:34px}
+.adminbody .st-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:22px 0 4px}
+@media (max-width:560px){.adminbody .st-tiles{grid-template-columns:repeat(2,1fr)}}
+.adminbody .st-tile{display:block;background:var(--glass);clip-path:var(--sm-cut);padding:16px 14px 14px;text-align:left;text-decoration:none;color:var(--fg)}
+.adminbody .st-tile b{display:block;font:300 34px/1 var(--ui);letter-spacing:-.03em}
+.adminbody .st-tile span{display:block;font:500 14px var(--ui);margin-top:8px}
+.adminbody .st-tile small{display:block;font:400 12px var(--ui);color:var(--mute);margin-top:2px}
+.adminbody .st-tile:hover span{color:var(--hot)}
+.adminbody .st-jump{position:sticky;top:44px;z-index:5;display:flex;justify-content:center;gap:4px;background:#000;padding:8px 0;margin:0 0 6px;overflow-x:auto;scrollbar-width:none}
+.adminbody .st-jump a{flex:none;font:500 13px var(--ui);color:var(--chrome);text-decoration:none;padding:8px 12px;background:var(--glass-fill)}
+.adminbody .st-jump a:hover{color:var(--hot)}
+.adminbody .st-h{font:400 clamp(30px,7vw,44px)/1 var(--disp);text-transform:uppercase;letter-spacing:.01em;margin:58px 0 8px;text-align:center}
+.adminbody .st-hs{max-width:520px;margin:0 auto 6px}
+.adminbody .st-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
+@media (max-width:560px){.adminbody .st-nums{grid-template-columns:repeat(2,1fr);row-gap:18px}}
+.adminbody section[id^="an-"]{scroll-margin-top:100px}

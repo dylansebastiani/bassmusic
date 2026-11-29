@@ -325,10 +325,33 @@ Deno.serve(async (req) => {
   for (const f of fans) { const back = Math.floor((Date.now() - new Date(f.when).getTime()) / (7 * 864e5)); if (back >= 0 && back < 12) weeks[wk[11 - back]]++; }
   const srcCount: Record<string, number> = {};
   for (const f of fans) { if (new Date(f.when).getTime() < since(90)) continue; const k = String(f.from || "Homepage").split(" · ")[0]; srcCount[k] = (srcCount[k] || 0) + 1; }
+  // Website traffic from our own page-view log (no personal data in it). Staff pages are left out.
+  const trafficDays: Record<string, number> = {};
+  for (let i = 29; i >= 0; i--) trafficDays[new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)] = 0;
+  const pages: Record<string, number> = {}, refs: Record<string, number> = {}, camps: Record<string, number> = {};
+  let views30 = 0, views7 = 0;
+  try {
+    const { data: pv } = await db.from("page_views").select("path,source,utm_campaign,created_at").gte("created_at", new Date(since(30)).toISOString())
+      .order("created_at", { ascending: false }).limit(50000);
+    for (const v of pv ?? []) {
+      const path = String(v.path || "/");
+      if (/^\/(admin|people|studio|shows-review|door)/.test(path)) continue;
+      views30++; if (new Date(v.created_at).getTime() >= since(7)) views7++;
+      const d = v.created_at.slice(0, 10); if (d in trafficDays) trafficDays[d]++;
+      pages[path] = (pages[path] || 0) + 1;
+      const src = String(v.source || "direct"); refs[src] = (refs[src] || 0) + 1;
+      if (v.utm_campaign) camps[v.utm_campaign] = (camps[v.utm_campaign] || 0) + 1;
+    }
+  } catch (e) { console.error("owner traffic", (e as Error).message); }
+  const topOf = (o: Record<string, number>, n: number) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, n).map(([label, n]) => ({ label, n }));
+  const artistNames = new Set((invites.data ?? []).filter((i) => !i.revoked_at).map((i) => String(i.name || "").trim().toLowerCase()).filter(Boolean));
   const analytics = {
     totals: { fees: paid.reduce((t, o) => t + (o.platform_fee_cents ?? 0), 0) / 100, gross: paid.reduce((t, o) => t + (o.total_cents ?? 0), 0) / 100,
       tickets: paid.reduce((t, o) => t + (count[o.id] || 0), 0), orders: paid.length, members: fans.filter((f) => f.status !== "Unsubscribed").length,
-      promoters: promoters.filter((p) => p.status !== "suspended").length, shows: showList.length },
+      promoters: promoters.filter((p) => p.status !== "suspended").length, shows: showList.length,
+      shows_upcoming: (events.data ?? []).filter((e) => e.starts_at && new Date(e.ends_at || e.starts_at).getTime() > Date.now()).length, artists: artistNames.size, waitlist: waitlist.length, leads: leads.length },
+    traffic: { views30, views7, by_day: Object.entries(trafficDays).map(([d, n]) => ({ d, n })), pages: topOf(pages, 8), sources: topOf(refs, 8), campaigns: topOf(camps, 6),
+      joined30: fans.filter((f) => new Date(f.when).getTime() >= since(30)).length },
     by_day: Object.entries(days).map(([d, v]) => ({ d, ...v })),
     members_by_week: wk.map((d) => ({ d, n: weeks[d] })),
     member_sources: Object.entries(srcCount).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([label, n]) => ({ label, n })),

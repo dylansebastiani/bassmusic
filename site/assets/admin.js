@@ -157,7 +157,7 @@
     var paint = function () {
       var b = $("tnNeeds"); if (b) b.innerHTML = needsBox();
       var o = owner();
-      if ($("tnMoney")) { $("tnMoney").innerHTML = window.StaffStats.money(o); $("tnTop").innerHTML = window.StaffStats.top(o); homeList(); }
+      if ($("tnMoney")) { $("tnMoney").innerHTML = window.StaffStats.money(o); $("tnCounts").innerHTML = window.StaffStats.counts(o); $("tnTop").innerHTML = window.StaffStats.top(o); homeList(); }
       if (!$("p-analytics").hidden) window.StaffStats.analytics($("anBox"), o);
     };
     req(BASE + "owner").then(function (d) { needs = (d.today && d.today.counts) || null; window.StaffMore.setOwner(d); paint(); }).catch(function () {});
@@ -167,7 +167,7 @@
   function owner() { return window.StaffMore.owner ? window.StaffMore.owner() : null; }
   function tonight() {
     var el = $("tonight"), o = owner(); tn = null;
-    el.innerHTML = '<div id="tnMoney">' + window.StaffStats.money(o) + "</div>" +
+    el.innerHTML = '<div id="tnMoney">' + window.StaffStats.money(o) + "</div>" + '<div id="tnCounts">' + window.StaffStats.counts(o) + "</div>" +
       '<nav class="ui-alt"><a href="#analytics">All analytics</a><button type="button" data-go="add">Add a show</button></nav>' +
       '<div id="tnNeeds">' + needsBox() + "</div>" +
       '<div id="tnTop">' + window.StaffStats.top(o) + "</div>" +
@@ -204,7 +204,9 @@
     probe.remove();
   }
   addEventListener("resize", function () { fitName(); fitName("rqTitle"); });
-  $("anBox").addEventListener("click", function (ev) { var op = ev.target.closest("[data-open]"); if (op) { from = "tonight"; nav("#show/" + op.getAttribute("data-open")); } });
+  $("anBox").addEventListener("click", function (ev) {
+    var j = ev.target.closest("[data-jump]"); if (j) { ev.preventDefault(); var t = $(j.getAttribute("data-jump")); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    var op = ev.target.closest("[data-open]"); if (op) { from = "tonight"; nav("#show/" + op.getAttribute("data-open")); } });
   $("tonight").addEventListener("input", function (ev) { if (ev.target.id === "tnQ") homeList(); });
   $("tonight").addEventListener("click", function (ev) {
     var op = ev.target.closest("[data-open]"); if (op) { from = "tonight"; nav("#show/" + op.getAttribute("data-open")); return; }
