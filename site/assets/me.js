@@ -17,7 +17,11 @@
   if (artistLink) {
     tab = "artist"; try { localStorage.setItem("me_tab", "artist"); history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
     (function () {
-      var lead = document.querySelector("#signin .lead"), say = function (n) { if (lead) lead.textContent = "Artists" + (n ? " on " + n : "") + ": sign in with the email your promoter has for you. You'll land on your artist home with your pass, your profile and your tracks."; };
+      var lead = document.querySelector("#signin .lead"), kick = $("skick"), head = $("shead"), say = function (n) {
+        if (lead) lead.textContent = "Use the email your promoter has for you. Your pass, your profile and your tracks are inside.";
+        if (kick) kick.textContent = (n ? n + " / " : "") + "Artists";
+      };
+      if (head) head.innerHTML = "<span>Your</span> <span>artist</span> <em>home</em>";
       say("");
       if (artistLink[1]) fetch(FN + "?a=show_name&e=" + encodeURIComponent(artistLink[1])).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { if (j && j.name) say(j.name); }).catch(function () {});
     })();
@@ -38,6 +42,8 @@
   function saveMember(r) { if (r && /^[0-9a-f-]{36}$/i.test(r.member || "")) { try { localStorage.setItem("stack_member", r.member); } catch (e) {} } }
   function signOut() { tok = ""; try { localStorage.removeItem(KEY); } catch (e) {} show("signin"); }
   function show(which) {
+    if (which !== "home") document.body.classList.remove("ah");
+    document.body.classList.toggle("si", which === "signin");
     $("signin").hidden = which !== "signin"; $("home").hidden = which !== "home"; $("signout").hidden = which !== "home";
     if (which === "signin") $("msg").textContent = "";
   }
@@ -113,45 +119,58 @@
   var editing = false;
   function profileForm(p) {
     p = p || { links: {} };
-    return '<form class="mcard pform" id="pform" novalidate><h3>' + (me.profile ? "Edit your artist profile" : "Create your artist profile") + '</h3>' +
+    return '<form class="pform pz-form" id="pform" novalidate><h3>' + (me.profile ? "Edit your artist profile" : "Create your artist profile") + '</h3>' +
       '<div class="sub">One profile for every show you play. It shows on your page and on every pass you hold.</div>' +
-      (me.profile ? '<div class="pph"><span class="pph-i"' + (p.photo ? ' style="background-image:url(\'' + esc(String(p.photo).replace(/'/g, "%27")) + '\')"' : "") + '></span><div><button type="button" class="mbtn ghost" data-photo>' + (p.photo ? "Change photo" : "Add a photo") + '</button><p class="msg" id="phmsg" role="status"></p></div><input type="file" id="phfile" accept="image/*" hidden></div>' : "") +
+      (me.profile ? '<div class="pph"><span class="pph-i"' + (p.photo ? ' style="background-image:url(\'' + esc(String(p.photo).replace(/'/g, "%27")) + '\')"' : "") + '></span><div><div class="pz-words"><button type="button" data-photo>' + (p.photo ? "Change photo" : "Add a photo") + '</button></div><p class="msg" id="phmsg" role="status"></p></div><input type="file" id="phfile" accept="image/*" hidden></div>' : "") +
       '<label for="pname">Artist name</label><input id="pname" maxlength="60" value="' + esc(p.name || "") + '">' +
       '<label for="pgenre">Sound</label><input id="pgenre" maxlength="60" placeholder="e.g. riddim, dubstep, wave" value="' + esc(p.genre || "") + '">' +
       '<label for="phome">Hometown</label><input id="phome" maxlength="60" placeholder="e.g. Peoria, IL" value="' + esc(p.hometown || "") + '">' +
       '<label for="pbio">Bio</label><textarea id="pbio" maxlength="400" rows="3">' + esc(p.bio || "") + "</textarea>" +
       LINKS.map(function (l) { return '<label for="pl-' + l[0] + '">' + l[1] + '</label><input id="pl-' + l[0] + '" maxlength="300" value="' + esc((p.links || {})[l[0]] || "") + '">'; }).join("") +
-      '<button class="mbtn" type="submit">Save profile</button> ' + (me.profile ? '<button class="mbtn ghost" type="button" data-cancel>Cancel</button>' : "") +
+      '<button class="pz-go" type="submit">Save profile</button>' + (me.profile ? '<div class="pz-words"><button type="button" class="m" data-cancel>Cancel</button></div>' : "") +
       '<p class="msg" id="pmsg" role="status"></p></form>';
   }
 
-  // ---- artist home: the page address, every track with a share link, one fan list ----
-  function artistPageCard(d) {
-    var p = d.artist_page; if (!p) return "";
-    var host = p.url.replace(/^https?:\/\//, "").replace(/[^/]+$/, "");
-    return '<div class="mcard apg"><div class="apg-k">Your page</div><div class="apg-h">' + esc(host) + '</div><div class="apg-u">' + esc(p.slug) + "</div>" +
-      (p.live ? '<div class="sub">Your photo, music, free downloads and next show. Put it in your bio.</div>'
-        : '<div class="sub">Goes live once you\'re on a published lineup. Until then it stays private.</div>') +
-      '<div class="apg-b">' + (p.live ? '<button type="button" class="mbtn" data-share-page="' + esc(p.url) + '">Share</button><button type="button" class="mbtn ghost" data-copy="' + esc(p.url) + '">Copy link</button><a class="mbtn ghost" href="' + esc(p.url) + '" target="_blank" rel="noopener">Open</a>' : "") + "</div></div>";
+  // ---- artist home, poster look (assets/poster.css): art up top with their name, then each show as a poster,
+  // their music, fans, and one line to edit the profile. No boxes. ----
+  var lastWordHot = function (s) { var w = String(s || "").trim().split(/\s+/); if (w.length < 2) return '<span class="pz-fit hot">' + esc(w[0] || "") + "</span>"; var l = w.pop(); return '<span class="pz-fit">' + esc(w.join(" ")) + '</span><span class="pz-fit hot">' + esc(l) + "</span>"; };
+  function artistHero(d) {
+    var p = d.profile || {}, a0 = (d.artist || [])[0] || {}, pg = d.artist_page;
+    var name = p.name || a0.name || "Your artist home";
+    var tag = [p.hometown, p.genre].filter(Boolean).join(" / ");
+    var h = '<div class="pz-bleed ah-hero"' + (p.photo ? ' style="background-image:url(\'' + esc(String(p.photo).replace(/'/g, "%27")) + '\')"' : "") + '><div class="pz-over"><div>' +
+      (tag ? '<p class="pz-tag">' + esc(tag) + "</p>" : "") + '<h2 class="ah-name" data-fit>' + lastWordHot(name) + "</h2></div></div></div>";
+    h += '<div class="ah-act">';
+    if (pg && pg.live) {
+      h += '<button type="button" class="pz-go" data-share-page="' + esc(pg.url) + '">Share my page</button>' +
+        '<div class="pz-words"><button type="button" data-copy="' + esc(pg.url) + '">Copy link</button><a href="' + esc(pg.url) + '" target="_blank" rel="noopener">Open</a>' +
+        (d.artist_preview ? '<button type="button" class="m" data-edit>Edit</button>' : "") + "</div>";
+    } else if (pg) h += '<p class="pz-body">Your page goes live once you\'re on a published lineup. Until then it stays private.</p>';
+    if (p.bio) h += '<p class="pz-body ah-bio">' + esc(p.bio) + "</p>";
+    return h + "</div>";
   }
   var bgUrl = function (u) { return u ? ' style="background-image:url(\'' + esc(String(u).replace(/'/g, "%27")) + '\')"' : ""; };
   var dayOf = function (iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "America/Chicago" }) : ""; };
-  // Shows they're booked on: the flyer, then the pass right under it (the thing they open most), then their sell link.
+  var bigDay = function (iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" }) : ""; };
+  var weekDay = function (iso) { return iso ? new Date(iso).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Chicago" }) : ""; };
+  // Each show they're booked on is a poster: the date huge, the whole flyer edge to edge, the name huge, then the pass.
   function artistShows(d) {
     var list = (d.artist || []).filter(function (a) { return !a.ends || Date.parse(a.ends) + 12 * 3600e3 > Date.now(); });
     if (!list.length) return "";
-    return '<div class="arh"><h2>Your shows</h2><span>' + list.length + " booked" + '</span></div><div class="arail">' + list.map(function (a) {
-      // The flyer whole, at its own shape, with a soft glow of itself behind it. No flyer: laser cover with the name.
-      var art = a.image ? '<a class="ash-f pic" href="' + esc(a.link || "#") + '" style="--g:url(\'' + esc(String(a.image).replace(/'/g, "%27")) + '\')"><img src="' + esc(a.image) + '" alt="' + esc(a.show) + ' flyer" decoding="async"></a>'
-        : '<a class="ash-f none" href="' + esc(a.link || "#") + '"><b>' + esc(a.show) + "</b>" + (a.when ? "<em>" + esc(dayOf(a.when)) + "</em>" : "") + "</a>";
-      return '<div class="ash' + (list.length === 1 ? " solo" : "") + '">' + art +
-        '<div class="ash-m"><b>' + esc(a.show) + "</b><small>" + esc([dayOf(a.when), a.city, "as " + a.name].filter(Boolean).join(" · ")) + "</small>" +
-        (a.sell_link || a.sold ? '<small class="ash-s"><i>' + a.sold + (a.sold === 1 ? " ticket" : " tickets") + " sold</i>" + (a.code ? " · code " + esc(a.code) : "") + "</small>" : "") + "</div>" +
-        '<div class="ash-b">' + (a.url ? '<a class="mbtn" href="' + esc(a.url) + '">' + (a.claimed ? "Open artist pass" : "Get my artist pass") + "</a>" : '<span class="ash-n">Sign in with your email to open your pass.</span>') +
+    return '<section class="ah-shows"><span class="pz-label">' + (list.length === 1 ? "Your show" : "Your shows") + "</span>" + list.map(function (a) {
+      // The flyer whole, at its own shape. No flyer: laser art with the name.
+      var art = a.image ? '<a class="ash-f pic" href="' + esc(a.link || "#") + '"><img src="' + esc(a.image) + '" alt="' + esc(a.show) + ' flyer" decoding="async"></a>'
+        : '<a class="ash-f none" href="' + esc(a.link || "#") + '" aria-label="' + esc(a.show) + '"></a>';
+      return '<article class="ash">' + (a.when ? '<div data-fit><span class="pz-fit">' + esc(bigDay(a.when)) + "</span></div>" : "") + art +
+        '<div data-fit class="ash-n"><span class="pz-fit">' + esc(a.show) + "</span></div>" +
+        '<p class="pz-tag ash-t">' + esc([weekDay(a.when), a.city, "as " + a.name].filter(Boolean).join(" / ")) + (a.code ? " / code " + esc(a.code) : "") + "</p>" +
+        (a.sell_link || a.sold ? '<div class="pz-num ash-s"><b>' + (a.sold || 0) + "</b><span>" + (a.sold === 1 ? "Ticket<br>sold" : "Tickets<br>sold") + "</span></div>" : "") +
+        '<div class="pz-words ash-b">' + (a.url ? '<a href="' + esc(a.url) + '">' + (a.claimed ? "Artist pass" : "Get my artist pass") + "</a>" : "") +
           // Tracks for this show are added on its pass. The link scrolls straight to the tracks card there.
-          (a.url && a.claimed ? '<a class="mbtn ghost" href="' + esc(a.url) + '#:~:text=Your%20tracks">Add tracks</a>' : "") +
-        (a.sell_link ? '<button type="button" class="mbtn ghost" data-copy="' + esc(a.sell_link) + '">Copy sell link</button>' : "") + "</div></div>";
-    }).join("") + "</div>";
+          (a.url && a.claimed ? '<a href="' + esc(a.url) + '#:~:text=Your%20tracks">Add tracks</a>' : "") +
+          (a.sell_link ? '<button type="button" data-copy="' + esc(a.sell_link) + '">Sell link</button>' : "") + "</div>" +
+        (a.url ? "" : '<p class="pz-body ash-x">Sign in with your email to open your pass.</p>') + "</article>";
+    }).join("") + "</section>";
   }
   // Other shows near the ones they play (same state), from the public show directory. Filled in after the page draws.
   var nearbyCache = null;
@@ -178,24 +197,24 @@
       nearbyCache = Array.isArray(j && j.shows) ? j.shows : []; drawNearby();
     }).catch(function () {});
   }
-  // Their music in one swipe row: tap a cover to copy the share link of a free track.
+  // Their music in one swipe row of big covers: tap Copy link to share a track.
   function artistTracks(d) {
     var t = d.artist_tracks || []; if (!t.length) return "";
     var dash = (d.artist || []).filter(function (a) { return a.url && a.claimed; })[0];
-    return '<div class="arh"><h2>Your music</h2><span>' + t.length + (t.length === 1 ? " track" : " tracks") + '</span></div><div class="arail">' + t.map(function (x) {
+    return '<section class="ah-music"><span class="pz-label">Your music</span><div class="pz-rail">' + t.map(function (x) {
       return '<div class="att"><div class="att-c' + (x.art_url ? "" : " none") + '"' + bgUrl(x.art_url) + "></div>" +
-        '<b>' + esc(x.title) + "</b><span" + (x.free ? ' class="free"' : "") + ">" + (x.free ? "Free download" : "Stream only") + "</span>" +
-        (x.link ? '<button type="button" data-copy="' + esc(x.link) + '">Copy link</button>' : "") + "</div>";
+        "<b>" + esc(x.title) + '</b><span class="pz-label">' + (x.free ? "Free download" : "Stream only") + "</span>" +
+        (x.link ? '<div class="pz-words"><button type="button" data-copy="' + esc(x.link) + '">Copy link</button></div>' : "") + "</div>";
     }).join("") + "</div>" +
-      (dash ? '<p class="atg-n">Add or swap tracks on <a href="' + esc(dash.url) + '">your artist pass</a>. Every free download adds that fan to your list.</p>' : "");
+      (dash ? '<p class="pz-body atg-n">Add or swap tracks on <a href="' + esc(dash.url) + '">your artist pass</a>. Every free download adds that fan to your list.</p>' : "") + "</section>";
   }
   function artistFans(d) {
     var f = d.artist_fans; if (!f || !(d.artist_tracks || []).length) return "";
     var people = {}; f.forEach(function (r) { people[(r.email || r.name || "").toLowerCase()] = r; });
     var n = Object.keys(people).length, names = Object.keys(people).slice(0, 3).map(function (k) { return people[k].name || people[k].email; });
-    return '<div class="mcard afn"><div class="afn-n">' + n + '</div><div><h3>' + (n === 1 ? "Fan" : "Fans") + '</h3><div class="sub">' +
-      (n ? f.length + (f.length === 1 ? " download" : " downloads") + " across your shows" + (names.length ? ". Latest: " + names.map(esc).join(", ") : "") : "Everyone who grabs a free track shows up here with name, email, phone and ZIP.") + "</div>" +
-      (n ? '<button type="button" class="mbtn ghost" data-fans-csv>Download list (CSV)</button>' : "") + "</div></div>";
+    return '<section class="ah-fans"><div class="pz-num"><b>' + n + "</b><span>" + (n === 1 ? "Fan" : "Fans") + '</span></div><p class="pz-body">' +
+      (n ? f.length + (f.length === 1 ? " download" : " downloads") + " across your shows" + (names.length ? ". Latest: " + names.map(esc).join(", ") : "") : "Everyone who grabs a free track shows up here with name, email, phone and ZIP.") + "</p>" +
+      (n ? '<div class="pz-words"><button type="button" data-fans-csv>Download list</button></div>' : "") + "</section>";
   }
   function fansCsv() {
     var rows = me.artist_fans || [], cols = ["name", "email", "phone", "zip", "track_title", "created_at"];
@@ -210,8 +229,23 @@
     var sp = e.target.closest && e.target.closest("[data-share-page]"); if (!sp) return;
     var url = sp.getAttribute("data-share-page");
     if (navigator.share) navigator.share({ title: "My artist page", url: url }).catch(function () {});
-    else { var c = document.querySelector('.apg [data-copy]'); if (c) c.click(); }
+    else { var c = document.querySelector('.ah-act [data-copy]'); if (c) c.click(); }
   });
+  // Poster type: each .pz-fit line is sized to fill its [data-fit] column. Too long to stay big: it wraps instead.
+  function fitType() {
+    document.querySelectorAll("[data-fit]").forEach(function (box) {
+      var w = box.clientWidth; if (!w) return;
+      box.querySelectorAll(".pz-fit").forEach(function (el) {
+        el.style.whiteSpace = ""; el.style.width = ""; el.style.fontSize = "100px";
+        var px = 100 * w / (el.getBoundingClientRect().width || w);
+        el.style.lineHeight = "";
+        if (px < 40) { el.style.whiteSpace = "normal"; el.style.width = "auto"; el.style.lineHeight = ".95"; px = 40; }
+        el.style.fontSize = Math.min(px, 180) + "px";
+      });
+    });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitType);
+  window.addEventListener("resize", function () { clearTimeout(fitType.t); fitType.t = setTimeout(fitType, 120); });
   function draw() {
     var d = me, h = "";
     if (tab === "fan") {
@@ -222,17 +256,11 @@
       h += '<div class="mcard"><h3>Your music</h3><div class="sub">Every track you\'ve unlocked, to play or download.</div><a class="mbtn" href="' + esc(d.music) + '">Open my collection</a></div>';
     }
     if (tab === "artist") {
-      // Page address, then the shows they're booked on (with the pass), shows nearby, their music, fans, profile.
-      h += artistPageCard(d) + artistShows(d) + (d.artist.length || d.profile ? '<div id="nearby"></div>' : "") + artistTracks(d) + artistFans(d);
+      // Their art and name, then each show as a poster, shows nearby, their music, fans, and one line to edit the profile.
+      var home = d.profile || d.artist.length;
+      if (home) h += artistHero(d) + artistShows(d) + '<div id="nearby"></div>' + artistTracks(d) + artistFans(d);
       if (editing) h += profileForm(d.profile);
-      else if (d.profile) {
-        var p = d.profile, ls = LINKS.filter(function (l) { return p.links && p.links[l[0]]; });
-        h += '<div class="arh"><h2>Profile</h2></div><div class="mcard prof">' + (p.photo ? '<img class="pimg" src="' + esc(p.photo) + '" alt="">' : "") +
-          "<div><h3>" + esc(p.name || "") + '</h3><div class="sub">' + esc([p.genre, p.hometown].filter(Boolean).join(" · ")) + "</div>" +
-          (p.bio ? '<p class="pbio">' + esc(p.bio) + "</p>" : "") +
-          (ls.length ? '<div class="plinks">' + ls.map(function (l) { return '<a href="' + esc(p.links[l[0]]) + '" target="_blank" rel="noopener">' + l[1] + "</a>"; }).join("") + "</div>" : "") +
-          (d.artist_preview ? '<button type="button" class="mbtn ghost" data-edit>Edit profile</button>' : "") + "</div></div>";
-      }
+      else if (d.profile && d.artist_preview) h += '<button type="button" class="ah-edit" data-edit><span class="pz-label">Name, photo, sound, links</span><span data-fit><span class="pz-fit">Edit profile &rarr;</span></span></button>';
       if (!d.profile && !d.artist.length && !editing) {
         h += d.artist_preview
           ? '<div class="mcard"><h3>Play shows?</h3><div class="sub">Make one artist profile. Every promoter who books you gets it already filled in, and your shows, passes and sell links all live here.</div><button type="button" class="mbtn" data-edit>Create artist profile</button></div>'
@@ -271,6 +299,8 @@
       if (!d.crews.length && !d.staff) h += '<div class="mcard"><h3>Throw a show?</h3><div class="sub">Sell tickets with your own Stripe and a custom page for every show. Your buyers pay the fee, so you keep your full ticket price.</div><a class="mbtn" href="promoter.html">Open a promoter account</a> <a class="mbtn ghost" href="' + esc(d.demo) + '">Try a test ticket first</a></div>';
     }
     $("panes").innerHTML = h;
+    document.body.classList.toggle("ah", tab === "artist" && !!(d.profile || d.artist.length));
+    fitType();
     if (tab === "artist") {
       // Wide flyers get a wider card so nothing is cropped.
       document.querySelectorAll(".ash-f.pic img").forEach(function (img) {

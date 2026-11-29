@@ -74,6 +74,18 @@ This is how the site looks today. Match it. Do not invent a new system.
 - App and member pages (`.wrap` in `site/assets/app.css`) cap at 560px.
 - No rounded corners on buttons, cards, or inputs.
 
+## Poster look (Nov 2026)
+
+Dylan said the site looked "boxy and AI built". Every new or redone screen follows these rules. Shared pieces live in `site/assets/poster.css` (classes start with `pz-`). Mocks are in project files under `screens/poster-language/`.
+
+1. **No boxes.** No bordered cards or panels. Group things with space and, at most, one full-width hairline.
+2. **Art bleeds.** Images run edge to edge with no border or rounded corners and fade into black. The name or headline sits on the art.
+3. **Type is the hierarchy.** A poster line sized to fill the width (`pz-fit`, fitted by JS), Anton section lines, Archivo body. Space Mono only for one short meta line, tracked about 0.04em, never spaced wide.
+4. **One green slab per view** (`pz-go`, full width, square). Every other action is an underlined Anton word (`pz-words`). No pill buttons.
+5. **Fields are one underline** with a big answer (`pz-form`).
+6. **Numbers are type** (`pz-num`), not stat boxes. No badges. A status is a word.
+7. **Art:** laser art on fan and artist screens, chrome machine art on promoter screens. Swap the default art in one place: `--pz-art` and `--pz-art-green` at the top of `poster.css`.
+
 ## Dylan's rules
 
 - Never guess colors. Use only the tokens above.

@@ -1,9 +1,10 @@
 /* My account: one home for fans, artists and promoters */
 .me .lead{margin:10px 0 18px}
 .me .msg{min-height:1.4em;margin-top:10px;color:var(--mute)}
-.mtabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 14px}
-.mtabs button{background:transparent;border:1px solid var(--line);color:var(--fg);padding:9px 14px;font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
-.mtabs button[aria-selected=true]{background:var(--hot);color:#000;border-color:var(--hot)}
+.mtabs{display:flex;gap:22px;flex-wrap:wrap;margin:18px 0 14px}
+.mtabs button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);padding:0 0 3px;font:400 20px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.mtabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--fg)}
+.mtabs button:hover{color:var(--fg)}
 .mcard{border:1px solid var(--line);padding:14px;margin-bottom:12px}
 .mcard h3{font-size:18px;margin:0 0 4px}
 .mcard .sub{color:var(--mute);font-size:14px;margin-bottom:10px}
@@ -28,7 +29,7 @@
 .pform label{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:12px 0 4px}
 .pform input,.pform textarea{width:100%;background:#000;border:1px solid #6c6567;color:var(--fg);padding:10px;font:inherit;font-size:16px;border-radius:0}
 .pform .mbtn{margin-top:14px}
-.pph{display:flex;gap:14px;align-items:center;margin-top:14px}.pph-i{width:84px;height:84px;flex:none;background:#151515 center/cover no-repeat;border:1px solid var(--line)}.pph .mbtn{margin-top:0}.pph .msg{margin:6px 0 0}
+.pph{display:flex;gap:20px;align-items:flex-end;margin-top:28px}.pph-i{width:140px;height:140px;flex:none;background:#151515 var(--pz-art) center/cover no-repeat}.pph .pz-words{margin-top:0}.pph .msg{margin:8px 0 0}
 /* Promoter: crews and their shows as poster cards */
 .crewh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:26px 0 12px}.crewh h3{margin:0;font-size:20px;font-weight:600}
 .crewh .sub{margin:2px 0 0}
@@ -184,62 +185,81 @@ img.av{object-fit:cover;padding:0;background:var(--d)}
 .mform label input{display:block;margin-top:4px}
 .save{display:block}.save em{font-style:normal;font-size:12px;color:var(--mute);border:1px solid var(--line);padding:1px 6px;margin-left:4px}.save small{display:block;color:var(--mute);margin-top:4px;font-size:13px}.save.none{color:var(--mute);font-size:14px}
 .mcard .sub a{color:inherit;text-decoration:underline}
-/* Artist home: page address, track covers, fan count. Same flyer feel as the artist page: lasers, no boxes. */
-.apg{position:relative;border:0;padding:26px 18px 22px;margin:0 -18px 14px;text-align:center;overflow:hidden;
-  background:#000 url(art/artist-stage.webp) center 42%/100% auto no-repeat}
-.apg:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.72) 70%,#000)}
-.apg>*{position:relative}
-.apg-k{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--hot)}
-.apg-h{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--chrome,#CFC9C5);margin-top:14px}
-.apg-u{font-family:var(--disp);font-weight:400;font-size:clamp(40px,13vw,60px);line-height:.92;text-transform:uppercase;margin:2px 0 10px;overflow-wrap:anywhere;text-shadow:0 0 30px rgba(255,43,214,.35)}
-.apg .sub{color:var(--fg);max-width:32ch;margin:0 auto 16px}
-.apg-b{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.apg-b .mbtn{border-radius:99px}.apg-b .mbtn.ghost{background:rgba(0,0,0,.5)}
-/* artist home rows: a heading, then cards you swipe sideways (same look as the public artist page) */
-.arh{display:flex;align-items:baseline;justify-content:space-between;margin:30px 0 12px}
-.arh h2{font-family:var(--disp);font-weight:400;font-size:28px;line-height:1;text-transform:uppercase;margin:0}
-.arh span,.arh a{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
-.arh a{color:var(--fg)}.arh a:hover{color:var(--hot)}
-.arail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:8px 18px 18px;scroll-padding-inline:18px;scrollbar-width:none}
+/* Artist home, poster look (shared pieces in poster.css). Art and name fill the first screen, the bar and tabs
+   sit on the art, each show is a poster, music is big covers. No boxes, no pills, no rounded corners. */
+body.ah .me{position:relative}
+body.ah #hi,body.ah #who{display:none}
+body.ah .me .top{position:absolute;top:0;left:0;right:0;z-index:6}
+body.ah .me .top button{color:var(--fg)}
+body.ah #tabs{position:absolute;top:44px;left:0;right:0;z-index:6;margin:0}
+.ah-hero{height:max(560px,min(92svh,820px));margin-top:calc(-1 * max(18px,env(safe-area-inset-top,0px)))}
+.ah-hero .pz-over{padding-bottom:6px}
+.ah-name{margin:12px 0 0}
+.ah-act{margin-top:22px}
+.ah-bio{margin-top:22px}
+.ah-shows,.ah-music,.ah-fans{margin-top:84px}
+.ash+.ash{margin-top:84px}
+.ah-shows>.pz-label{margin-bottom:14px}
+.ash{display:block}
+.ash-f{display:block;width:100vw;margin:10px 0 0 calc(50% - 50vw);text-decoration:none}
+.ash-f.pic img{display:block;width:100%;max-width:640px;height:auto;margin:0 auto;background:#111}
+.ash-f.none{aspect-ratio:4/5;max-height:80svh;background:#000 var(--pz-art) center/cover no-repeat}
+.ash-n{margin-top:14px}
+.ash-t{margin-top:12px}
+.ash-s{margin-top:40px}
+.ash-b{margin-top:26px}
+.ash-x{margin-top:16px}
+/* shows near you: a label and a swipe row of flyers, square corners */
+.arh{display:flex;align-items:baseline;justify-content:space-between;margin:84px 0 12px}
+.arh h2{font:400 13px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0}
+.arh span,.arh a{font:400 18px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;color:var(--fg);text-decoration:none;border-bottom:2px solid var(--fg);padding-bottom:2px}
+.arh a:hover{color:var(--hot);border-color:var(--hot)}
+.arail{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:4px 18px 8px;scroll-padding-inline:18px;scrollbar-width:none;align-items:flex-start}
 .arail::-webkit-scrollbar{display:none}
 .arail>*{flex:none;scroll-snap-align:start}
-.ash{width:min(80%,340px);display:flex;flex-direction:column}
-.ash.solo{width:100%;max-width:420px}
-.ash.wide{width:min(90%,460px)}.ash.wide.solo{max-width:560px}
-.arail{align-items:flex-start}
-.ash-f.pic{aspect-ratio:auto;background:none;overflow:visible;isolation:isolate}
-.ash-f.pic:before{content:"";position:absolute;inset:6% 4% -4%;z-index:-1;background-image:var(--g);background-size:cover;background-position:center;filter:blur(24px) saturate(1.4);opacity:0;transition:opacity .4s}
-.ash-f.pic img{display:block;width:100%;height:auto;min-height:100px;border-radius:14px;background:#111;opacity:0;transition:opacity .3s}
-.ash-f.pic.in img{opacity:1}.ash-f.pic.in:before{opacity:.5}
-.ash-f,.anb-f{position:relative;display:block;aspect-ratio:4/5;border-radius:14px;background:#111 center/cover no-repeat;overflow:hidden;text-decoration:none;color:var(--fg)}
-.ash-f.none,.anb-f.none{background:#000 url(art/artist-stage.webp) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px}
-.ash-f.none b,.anb-f.none b{font-family:var(--disp);font-weight:400;font-size:34px;line-height:.92;text-transform:uppercase;text-shadow:0 2px 20px rgba(0,0,0,.6)}
-.ash-f em{position:absolute;left:10px;top:10px;font:700 11px/1 var(--mono);font-style:normal;letter-spacing:.08em;text-transform:uppercase;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:7px 10px;border-radius:99px}
-.ash-m{padding:12px 2px 0}
-.ash-m b{display:block;font-family:var(--disp);font-weight:400;font-size:24px;line-height:1;text-transform:uppercase}
-.ash-m small{display:block;margin-top:5px;color:var(--mute);font-size:13px}
-.ash-m .ash-s i{font-style:normal;color:var(--hot)}
-.ash-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.ash-b .mbtn{border-radius:99px}
-.ash-n{color:var(--mute);font-size:13px}
-.anb{width:min(46%,200px);text-decoration:none;color:var(--fg)}
-/* nearby flyers of any shape: the whole flyer on a blurred fill of itself */
-.anb-f.fit{background:#111}
+.anb{width:min(62%,240px);text-decoration:none;color:var(--fg)}
+.anb-f{position:relative;display:block;aspect-ratio:4/5;background:#111 center/cover no-repeat;overflow:hidden}
+.anb-f.none{background:#000 var(--pz-art) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px}
+.anb-f.none b{font:400 34px/.92 var(--disp);text-transform:uppercase}
 .anb-f.fit:before{content:"";position:absolute;inset:-20px;background-image:var(--g);background-size:cover;background-position:center;filter:blur(18px) brightness(.55)}
 .anb-f.fit img{position:relative;width:100%;height:100%;object-fit:contain}
-.anb>b{display:block;font-weight:600;font-size:14px;line-height:1.25;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.anb small{display:block;color:var(--mute);font-size:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anb>b{display:block;font:400 26px/1 var(--disp);text-transform:uppercase;margin-top:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anb small{display:block;font:400 12px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.03em;color:var(--mute);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .anb:hover>b{color:var(--hot)}
-.att{width:min(40%,170px);min-width:0}
-.att-c{aspect-ratio:1;border-radius:12px;background:#151515 center/cover}
-.att-c.none{background:#000 url(art/fans-burst.webp) center/cover}
-.att b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;line-height:1.25;margin-top:8px}
-.att span{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-top:3px}
-.att span.free{color:var(--hot)}
-.att button{margin-top:4px;background:none;border:0;padding:4px 0;color:var(--fg);font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.att button:hover{color:var(--hot)}
-.atg-n{color:var(--mute);font-size:13px;margin:12px 0 4px}.atg-n a{color:var(--fg)}
-.afn{display:flex;gap:18px;align-items:center;border:0;padding:18px 0;margin:6px 0 4px}
-.afn-n{font-family:var(--disp);font-size:72px;line-height:.85;color:var(--fg);min-width:52px}
-.afn h3{font-family:var(--disp);font-weight:400;font-size:26px;text-transform:uppercase;margin:0}
-.mcard.prof{border:0;padding:6px 0 4px}
+/* music: big covers you swipe, poster type under each */
+.att{width:min(78vw,340px);min-width:0}
+.att-c{aspect-ratio:1;background:#151515 center/cover}
+.att-c.none{background:#000 var(--pz-art) center/cover}
+.att>b{display:block;font:400 38px/.92 var(--disp);text-transform:uppercase;margin:14px 0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .pz-words{margin-top:14px}
+.atg-n{margin-top:18px}.atg-n a{color:var(--fg)}
+.ah-fans .pz-body{margin-top:16px}
+/* one big line to open the profile form */
+.ah-edit{display:block;width:100%;margin-top:84px;background:none;border:0;padding:0;color:var(--fg);text-align:left;cursor:pointer}
+.ah-edit [data-fit]{display:block;margin-top:10px}
+.ah-edit:hover .pz-fit{color:var(--hot)}
+/* profile form: underline fields (pz-form), photo big and square */
+.pform.pz-form{margin-top:84px}
+.pform h3{font:400 44px/.9 var(--disp);text-transform:uppercase;margin:0}
+.pform .sub{color:#cfc9c5;margin-top:10px;max-width:34ch}
+.pform .pz-go{margin-top:36px}
+.pform .pz-words{margin-top:18px}
+
+/* Sign-in, poster look: laser art fills the top, the headline sits on it, one underline field, one green slab */
+body.si .me{position:relative}
+body.si .me .top{position:absolute;top:0;left:0;right:0;z-index:6}
+.si-hero{height:max(400px,min(58svh,560px));margin-top:calc(-1 * max(18px,env(safe-area-inset-top,0px)))}
+.si-hero .art{margin:0;border:0}
+.si-h{font:400 clamp(76px,24vw,132px)/.84 var(--disp);text-transform:uppercase;margin:10px 0 4px}
+.si-h span,.si-h em{display:block}
+.si-h em{font-style:normal;color:var(--hot)}
+#signin .lead{color:#cfc9c5;font-size:16px;max-width:34ch;margin:18px 0 6px}
+#signin .unit{flex-direction:column;border:0;background:none;gap:28px;margin-top:22px}
+#signin .unit input{border:0;border-bottom:2px solid #6c6567;padding:10px 0 12px;font:500 24px/1.2 var(--text)}
+#signin .unit input:focus{border-bottom-color:var(--fg)}
+#signin .unit .btn{width:100%;border:0;font-size:24px;letter-spacing:.06em;padding:21px 16px 19px}
+#signin .codef label{font:400 12px/1.3 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+#signin #ccode{font-family:var(--mono);letter-spacing:.3em;text-align:left}
+/* wide screens: keep the art sharp at its own size, centered on black */
+.si-hero{background:#000}
+@media (min-width:700px){.si-hero .art{width:auto;max-width:100%;margin:0 auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}.ah-hero:not([style]){background-size:auto 100%}}
