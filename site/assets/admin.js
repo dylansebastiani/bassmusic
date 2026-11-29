@@ -8,7 +8,7 @@
   var AKEY = "stack_admin", tok = null;
   try { tok = localStorage.getItem(AKEY); } catch (e) {}
   var TABS = ["shows", "tracks", "members", "numbers", "staff"], data = null, cur = null, curTab = "lineup", members = [];
-  var usd = function (c) { return "$" + ((c || 0) / 100).toFixed(c % 100 ? 2 : 0); };
+  var usd = function (c) { c = c || 0; return "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var num = function (n) { return (n || 0).toLocaleString(); };
 
   function req(url, body, raw) {
@@ -42,13 +42,15 @@
   }
   function say(id, t) { $(id).textContent = t || ""; }
   function signedOut() { tok = null; try { localStorage.removeItem(AKEY); } catch (e) {} $("app").hidden = true; $("login").hidden = false; $("signout").hidden = true; say("lmsg", "Signed out. Sign in again."); }
+  // One home screen (Tonight). Tracks, members, numbers and staff open from its bottom list, with a back link.
   function show(name) {
     TABS.forEach(function (n) { $("p-" + n).hidden = n !== name; });
-    [].forEach.call(document.querySelectorAll("#tabs [data-tab]"), function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === name ? "true" : "false"); });
-    try { history.replaceState(null, "", "#" + name); } catch (e) {}
+    $("home").hidden = name === "shows";
+    try { history.replaceState(null, "", name === "shows" ? location.pathname : "#" + name); } catch (e) {}
     scrollTo(0, 0);
   }
-  $("tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-tab]"); if (b) { if (b.getAttribute("data-tab") === "shows") closeShow(); show(b.getAttribute("data-tab")); } });
+  function goHome() { from = "tonight"; closeShow(); show("shows"); if (data) tonight(tn); }
+  $("home").addEventListener("click", goHome);
   $("signout").addEventListener("click", function () { try { localStorage.removeItem(AKEY); } catch (e) {} location.reload(); });
 
   // ---------- sign in ----------
@@ -78,12 +80,113 @@
         (e.city ? '<div class="where mono">' + esc(e.city) + "</div>" : "") + '<span class="go mono">Open →</span></button>';
     }).join("") : '<div class="empty">No shows yet. Add one below.</div>';
   }
-  $("shows").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openShow(b.getAttribute("data-open")); });
+  $("shows").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) { from = "list"; openShow(b.getAttribute("data-open")); } });
+
+  // ================= TONIGHT: the home screen =================
+  // The next show up top with the numbers that matter, the four things you do most, latest orders,
+  // then setup and everything else. Reads the same show, sales and door-list data as the show tabs.
+  var tn = null;
+  function soon() {
+    var now = new Date();
+    return (data.events || []).filter(function (e) { return e.starts_at && new Date(e.ends_at || e.starts_at) > now; })
+      .sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); });
+  }
+  function doorGet(slug, a) { var qs = "?e=" + encodeURIComponent(slug) + "&a=" + a; return cached(qs, function () { return req(DOOR + qs); }); }
+  function ago(t) {
+    var m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+    return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " hr ago" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+  function rowLink(go, name, meta) { return '<button type="button" class="tn-row" data-go="' + go + '"><b>' + esc(name) + '</b><span class="mono">' + esc(meta) + "</span></button>"; }
+  function moreList() {
+    return '<section class="tn-more"><h2 class="disp">Everything <em>else</em></h2><div class="tn-rows">' +
+      rowLink("all", "All shows", num((data.events || []).length) + " shows") +
+      rowLink("tracks", "Tracks + QR", num((data.tracks || []).length) + " tracks") +
+      rowLink("members", "Members", num(data.members) + " members") +
+      rowLink("numbers", "Sticker numbers", "Scans per show") +
+      rowLink("staff", "Staff list", "Who can sign in") + "</div></section>";
+  }
+  // With no show picked, it starts on the next show that sells tickets (it skips past up to 3 free listings).
+  function tonight(slug, skip) {
+    var el = $("tonight"), up = soon();
+    if (!up.length) {
+      tn = null;
+      el.innerHTML = '<p class="mono tn-when">No shows coming up</p><h1 class="disp tn-name">Nothing <em>booked</em></h1>' +
+        '<div class="tn-acts"><button type="button" class="tn-act hot" data-go="add">Add a show<span>Or a pop-up</span></button></div>' + moreList();
+      return;
+    }
+    var e = up.filter(function (x) { return x.slug === slug; })[0] || up[0]; tn = e.slug;
+    var sw = up.length > 1 ? '<nav class="tn-sw">' + up.slice(0, 4).map(function (x) {
+      return '<button type="button" data-tn="' + esc(x.slug) + '" aria-pressed="' + (x.slug === tn) + '">' + esc(x.name) + (x.slug === tn ? "" : " · " + esc(S.fmtDate(x.starts_at))) + "</button>";
+    }).join("") + "</nav>" : "";
+    var head = sw + '<h1 class="disp tn-name">' + esc(e.name) + '</h1><p class="mono tn-when" id="tnWhen">' + esc([fmt(e.starts_at), e.venue, e.city].filter(Boolean).join(" · ")) + "</p>";
+    el.innerHTML = head + '<div class="tn-body"><div class="empty">Loading...</div></div>' + moreList();
+    call("show&e=" + encodeURIComponent(tn)).then(function (d) {
+      if (tn !== e.slug) return;
+      var acts = [].concat.apply([], (d.nights || []).map(function (n) { return n.acts || []; })), secret = acts.filter(function (a) { return a.secret; }).length;
+      var setup = '<section class="tn-setup"><h2 class="disp">Set up this <em>show</em></h2><div class="tn-rows">' +
+        (d.ticketed ? rowLink("lineup", "Lineup", acts.length ? acts.length + " acts" + (secret ? " · " + secret + " secret" : "") + (d.lineup_public ? " · public" : " · hidden") : "Empty") +
+          rowLink("codes", "Promo codes", "Who's selling") + rowLink("images", "Flyers + preview", "What people see") : "") +
+        rowLink("playlist", "Playlist", "Music on the page") + rowLink("details", "Details" + (d.ticketed ? " + door PIN" : ""), "Venue, time, address") + "</div></section>";
+      if (!d.ticketed && (!slug || skip) && (skip || 0) < 3 && up.indexOf(e) < up.length - 1) { tonight(up[up.indexOf(e) + 1].slug, (skip || 0) + 1); return; }
+      if (!d.ticketed) {
+        el.querySelector(".tn-body").innerHTML = '<p class="fine">No tickets on this one. People find it on the members page.</p>' + setup;
+        return;
+      }
+      return Promise.all([doorGet(tn, "sales"), doorGet(tn, "guests").catch(function () { return { guests: [] }; })]).then(function (r) {
+        if (tn !== e.slug) return;
+        var s = r[0], g = r[1].guests || [];
+        var sold = s.by_type.reduce(function (a, t) { return a + t.sold; }, 0), comps = s.by_type.reduce(function (a, t) { return a + t.comps; }, 0);
+        var mid = new Date(); mid.setHours(0, 0, 0, 0);
+        var todayRows = s.recent.filter(function (o) { return new Date(o.paid_at) >= mid; });
+        var today = todayRows.reduce(function (a, o) { return a + (o.qty || 1); }, 0) + (todayRows.length === s.recent.length && s.recent.length >= 50 ? "+" : "");
+        var nights = (d.nights || []).map(function (n) {
+          var have = g.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label; }); });
+          var inn = have.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label && y.in; }); }).length;
+          var pct = have.length ? Math.round(100 * inn / have.length) : 0;
+          return '<div class="tn-night"><b class="disp">' + esc(String(n.label).split(" ")[0].slice(0, 3)) + '</b><div class="tn-bar"><i style="width:' + pct + '%"></i></div><span class="mono">' + inn + " in / " + have.length + "</span></div>";
+        }).join("");
+        var feed = s.recent.slice(0, 6).map(function (o) {
+          return '<div class="tn-o"><div><b>' + esc(o.name || "Someone") + '</b><span class="mono">' + o.qty + (o.qty === 1 ? " ticket" : " tickets") + (o.promo ? " · code " + esc(o.promo) : "") + '</span></div><div class="r"><b>' + usd(o.total_cents) + '</b><span class="mono">' + esc(ago(o.paid_at)) + "</span></div></div>";
+        }).join("") || '<p class="fine">No orders yet.</p>';
+        $("tnWhen").innerHTML = esc([fmt(e.starts_at), e.venue, e.city].filter(Boolean).join(" · ")) + ' · <span class="' + (s.sales_open ? "live" : "") + '">' + (s.sales_open ? "Selling now" : "Sales off") + "</span>";
+        el.querySelector(".tn-body").innerHTML = '<div class="tn-cols"><div>' +
+          '<div class="tn-big"><div><b class="a">' + num(sold) + '</b><span class="mono">Tickets sold</span></div><div><b>' + usd(s.gross_cents) + '</b><span class="mono">Gross</span></div>' +
+          "<div><b>" + num(comps) + '</b><span class="mono">Guest list</span></div><div><b>' + today + '</b><span class="mono">Sold today</span></div></div>' +
+          (nights ? '<div class="tn-nights">' + nights + '<p class="mono tn-key">Checked in at the door / tickets for that night</p></div>' : "") +
+          '</div><div><div class="tn-acts">' +
+          '<button type="button" class="tn-act hot" data-go="guest">Add guest<span>Free ticket, emailed</span></button>' +
+          '<button type="button" class="tn-act" data-go="guests">Door list<span>Search ' + num(g.length) + " names</span></button>" +
+          '<button type="button" class="tn-act" data-go="sales-toggle" data-open="' + (s.sales_open ? "1" : "0") + '">' + (s.sales_open ? "Sales on" : "Sales off") + "<span>" + (s.sales_open ? "Tap to turn off" : "Tap to turn on") + "</span></button>" +
+          '<button type="button" class="tn-act" data-go="artists">Artists<span>Passes + who\'s selling</span></button></div>' +
+          '<section class="tn-feed"><h2 class="disp">Latest <em>orders</em></h2>' + feed + '<button type="button" class="tn-all mono" data-go="sales">All sales →</button></section></div></div>' + setup;
+      });
+    }).catch(function (err) { if (tn === e.slug) el.querySelector(".tn-body").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
+  }
+  $("tonight").addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-tn]"); if (t) { tonight(t.getAttribute("data-tn")); return; }
+    var b = ev.target.closest("[data-go]"); if (!b) return;
+    var go = b.getAttribute("data-go");
+    if (go === "all") { from = "list"; $("tonight").hidden = true; $("showList").hidden = false; $("home").hidden = false; scrollTo(0, 0); return; }
+    if (go === "add") { from = "list"; $("tonight").hidden = true; $("showList").hidden = false; $("home").hidden = false; $("addShow").open = true; $("addShow").scrollIntoView(); return; }
+    if (TABS.indexOf(go) >= 0) { show(go); return; }
+    if (go === "sales-toggle") {
+      var open = b.getAttribute("data-open") !== "1";
+      if (!confirm(open ? "Turn ticket sales ON? The page starts selling right away." : "Turn ticket sales OFF? Nobody can buy until you turn it back on.")) return;
+      b.disabled = true; pre = {};
+      req(DOOR + "?e=" + encodeURIComponent(tn) + "&a=settings", { sales_open: open }).then(function () { pre = {}; tonight(tn); }).catch(function (err) { b.disabled = false; alert(err.message); });
+      return;
+    }
+    from = "tonight";
+    openShow(tn, false, go === "guest" ? "guests" : go).then(function () {
+      if (go === "guest" && cur) { $("gf").hidden = false; $("gadd").textContent = "Close"; $("gname").focus(); }
+    });
+  });
 
   // ================= SHOWS: one show =================
-  var SEGS = [["lineup", "Lineup"], ["sales", "Sales"], ["guests", "Door List"], ["artists", "Artists"], ["playlist", "Playlist"], ["codes", "Codes"], ["images", "Images"], ["details", "Details"]];
-  function openShow(slug, keepTab) {
-    $("showList").hidden = true; $("showView").hidden = false; scrollTo(0, 0);
+  var SEGS = [["sales", "Sales"], ["guests", "Door list"], ["artists", "Artists"], ["lineup", "Lineup"], ["codes", "Codes"], ["images", "Images"], ["playlist", "Playlist"], ["details", "Details"]];
+  var from = "list";
+  function openShow(slug, keepTab, want) {
+    $("tonight").hidden = true; $("showList").hidden = true; $("home").hidden = true; $("showView").hidden = false; scrollTo(0, 0);
     $("svName").textContent = "Loading..."; $("svWhen").textContent = ""; $("svLinks").innerHTML = ""; $("seg").innerHTML = "";
     SEGS.forEach(function (s) { $("sv-" + s[0]).hidden = true; });
     return call("show&e=" + encodeURIComponent(slug)).then(function (d) {
@@ -96,13 +199,14 @@
         '<span class="pill ' + (d.lineup_public ? "on" : "") + '">Lineup ' + (d.lineup_public ? "public" : "hidden") + "</span>" : "";
       var segs = d.ticketed ? SEGS : [["details", "Details"], ["playlist", "Playlist"]];
       $("seg").innerHTML = segs.map(function (s) { return '<button type="button" data-seg="' + s[0] + '">' + s[1] + "</button>"; }).join("");
-      seg(keepTab && segs.some(function (s) { return s[0] === curTab; }) ? curTab : segs[0][0]);
+      var pick = want || (keepTab && curTab);
+      seg(pick && segs.some(function (s) { return s[0] === pick; }) ? pick : segs[0][0]);
       // Load the other tabs in the background so they open instantly.
       if (d.ticketed) { door("sales").catch(function () {}); door("guests").catch(function () {}); artGet().catch(function () {}); }
     }).catch(function (err) { $("svName").textContent = err.message; });
   }
-  function closeShow() { cur = null; $("showView").hidden = true; $("showList").hidden = false; }
-  $("back").addEventListener("click", function () { closeShow(); scrollTo(0, 0); });
+  function closeShow() { cur = null; $("showView").hidden = true; $("showList").hidden = from !== "list"; $("tonight").hidden = from === "list"; $("home").hidden = from !== "list"; }
+  $("back").addEventListener("click", function () { if (from === "tonight") goHome(); else { closeShow(); scrollTo(0, 0); } });
   $("seg").addEventListener("click", function (e) { var b = e.target.closest("[data-seg]"); if (b) seg(b.getAttribute("data-seg")); });
   function seg(name) {
     curTab = name;
@@ -822,7 +926,7 @@
       $("login").hidden = true; $("app").hidden = false; $("signout").hidden = false;
       try { $("who").textContent = localStorage.getItem("stack_admin_email") || ""; } catch (e) {}
       paint(d); loadMembers(); loadStaff();
-      var h = (location.hash || "").slice(1); show(TABS.indexOf(h) >= 0 ? h : "shows");
+      var h = (location.hash || "").slice(1); show(TABS.indexOf(h) >= 0 ? h : "shows"); tonight();
     }).catch(function (err) {
       if (err.status === 401) signedOut(); else { $("login").hidden = false; say("lmsg", err.message); }
     });

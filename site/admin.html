@@ -16,7 +16,7 @@
 <body class="adminbody">
 <nav class="snav" aria-label="Staff pages"><a class="m" href="/" aria-label="Subduction home"><img src="assets/logo-64.webp" alt="" width="20" height="20"></a><a class="l" href="admin.html" aria-current="page">Staff</a><a class="l" href="people.html">People</a><a class="l" href="studio.html">Page studio</a><a class="l" href="shows-review.html">Listings</a></nav>
 <main class="wrap admin">
-  <div class="top"><img src="assets/logo.png" alt=""><span class="mono">Staff</span><span class="who mono" id="who"></span><button type="button" id="signout" hidden>Sign out</button></div>
+  <div class="top"><span class="who mono" id="who"></span><button type="button" id="signout" hidden>Sign out</button></div>
 
   <section id="login">
     <h1 class="disp">Staff <em>sign in</em></h1>
@@ -29,17 +29,12 @@
   </section>
 
   <section class="app" id="app" hidden>
-    <nav class="tabs" id="tabs" role="tablist">
-      <button type="button" role="tab" data-tab="shows" aria-selected="true">Shows</button>
-      <button type="button" role="tab" data-tab="tracks" aria-selected="false">Tracks</button>
-      <button type="button" role="tab" data-tab="members" aria-selected="false">Members</button>
-      <button type="button" role="tab" data-tab="numbers" aria-selected="false">Numbers</button>
-      <button type="button" role="tab" data-tab="staff" aria-selected="false">Staff</button>
-    </nav>
+    <button type="button" class="back" id="home" hidden>← Tonight</button>
 
     <!-- ================= SHOWS ================= -->
-    <div class="panel" id="p-shows" role="tabpanel">
-      <div id="showList">
+    <div class="panel" id="p-shows">
+      <div id="tonight" class="tn"></div>
+      <div id="showList" hidden>
         <h2 class="disp">Shows</h2>
         <div class="grid" id="shows"></div>
         <details class="add" id="addShow"><summary class="btn ghost">Add a show or pop-up</summary>
@@ -61,7 +56,7 @@
       </div>
 
       <div id="showView" hidden>
-        <button type="button" class="back" id="back">← All shows</button>
+        <button type="button" class="back" id="back">← Back</button>
         <h2 class="disp" id="svName"></h2>
         <div class="when" id="svWhen"></div>
         <div class="links" id="svLinks"></div>
@@ -172,7 +167,7 @@
     </div>
 
     <!-- ================= TRACKS ================= -->
-    <div class="panel" id="p-tracks" role="tabpanel" hidden>
+    <div class="panel" id="p-tracks" hidden>
       <h2 class="disp">Tracks</h2>
       <div class="grid" id="tracks"></div>
       <details class="add" id="addTrack"><summary class="btn ghost">Add a track</summary>
@@ -194,7 +189,7 @@
     </div>
 
     <!-- ================= MEMBERS ================= -->
-    <div class="panel" id="p-members" role="tabpanel" hidden>
+    <div class="panel" id="p-members" hidden>
       <h2 class="disp">Members</h2>
       <div class="stats" id="mstats"></div>
       <div class="row2"><button type="button" class="btn ghost" id="csv">Download CSV</button><button type="button" class="btn ghost" id="brevoBtn">Brevo</button></div>
@@ -204,7 +199,7 @@
     </div>
 
     <!-- ================= NUMBERS ================= -->
-    <div class="panel" id="p-numbers" role="tabpanel" hidden>
+    <div class="panel" id="p-numbers" hidden>
       <h2 class="disp">Numbers</h2>
       <div class="sub mono">Per show (stickers and QR)</div><div class="tablewrap"><table id="etable"><thead><tr><th>Show</th><th class="num">Stickers out</th><th class="num">Views</th><th class="num">Unlocks</th><th class="num">Joined there</th><th class="num">Scan rate</th></tr></thead><tbody></tbody></table></div>
       <div class="sub mono">Per artist</div><div class="tablewrap"><table id="atable"><thead><tr><th>Artist</th><th class="num">Tracks</th><th class="num">QR views</th><th class="num">Unlocks</th></tr></thead><tbody></tbody></table></div>
@@ -212,7 +207,7 @@
     </div>
 
     <!-- ================= STAFF ================= -->
-    <div class="panel" id="p-staff" role="tabpanel" hidden>
+    <div class="panel" id="p-staff" hidden>
       <h2 class="disp">Staff</h2>
       <p class="lead">Everyone here can do everything on this page: shows, sales, guest list, tracks and members. They join on the homepage with their email first, then sign in here.</p>
       <ul class="list staff" id="staff"></ul>
