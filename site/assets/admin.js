@@ -167,8 +167,9 @@
   function owner() { return window.StaffMore.owner ? window.StaffMore.owner() : null; }
   function tonight() {
     var el = $("tonight"), o = owner(); tn = null;
-    el.innerHTML = '<div id="tnNeeds">' + needsBox() + '</div><div id="tnMoney">' + window.StaffStats.money(o) + "</div>" +
+    el.innerHTML = '<div id="tnMoney">' + window.StaffStats.money(o) + "</div>" +
       '<nav class="ui-alt"><a href="#analytics">All analytics</a><button type="button" data-go="add">Add a show</button></nav>' +
+      '<div id="tnNeeds">' + needsBox() + "</div>" +
       '<div id="tnTop">' + window.StaffStats.top(o) + "</div>" +
       '<p class="ui-lab">All shows</p><input type="search" id="tnQ" class="ui-field" placeholder="Search shows by name or city" autocomplete="off" aria-label="Search shows">' +
       '<div class="ui-glass tn-list" id="tnList"></div>';

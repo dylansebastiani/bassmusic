@@ -299,3 +299,6 @@
 .adminbody .st-why{max-width:520px;margin:18px auto 0}
 .adminbody .st-chart svg{height:142px}
 .adminbody .st-ax{display:flex;justify-content:space-between;font:400 12px var(--ui);color:var(--mute);margin-top:8px}
+.adminbody #tnMoney .st-money{margin-top:0}
+.adminbody #tnMoney{padding-top:30px}
+.adminbody #tnNeeds .ui-lab:first-child{margin-top:34px}
