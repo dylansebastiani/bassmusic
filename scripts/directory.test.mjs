@@ -60,6 +60,8 @@ assert.equal(honeypotFilled({ hp_field: "  ", website: "", company: "" }), false
 assert.equal(normTicketUrl("http://example.com/t"), "");
 assert.equal(normTicketUrl("javascript:alert(1)"), "");
 assert.equal(normTicketUrl("https://tickets.example/night"), "https://tickets.example/night");
+assert.equal(normTicketUrl("https://posh.vip/e/show?fbclid=abc&utm_source=ig&utm_medium=social&igshid=x"), "https://posh.vip/e/show", "tracking params come off");
+assert.equal(normTicketUrl("https://tix.example/e?id=42&utm_campaign=z"), "https://tix.example/e?id=42", "real params stay");
 
 const artistOf = (e) => (e === "artist@example.com" ? true : e === "unknown@example.com" ? null : false);
 assert.deepEqual(

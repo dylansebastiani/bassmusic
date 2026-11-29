@@ -244,6 +244,13 @@ function stateCode(raw) {
 
 const first = (v) => (Array.isArray(v) ? v[0] : v);
 
+// Page titles often stack the venue and date after the show name: "Show | Venue | Sat, Dec 5, 2026 | Venue".
+// Keep only the show name.
+export function titleName(raw) {
+  const parts = String(raw || "").split(/\s+[|\u2022]\s+/).map((x) => x.trim()).filter(Boolean);
+  return parts[0] || "";
+}
+
 // html + page url -> { fields, from }. Never throws. A page with nothing usable gives empty fields.
 // `from` says where each prefilled value came from, shown next to the field.
 export function parseEvent(html, pageUrl) {
@@ -288,7 +295,7 @@ export function parseEvent(html, pageUrl) {
     }
     const meta = metaTags(src);
     const title = (src.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
-    put("name", meta["og:title"] || meta["twitter:title"] || title, site + " page title");
+    put("name", titleName(meta["og:title"] || meta["twitter:title"] || title), site + " page title");
     if (!fields.flyer_url && /^https:\/\//.test(meta["og:image"] || "")) fields.flyer_url = meta["og:image"].slice(0, 400);
   } catch { /* fall through with whatever was found */ }
   if (fields.flyer_url) from.flyer_url = site + " page";

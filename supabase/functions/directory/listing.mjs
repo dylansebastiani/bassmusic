@@ -81,6 +81,8 @@ export function normTicketUrl(raw) {
   if (u.protocol !== "https:") return "";
   if (!u.hostname || u.username || u.password) return "";
   u.hash = "";
+  // Drop ad and share tracking (fbclid, utm_*, igshid...) so the public link is clean.
+  for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid$|gclid$|igshid$|igsh$|ttclid$|mc_|_ga$)/i.test(k)) u.searchParams.delete(k);
   return u.toString().slice(0, 400);
 }
 

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   LINK_DAYS, SESSION_HOURS, chicagoLocalToIso, cleanHandle, expiry, flyerHints, hashToken, isToken, linkMail, linkState, newLinkMail,
-  newToken, ownerView, parseAge, parseEvent, parseSounds, readShow, redeemLink, reviewExtras, sessionFor, ticketSite, UNSUB_HEADER,
+  newToken, ownerView, titleName, parseAge, parseEvent, parseSounds, readShow, redeemLink, reviewExtras, sessionFor, ticketSite, UNSUB_HEADER,
   linkCapReached, mayMailLink, publicFlyerPath, impersonates, canonicalEmail, emailPattern, NEUTRAL_SUBMIT,
 } from "../supabase/functions/directory/submit.mjs";
 import { cityPath, externalCard, publicCard, secretNow } from "../supabase/functions/directory/listing.mjs";
@@ -175,6 +175,9 @@ for (const bad of ["http://posh.vip/e/x", "https://posh.vip.evil.example/e", "ht
   assert.equal(ticketSite(bad), "", "fetchable: " + bad);
 }
 const ld = (o) => `<html><head><title>Fallback</title><script type="application/ld+json">${JSON.stringify(o)}</script></head></html>`;
+assert.equal(titleName("Taylor Aesthetics Presents HYDRAULIX | Bourbon on Division | Sat, Dec 5, 2026 | Bourbon on Division"), "Taylor Aesthetics Presents HYDRAULIX");
+assert.equal(titleName("Bass Night"), "Bass Night");
+assert.equal(parseEvent('<html><head><meta property="og:title" content="Big Show | The Venue | Sat, Dec 5"></head></html>', "https://posh.vip/e/x").fields.name, "Big Show");
 const ev = parseEvent(ld({
   "@context": "https://schema.org", "@type": "MusicEvent", name: "Basement &amp; Co", startDate: "2027-03-01T21:00:00-06:00",
   location: { "@type": "Place", name: "The Room", address: { addressLocality: "Chicago", addressRegion: "Illinois" } },
