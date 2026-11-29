@@ -93,7 +93,7 @@ assert.equal(dateOk("2026-11-25", today), false);
 assert.equal(cityPath("Des Moines", "IA"), "des-moines-ia");
 assert.equal(cityPath("review", "IL"), "");
 
-// No lineup, crew, venue or address on any public card, and the function never selects them.
+// Subduction cards never carry lineup, crew, venue or address. Outside listings carry venue (not while secret) and lineup, never an address or email.
 const withLineup = subductionCard({ ...underground, slug: "zz-lane-test", venue: "Real Hall", address: "9 Main St" }, [{ starts_at: "2027-01-09T00:00:00Z", lineup: [{ name: "Ace" }], crew: [{ name: "Zed" }] }], today);
 assert.equal(publicCard(withLineup).slug, "zz-lane-test");
 const FORBIDDEN = /^(lineup|crew|venue|address|address_full|street|location|email|submitter_email)$/i;
@@ -102,11 +102,19 @@ function keysOf(o, out = []) {
   else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) { out.push(k); keysOf(v, out); }
   return out;
 }
-const everyCard = [withLineup, card, subductionCard({ ...underground, location_secret: false, venue: "Hangovers" }, nights, today), externalCard({
-  status: "approved", name: "W", show_date: "2027-03-01", venue: "The Room", venue_secret: false, city: "Chicago", state: "IL", ticket_url: "https://t.example/x",
-}, today), externalCard({
+const everyCard = [withLineup, card, subductionCard({ ...underground, location_secret: false, venue: "Hangovers" }, nights, today)].map(publicCard);
+const openListing = publicCard(externalCard({
+  status: "approved", name: "W", show_date: "2027-03-01", venue: "The Room", lineup: "Ace, Zed", venue_secret: false, city: "Chicago", state: "IL", ticket_url: "https://t.example/x", submitter_email: "p@example.com", address: "9 Main St",
+}, today));
+assert.equal(openListing.venue, "The Room");
+assert.equal(openListing.lineup, "Ace, Zed");
+assert.doesNotMatch(JSON.stringify(openListing), /p@example|9 Main|address|email/);
+assert.equal(matches(openListing, { q: "ace" }), true, "lineup is searchable");
+const secretListing = publicCard(externalCard({
   status: "approved", name: "W", show_date: "2027-03-01", venue: "The Room", venue_secret: true, city: "Chicago", state: "IL", ticket_url: "https://t.example/y",
-}, today)].map(publicCard);
+}, today));
+assert.equal(secretListing.venue, "", "secret venue stays off the card");
+assert.doesNotMatch(JSON.stringify(secretListing), /The Room/);
 for (const c of everyCard) {
   assert.deepEqual(keysOf(c).filter((k) => FORBIDDEN.test(k)), [], "public card has a forbidden field");
   assert.doesNotMatch(JSON.stringify(c), /Real Hall|9 Main|Hangovers|The Room|Ace|Zed|Hidden/);
@@ -119,7 +127,7 @@ const secretListed = externalCard({
 }, today, new Date("2026-11-27T12:00:00Z"));
 const secretPub = publicCard(secretListed);
 assert.equal(secretPub.secret, true);
-assert.equal("venue" in secretPub, false);
+assert.equal(secretPub.venue, "");
 assert.equal(secretPub.fresh, true);
 assert.equal(secretPub.slug, "");
 assert.doesNotMatch(JSON.stringify(secretPub), /Real Venue|p@example/);
@@ -157,9 +165,9 @@ const rules = readFileSync(new URL("../supabase/functions/directory/listing.mjs"
 const eventsSelect = (src.match(/from\("events"\)\s*\.select\("([^"]*)"/) || [])[1] || "";
 assert.ok(eventsSelect.includes("location_secret"));
 assert.doesNotMatch(eventsSelect, /address|venue|lineup/);
-// The public GET only reads these two functions. Neither may select a venue, lineup or address column.
+// The public GET only reads these two functions. Neither selects an address or crew. Only outside listings read venue and lineup.
 const publicSrc = src.slice(src.indexOf("async function subductionShows"), src.indexOf("function reviewView"));
-for (const sel of publicSrc.matchAll(/\.select\("([^"]*)"\)/g)) assert.doesNotMatch(sel[1], /\b(venue|lineup|crew|address\w*)\b/, "public directory select: " + sel[1]);
+for (const sel of publicSrc.matchAll(/\.select\("([^"]*)"\)/g)) assert.doesNotMatch(sel[1], /\b(crew|address\w*|submitter_email)\b/, "public directory select: " + sel[1]);
 assert.doesNotMatch(src + rules, /address_full/);
 assert.match(src, /honeypotFilled/);
 assert.match(rules, /hp_field/);

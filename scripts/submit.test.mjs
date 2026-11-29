@@ -99,7 +99,7 @@ assert.doesNotMatch(linkBranch.replace(/\/\/.*$/gm, ""), /return json\(\{[^}]*(e
 // Held and T.O.F.T.U. things stay untouched by this function.
 assert.doesNotMatch(fn, /from\("(events|tickets|orders|ticket_nights)"\)\.(update|insert|delete)/);
 
-// ---------- no venue, lineup or address on any public path ----------
+// ---------- a secret venue, price, socials and contact never reach a public card ----------
 const row = {
   status: "approved", name: "Basement Rave", show_date: "2027-03-01", venue: "Real Hall", venue_secret: true, secret_reveal_at: "2027-03-01T20:00:00Z",
   lineup: "Ace, Zed", price: "$25", artist_socials: "@ace", promoter_ig: "promo", city: "Chicago", state: "IL",
@@ -107,10 +107,13 @@ const row = {
 };
 for (const at of ["2027-02-01T00:00:00Z", "2027-03-01T21:00:00Z"]) {
   const pub = publicCard(externalCard(row, today, new Date(at)));
-  assert.doesNotMatch(JSON.stringify(pub), /Real Hall|Ace|Zed|\$25|promo|p@example|9 Main|lineup|venue|address/i, "public card leaked at " + at);
-  assert.deepEqual(Object.keys(pub).sort(), ["city", "dates", "flyer", "fresh", "name", "path", "secret", "slug", "source", "state", "url", "when"]);
+  assert.doesNotMatch(JSON.stringify(pub), /\$25|promo|p@example|9 Main|address/i, "public card leaked at " + at);
+  assert.deepEqual(Object.keys(pub).sort(), ["city", "dates", "flyer", "fresh", "lineup", "name", "path", "secret", "slug", "source", "state", "url", "venue", "when"]);
+  assert.equal(pub.lineup, "Ace, Zed");
 }
-// Secret until the reveal time, then the label goes. The venue is still never on the card.
+assert.equal(publicCard(externalCard(row, today, new Date("2027-02-01T00:00:00Z"))).venue, "", "venue hidden before the reveal");
+assert.equal(publicCard(externalCard(row, today, new Date("2027-03-01T21:00:00Z"))).venue, "Real Hall", "venue shows after the reveal");
+// Secret until the reveal time, then the label goes.
 assert.equal(publicCard(externalCard(row, today, new Date("2027-02-01T00:00:00Z"))).secret, true);
 assert.equal(publicCard(externalCard(row, today, new Date("2027-03-01T21:00:00Z"))).secret, false);
 assert.equal(secretNow({ venue_secret: true }, now), true, "no reveal time means it stays secret");
@@ -118,7 +121,7 @@ assert.equal(secretNow({ venue_secret: false }, now), false);
 // The public GET reads only columns that are safe to show.
 const listSel = (fn.match(/from\("directory_listings"\)\s*\.select\("([^"]*)"\)\s*\.eq\("status", "approved"\)/) || [])[1] || "";
 assert.ok(listSel.length > 0, "found the public listings select");
-assert.doesNotMatch(listSel, /\b(venue|lineup|crew|address\w*|price|artist_socials|promoter_ig|submitter_email|age|sounds)\b/, "public select: " + listSel);
+assert.doesNotMatch(listSel, /\b(crew|address\w*|price|artist_socials|promoter_ig|submitter_email|age|sounds)\b/, "public select: " + listSel);
 // The owner and Dylan do see them, behind a session or a review key.
 const full = ownerView({ ...row, id: "i", lineup: "Ace", sounds: ["Dubstep"], flyer_path: "a.jpg", public_flyer_path: null, status: "pending" }, (p) => (p ? "https://f/" + p : ""), "https://subduction.art", cityPath);
 assert.equal(full.venue, "Real Hall");

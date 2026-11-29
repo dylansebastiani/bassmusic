@@ -225,3 +225,4 @@ form[hidden]{display:none}
 .ui .send .btn:hover{background:var(--fg);color:#000}
 .ui .send .hooks{margin-top:18px}
 @media (min-width:800px){.ui .wrap{padding-inline:40px}.ui .feat:has(.flyer.wide){display:flex}}
+.ui .lineup{font:400 14px/1.45 var(--ui);color:var(--chrome);max-width:34ch;margin:2px auto 0;overflow-wrap:anywhere}

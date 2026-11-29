@@ -147,7 +147,7 @@ async function subductionShows(today: string) {
 
 async function listingShows(today: string) {
   const { data, error } = await db.from("directory_listings")
-    .select("name,show_date,venue_secret,secret_reveal_at,city,state,ticket_url,flyer_path,public_flyer_path,status,reviewed_at")
+    .select("name,show_date,venue,lineup,venue_secret,secret_reveal_at,city,state,ticket_url,flyer_path,public_flyer_path,status,reviewed_at")
     .eq("status", "approved").gte("show_date", today).order("show_date").limit(200);
   if (error) { console.error("directory: listings", error.message); return []; }
   const cards = [];

@@ -170,10 +170,10 @@
     $("sounds").querySelectorAll("input").forEach(function (b) { b.checked = S.sounds.indexOf(b.value) !== -1; });
   }
   $("secret").addEventListener("change", function () { $("revealbox").hidden = !$("secret").checked; paintCard(); });
-  ["name", "date", "city", "state", "reveal"].forEach(function (id) { $(id).addEventListener("input", paintCard); });
+  ["name", "date", "city", "state", "venue", "lineup", "reveal"].forEach(function (id) { $(id).addEventListener("input", paintCard); });
   $("secret").addEventListener("input", paintCard);
 
-  // What the public card shows: flyer, date, name, city, and "Secret location" when it applies. Nothing else.
+  // What the public card shows: flyer, date, name, venue (not when secret), city, lineup, and "Secret location" when it applies.
   function paintCard() {
     var d = collect(), box = $("card");
     box.textContent = "";
@@ -182,7 +182,8 @@
     else { var bl = document.createElement("div"); bl.className = "blank"; box.appendChild(bl); }
     var w = document.createElement("p"); w.textContent = dayLabel(d.date) || "Date"; box.appendChild(w);
     var n = document.createElement("p"); n.textContent = d.name || "Show name"; n.style.fontWeight = "700"; box.appendChild(n);
-    var c = document.createElement("p"); c.textContent = [d.city, d.state].filter(Boolean).join(", ") || "City"; box.appendChild(c);
+    var c = document.createElement("p"); c.textContent = [d.venue_secret ? "" : d.venue, [d.city, d.state].filter(Boolean).join(", ") || "City"].filter(Boolean).join(" · "); box.appendChild(c);
+    if (d.lineup) { var l = document.createElement("p"); l.textContent = d.lineup; box.appendChild(l); }
     if (d.venue_secret) { var t = document.createElement("span"); t.className = "tag"; t.textContent = "Secret location"; box.appendChild(t); }
   }
   $("f3").addEventListener("submit", function (e) {

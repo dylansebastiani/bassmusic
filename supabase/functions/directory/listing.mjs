@@ -168,14 +168,18 @@ export function externalCard(row, today, now) {
   if (!dates.length) return null;
   const url = normTicketUrl(row.ticket_url);
   if (!url) return null;
+  const secret = secretNow(row, now);
   return {
     source: "listing",
     slug: "",
     name: cleanText(row.name, 120) || "Show",
     dates,
     when: whenLabel(dates),
-    secret: secretNow(row, now),
+    secret,
     city: cleanText(row.city, 80),
+    // Outside listings show what the promoter gave us. A secret venue stays off until the reveal time.
+    venue: secret ? "" : cleanText(row.venue, 120),
+    lineup: cleanText(row.lineup, 300),
     state: cleanText(row.state, 2).toUpperCase(),
     url,
     flyer: typeof row.flyer_url === "string" && /^https:\/\//.test(row.flyer_url) ? row.flyer_url : "",
@@ -183,8 +187,9 @@ export function externalCard(row, today, now) {
   };
 }
 
+// Subduction shows never carry venue or lineup here. Outside listings add the two, venue only when not secret.
 export function publicCard(card) {
-  return {
+  const out = {
     source: card.source,
     slug: card.source === "subduction" ? card.slug : "",
     name: card.name,
@@ -198,6 +203,11 @@ export function publicCard(card) {
     fresh: !!card.fresh,
     path: cityPath(card.city, card.state),
   };
+  if (card.source === "listing") {
+    out.venue = card.secret ? "" : cleanText(card.venue, 120);
+    out.lineup = cleanText(card.lineup, 300);
+  }
+  return out;
 }
 
 export function matches(show, q) {
@@ -206,7 +216,7 @@ export function matches(show, q) {
   if (f.path && show.path !== f.path && cityPath(show.city, show.state) !== f.path) return false;
   if (f.date && !(show.dates || []).includes(f.date)) return false;
   if (f.q) {
-    const hay = (show.name + " " + show.city + " " + show.state).toLowerCase();
+    const hay = (show.name + " " + show.city + " " + show.state + " " + (show.venue || "") + " " + (show.lineup || "")).toLowerCase();
     if (!hay.includes(String(f.q).toLowerCase().trim())) return false;
   }
   return true;
