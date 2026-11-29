@@ -16,6 +16,9 @@
 
   // The $1 "test" ticket only shows on the private test link (?test=1).
   var TEST = q.get("test") === "1";
+  // Ad tags (T.O.F.T.U.'s own IDs, set up by the build). Never allowed to stop the page or checkout.
+  function trk(n, a) { try { if (window.Trk && Trk[n]) Trk[n](a); } catch (e) {} }
+
   function vis(d) { if (d && d.types && !TEST) d.types = d.types.filter(function (t) { return t.slug !== "test"; }); return d; }
 
   // ---- live checks on email + phone ----
@@ -174,6 +177,7 @@
     if (name.split(/\s+/).length < 2) { $("bmsg").textContent = "Add your full name (first and last)."; $("bname").focus(); return; }
     if (!checkEmail(true)) { $("bmsg").textContent = "Check your email address."; $("bemail").focus(); return; }
     if (!checkPhone(true)) { $("bmsg").textContent = "Add a phone number we can reach you at."; $("bphone").focus(); return; }
+    trk("checkout");
     $("go").disabled = true; $("bmsg").textContent = "Holding your tickets...";
     Promise.all([
       fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -203,13 +207,15 @@
   function showDone(sid) {
     $("shop").hidden = true; $("done").hidden = false;
     $("done").innerHTML = '<div class="done"><h2>Almost...</h2><p class="lead">Confirming your payment.</p></div>';
-    var tries = 0;
+    var tries = 0, paidSent = false;
     (function poll() {
       fetch(FN + "?a=order&s=" + encodeURIComponent(sid)).then(function (r) { return r.json(); }).then(function (o) {
         if (o.status === "paid" && o.tickets && o.tickets.length) {
           $("done").innerHTML = '<div class="done"><h2>You\'re in.</h2><p class="lead">Tickets sent to ' + esc(o.email) + '. Save them now, or open them from the email at the door.</p>' +
             '<div class="tlinks">' + o.tickets.map(function (t) { return '<a href="ticket.html?t=' + t.token + '"><span>' + esc(t.type) + "</span><b>" + t.code + "</b></a>"; }).join("") + "</div></div>";
           try { history.replaceState(null, "", location.pathname + "?e=" + slug); } catch (e) {}
+          // Value and currency only. No order, email or ticket detail goes to the ad tools.
+          if (!paidSent) { paidSent = true; trk("pix"); trk("purchase", o.total_cents); }
         } else if (++tries < 30) setTimeout(poll, 2000);
         else $("done").innerHTML = '<div class="done"><h2>Payment received?</h2><p class="lead">Your tickets are on their way by email. If nothing arrives in 10 minutes, reply to any of our emails or DM us and we\'ll sort it.</p></div>';
       }).catch(function () { if (++tries < 30) setTimeout(poll, 2000); });
@@ -225,7 +231,11 @@
   } catch (e) { snap = null; }
   if (snap) { data = snap; render(); }
   var sid = q.get("s"), doneShown = false;
-  function afterFirst() { if (!doneShown && sid && /^cs_/.test(sid)) { doneShown = true; showDone(sid); } }
+  var viewSent = false;
+  function afterFirst() {
+    if (!doneShown && sid && /^cs_/.test(sid)) { doneShown = true; showDone(sid); }
+    else if (!viewSent && !doneShown) { viewSent = true; trk("view"); }
+  }
   if (snap) afterFirst();
   (window.__tix ? window.__tix.then(vis) : load()).then(function (d) {
     data = d; render(); afterFirst();
