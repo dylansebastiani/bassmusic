@@ -64,10 +64,10 @@
    laser art up top, Anton only on the big title. Wide on desktop. ---------- */
 body.vt{--cut:14px;--cut-sm:8px;font-family:var(--ui);text-align:center}
 body.vt .top button{font:500 14px var(--ui);letter-spacing:0;text-transform:none;color:var(--chrome)}
-body.vt .v-hero{width:100vw;margin:-70px 0 0 calc(50% - 50vw);height:clamp(220px,36vh,380px);overflow:hidden;
-  -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 50%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 50%,transparent 100%)}
-body.vt .v-hero img{display:block;width:100%;height:100%;object-fit:cover}
-body.vt .v-head{position:relative;margin:-64px 0 26px}
+body.vt .v-hero{width:100vw;margin:-40px 0 0 calc(50% - 50vw);height:min(78vw,340px);overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 62%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 62%,transparent 100%)}
+body.vt .v-hero img{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 0}
+body.vt .v-head{position:relative;margin:-84px 0 26px;text-shadow:0 2px 18px #000}
 body.vt .v-kick{font:500 15px var(--ui);letter-spacing:0;text-transform:none;color:var(--fg)}
 body.vt .v-title{font-size:clamp(68px,22vw,128px);margin-top:8px}
 body.vt .v-stats{justify-content:center;font:400 15px var(--ui);letter-spacing:0;text-transform:none;gap:4px 18px}
@@ -169,7 +169,8 @@ body.vt .tabs button{font:500 14px var(--ui);letter-spacing:0;text-transform:non
   body.vt .tabs{left:50%;right:auto;bottom:auto;top:14px;transform:translateX(-50%);display:flex!important;gap:28px;background:none;border:0;padding:0;position:absolute}
   body.vt .tabs button{padding:8px 0}
   body.vt .tabs button[aria-selected=true]::before{left:0;right:0;top:auto;bottom:0}
-  body.vt .v-hero{height:380px}
+  body.vt .v-hero{height:520px;margin-top:-30px}
+  body.vt .v-head{margin-top:-130px}
   body.vt .fx-next,body.vt .wall,body.vt .v-one,body.vt .list,body.vt .v-empty,body.vt .empty,body.vt .fx-more{max-width:640px;margin-left:auto;margin-right:auto}
   body.vt .v-now{display:grid;grid-template-columns:400px 1fr;align-content:center}
   body.vt .v-now.track{display:grid}
