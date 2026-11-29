@@ -456,9 +456,9 @@ async function directoryPages() {
   let n = 0;
   for (const [path, c] of cities) {
     const where = [c.city, DIR_STATE[c.state] || c.state].filter(Boolean).join(", ");
-    const title = `Dubstep and bass shows in ${where}`;
-    const desc = `Upcoming dubstep, riddim and bass shows in ${where}. Flyers, dates and tickets in one list.`;
-    const ogTitle = `${c.city}${c.state ? ", " + c.state : ""} dubstep and bass shows`;
+    const title = `Dubstep shows in ${where}`;
+    const desc = `Upcoming dubstep and riddim shows in ${where}. Flyers, dates and tickets in one list.`;
+    const ogTitle = `${c.city}${c.state ? ", " + c.state : ""} dubstep shows`;
     const pageUrl = `${pub.siteUrl}/shows/${path}`;
     let list = '<p class="loading">Loading.</p>';
     if (shows && c.n === 0) {
@@ -471,8 +471,8 @@ async function directoryPages() {
       .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${esc(ogTitle)}">`)
       .replace('<p class="kick" id="kick">Midwest</p>', `<p class="kick" id="kick">${esc(where)}</p>`)
       .replace('<h1 class="disp" id="title">Bass <em>shows.</em></h1>', `<h1 class="disp" id="title">${esc(c.city)} <em>shows.</em></h1>`)
-      .replaceAll("Upcoming dubstep, riddim and bass music shows across the Midwest, by city and date.", esc(desc))
-      .replace("Dubstep and bass shows across the Midwest. Tickets here,", `Dubstep and bass shows in ${esc(c.city)}. Tickets here,`)
+      .replaceAll("Upcoming dubstep and riddim shows across the Midwest, by city and date.", esc(desc))
+      .replace("Dubstep shows across the Midwest. Tickets here,", `Dubstep shows in ${esc(c.city)}. Tickets here,`)
       .replaceAll("https://subduction.art/shows", pageUrl)
       .replace(/<div id="list" class="wall">[\s\S]*?<!--LIST--><\/div>/, () => `<div id="list" class="wall">${list}</div>`)
       .replace(SHOWS_TAG, `<script>window.__SHOWS_CITY=${jsonInline(path)};window.__SHOWS_CITY_NAME=${jsonInline(`${c.city}, ${c.state}`)};</script>\n$1`);

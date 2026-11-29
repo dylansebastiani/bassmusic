@@ -63,7 +63,7 @@ export function withCanonical(html, url) {
 export function orgSchema(siteUrl) {
   const data = [
     { "@context": "https://schema.org", "@type": "Organization", name: "Subduction", url: siteUrl + "/", logo: siteUrl + "/assets/logo.png",
-      description: "Ticketing for dubstep, riddim and bass music promoters. Custom show pages, QR tickets and a door app. Buyers pay $1.50 a ticket plus card processing." },
+      description: "Ticketing for dubstep and riddim promoters. Custom show pages, QR tickets and a door app. Buyers pay $1.50 a ticket plus card processing." },
     { "@context": "https://schema.org", "@type": "WebSite", name: "Subduction", url: siteUrl + "/" },
   ];
   return `<script type="application/ld+json" id="org-schema">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
