@@ -81,3 +81,18 @@ input:focus{box-shadow:inset 0 -2px 0 var(--hot)}
 .ghostbtn{border:0;color:#CFC9C5;font-weight:400;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}.ghostbtn:hover{color:var(--fg)}
 .close{border-top:0}.close ul{max-width:340px;margin:0 auto 6px}
 .close li::before{clip-path:polygon(0 0,100% 0,100% 60%,60% 100%,0 100%)}
+/* Last step: the money in three big lines, then everything a show gets in one panel */
+.close h2{margin-bottom:18px}
+.money{display:grid;gap:8px;margin-bottom:8px}
+.money div{background:var(--panel);padding:20px 18px;clip-path:var(--cut)}
+.money b{display:block;font:400 44px/1 var(--disp);text-transform:uppercase;color:var(--hot)}
+.money span{display:block;font-size:15px;line-height:1.45;color:#CFC9C5;max-width:30ch;margin:8px auto 0}
+.close ul.gets{max-width:none;gap:0;margin:0 0 6px;background:var(--panel);padding:4px 20px;clip-path:var(--cut)}
+.close .gets li{padding:16px 0 16px 30px;font-size:14px;line-height:1.45}
+.close .gets li+li{border-top:1px solid var(--line)}
+.close .gets li::before{top:21px;width:14px;height:14px}
+.close .gets b{display:block;font-weight:500;font-size:17px;line-height:1.25}
+.close .gets span{display:block;color:var(--mute);margin-top:3px}
+@media (min-width:900px){#s5 .close{width:820px;max-width:92vw;margin-left:50%;transform:translateX(-50%)}
+  .money{grid-template-columns:repeat(3,1fr)}.close ul.gets{grid-template-columns:1fr 1fr;column-gap:36px}
+  .close .gets li:nth-child(2){border-top:0}#s5 .close .btn{max-width:444px;margin-left:auto;margin-right:auto}}

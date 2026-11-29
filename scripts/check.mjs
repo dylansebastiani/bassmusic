@@ -58,6 +58,7 @@ execSync("node scripts/reveal.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/fees.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/crowd-access.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/sales-access.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/show-stats.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/event-schema.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/show-wide.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/promoter-home.test.mjs", { cwd: root, stdio: "inherit" });

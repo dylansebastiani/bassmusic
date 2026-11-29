@@ -243,3 +243,67 @@ body.pro{min-height:100vh;background:#000}
 .pro.in .top button{text-transform:none;letter-spacing:0}
 .pro.in h1{margin-bottom:18px}.pro.in h1+.lead{margin-top:-6px}
 .pro.in .row3 input,.pro.in .row2 input{padding-left:10px;padding-right:8px;font-size:16px}
+/* Home show card: the two numbers big, money in green, then one bar per ticket price */
+.pro.in .pill.live::before{content:"";display:inline-block;width:8px;height:8px;background:var(--hot);margin-right:7px;vertical-align:1px}
+.pro.in .stats{gap:8px;margin-top:10px}
+.pro.in .stats>div{background:var(--well);padding:20px 8px 16px;clip-path:var(--cs);min-width:0}
+.pro.in .stats b{font:300 clamp(34px,10.5vw,52px)/1 var(--ui);letter-spacing:-.04em}
+.pro.in .stats .cash b{color:var(--hot)}
+.pro.in .stats b i{font-style:normal;font-size:.45em;letter-spacing:-.01em;opacity:.75}
+.pro.in .stats .lbl{margin-top:8px;font-size:14px}
+.pro.in .mix{width:100%;display:grid;gap:10px;margin:8px 0 4px;text-align:left}
+.pro.in .mix div{display:grid;grid-template-columns:76px 1fr auto;gap:12px;align-items:center;font-size:14px}
+.pro.in .mix span:last-child{color:var(--mute)}
+.pro.in .mix i{display:block;height:6px;background:var(--well)}.pro.in .mix u{display:block;height:100%;background:var(--hot)}
+/* the flyer on the show card */
+.pro.in .fly{display:block;width:132px;margin:0 auto 6px;clip-path:var(--cut);background:var(--well)}
+.pro.in .fly img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
+.pro.in .fly.none{width:132px;aspect-ratio:4/5;display:grid;place-items:center;font:500 14px var(--ui);color:#CFC9C5;text-decoration:none}
+.pro.in .fly.none:hover{color:var(--hot)}
+/* Your numbers */
+.pro.in #an .card{padding:20px}
+.pro.in #an h3{margin:28px 0 4px;text-align:left}
+.pro.in #an .note{text-align:left;margin:0 0 4px;max-width:none;font-size:13px}
+.pro.in .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.pro.in .tiles>div{background:var(--well);padding:16px 8px 14px;clip-path:var(--cs);min-width:0}
+.pro.in .tiles b{display:block;font:300 34px/1 var(--ui);letter-spacing:-.035em}
+.pro.in .tiles .lbl{display:block;font:500 14px var(--ui);margin-top:7px}
+.pro.in .tiles small{font-size:13px;margin-top:2px}
+.pro.in .days{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:12px;border-bottom:1px solid var(--line)}
+.pro.in .days i{flex:1;height:100%;display:flex;align-items:flex-end;background:linear-gradient(var(--well),var(--well)) bottom/100% 2px no-repeat}
+.pro.in .days u{display:block;width:100%;background:var(--hot)}
+.pro.in .daylbl{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px}
+.pro.in #an .mix div{grid-template-columns:minmax(0,38%) 1fr auto}
+.pro.in #an .mix span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (min-width:520px){.pro.in .tiles{grid-template-columns:repeat(3,1fr)}}
+/* date and time: a big date you tap, our own calendar under it, and plain time lists */
+.pro.in .night-row{text-align:left}.pro.in .night-row>b{display:block;font:500 17px var(--ui);text-align:center}
+.pro.in .datebtn{display:block;width:100%;border:0;background:var(--well);color:var(--fg);font:500 20px/1.2 var(--ui);letter-spacing:-.015em;padding:17px 14px;text-align:center;cursor:pointer;clip-path:var(--cs)}
+.pro.in .datebtn.empty{color:#CFC9C5;font-weight:400}
+.pro.in .datebtn[aria-expanded=true]{box-shadow:inset 0 -2px 0 var(--hot)}
+.pro.in .cal{margin-top:8px;background:var(--well);padding:14px 12px 12px;clip-path:var(--cs)}
+.pro.in .calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pro.in .calhead b{font:500 17px var(--ui)}
+.pro.in .calhead button{border:0;background:none;color:var(--fg);font:400 20px var(--ui);width:44px;height:44px;cursor:pointer}
+.pro.in .calhead button:disabled{opacity:.25;cursor:default}
+.pro.in .calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.pro.in .calgrid em{font:400 13px var(--ui);font-style:normal;color:var(--mute);padding:4px 0}
+.pro.in .calgrid button{border:0;background:none;color:var(--fg);font:400 16px var(--ui);min-width:0;width:100%;height:42px;padding:0;cursor:pointer;clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px)}
+.pro.in .calgrid button:hover:not(:disabled){background:#2A2627}
+.pro.in .calgrid button:disabled{color:#5a5552;cursor:default}
+.pro.in .calgrid button.now{color:var(--hot)}
+.pro.in .calgrid button[aria-pressed=true]{background:var(--hot);color:#000;font-weight:500}
+.pro.in select.timepick{-webkit-appearance:none;appearance:none;text-align:center;text-align-last:center;font:500 18px/1.2 var(--ui);padding:16px 10px;box-shadow:none;clip-path:var(--cs);cursor:pointer}
+.pro.in select.timepick:focus{box-shadow:inset 0 -2px 0 var(--hot)}
+/* street team: totals, then sellers ranked with a bar each */
+.pro.in .tiles.st3{grid-template-columns:repeat(3,1fr);margin:6px 0 4px}
+.pro.in .tiles.st3>div{background:var(--panel)}.pro.in .tiles.st3 b{font-size:clamp(22px,7vw,34px)}
+.pro.in .seller{text-align:left;display:grid;gap:10px}
+.pro.in .seller .who{display:flex;align-items:baseline;gap:12px}
+.pro.in .seller .who i{font:300 22px/1 var(--ui);font-style:normal;color:var(--hot);min-width:16px}
+.pro.in .seller .who b{flex:1;min-width:0;font:500 19px/1.2 var(--ui);overflow-wrap:anywhere}
+.pro.in .seller .who strong{font:500 15px var(--ui);white-space:nowrap}
+.pro.in .meter{height:6px;background:var(--well)}.pro.in .meter u{display:block;height:100%;background:var(--hot)}
+.pro.in .seller small{margin:0}
+.pro.in .seller .linkbtn{text-align:left;padding:2px 0;margin:0}
+.pro.in .ticket details{background:none;clip-path:none;padding:0;margin-top:8px}.pro.in .ticket summary{font:400 14px var(--ui);color:#CFC9C5;padding:10px 0}
