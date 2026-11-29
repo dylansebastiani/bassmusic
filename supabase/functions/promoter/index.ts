@@ -534,7 +534,7 @@ Deno.serve(async (req) => {
     let cq = db.from("companies").select("id,slug,name,status,brand,stripe_charges_enabled,legacy_stripe,contact_email").eq("legacy_stripe", false).order("created_at", { ascending: false });
     if (ids) cq = cq.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
     const { data: cos } = await cq;
-    const { data: shows } = await db.from("events").select("id,slug,name,company_id,review_status,review_note,sales_open,kit,page,page_draft,city,venue,age,location_secret,address_reveal_at,starts_at")
+    const { data: shows } = await db.from("events").select("id,slug,name,company_id,review_status,review_note,sales_open,kit,page,page_draft,city,venue,age,location_secret,address_reveal_at,starts_at,venue_full,address_full")
       .in("company_id", (cos || []).map((c) => c.id).concat(["00000000-0000-0000-0000-000000000000"])).order("created_at", { ascending: false });
     const sIds = (shows || []).map((s) => s.id).concat(["00000000-0000-0000-0000-000000000000"]);
     const sales = await paidSales(db, (shows || []).filter((s) => canSeeSalesInPromoter(canManage(st, s.company_id))).map((s) => s.id));
@@ -551,6 +551,8 @@ Deno.serve(async (req) => {
         const kit = s.kit || {};
         return { id: s.id, slug: s.slug, name: s.name, company_id: s.company_id, review_status: s.review_status, review_note: s.review_note, live: !!s.page && s.sales_open,
           city: s.city, venue: s.venue, age: s.age, secret: s.location_secret, reveal_at: s.address_reveal_at, kit,
+          // The private venue and address of a secret show, for the people who can change it. Never on the page.
+          ...(canManage(st, s.company_id) && s.location_secret ? { secret_venue: s.venue_full || "", secret_address: s.address_full || "" } : {}),
           nights: ns.map((n) => ({ id: n.id, label: n.label, starts_at: n.starts_at, ends_at: n.ends_at })),
           tickets: ts.map((t) => ({ name: t.name, nights: t.night_ids.map((id: string) => ns.findIndex((n) => n.id === id)), tiers: t.tiers })),
           ...(canSeeSalesInPromoter(canManage(st, s.company_id)) ? { sales: sales[s.id] || { count: 0, face_cents: 0, by_price: [] } } : {}),
@@ -642,6 +644,10 @@ Deno.serve(async (req) => {
     });
     if (!nights.length || nights.some((n: unknown) => !n)) return no("Every night needs a date and a doors time.");
     const age = ["18+", "21+", "All ages"].includes(s.age) ? s.age : null;
+    // "City, ST" so the show lands on its city page and city alerts. "peoria, il" becomes "Peoria, IL".
+    const cityM = (clean(s.city, 80) || "").replace(/\s+/g, " ").match(/^(.+?)\s*,\s*([A-Za-z]{2})$/);
+    if (!cityM) return no("Add the city and state, like Peoria, IL.");
+    const city = cityM[1].replace(/\b\w/g, (c: string) => c.toUpperCase()) + ", " + cityM[2].toUpperCase();
     const secret = !!s.secret, reveal = secret && /^\d{4}-\d{2}-\d{2}$/.test(String(s.reveal_date || "")) ? local(s.reveal_date, "12:00") : null;
     const tickets = (Array.isArray(s.tickets) ? s.tickets : []).slice(0, 8).map((t: any, i: number) => ({
       slug: slugify(clean(t.name, 40) || "") || `t${i + 1}`, name: clean(t.name, 60) || "", sort: i + 1,
@@ -653,7 +659,9 @@ Deno.serve(async (req) => {
     if (new Set(tickets.map((t: any) => t.slug)).size !== tickets.length) return no("Two tickets have the same name.");
     if (tickets.some((t: any) => t.slug === "artist")) return no("Artist is reserved for artist passes. Name that ticket something else.");
 
-    const fields = { name, city: clean(s.city, 80), venue: secret ? null : clean(s.venue, 120), age, location_secret: secret, address_reveal_at: reveal?.toISOString() || null,
+    // A secret show's venue and address go in the private columns. The reveal job emails them on the day (migration 0016, reveal).
+    const fields = { name, city, venue: secret ? null : clean(s.venue, 120), age, location_secret: secret, address_reveal_at: reveal?.toISOString() || null,
+      venue_full: secret ? clean(s.secret_venue, 120) : null, address_full: secret ? clean(s.secret_address, 200) : null,
       starts_at: nights[0]!.starts_at, ends_at: nights[nights.length - 1]!.ends_at, company_id: companyId };
     let id = show?.id as string | undefined;
     let eventSlug = show?.slug || "";
