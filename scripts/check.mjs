@@ -40,6 +40,7 @@ for (const dir of readdirSync(join(root, "supabase/functions"))) {
 }
 execSync("node scripts/artist-waitlist.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/directory.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/seo.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/submit.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/shows-fast.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/signin-code.test.mjs", { cwd: root, stdio: "inherit" });

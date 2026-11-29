@@ -8,6 +8,7 @@ import { fetchRefsWithRetry } from "./refs-check.mjs";
 import vm from "node:vm";
 import { KNOWN_CITIES, jsonInline } from "./cities.mjs";
 import { withChrome } from "./chrome.mjs";
+import { ROOT_PAGES, orgSchema, sitemapUrls, sitemapXml, withCanonical } from "./seo.mjs";
 import { cityPath, publicCard } from "../supabase/functions/directory/listing.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -254,7 +255,7 @@ async function showPages() {
     const image = s.image || s.share_url || s.poster_url || `${pub.siteUrl}/assets/og.jpg`;
     // A show with a secret location never puts its written description in a public preview.
     const desc = ((s.location_secret !== false ? "" : s.description) || `Tickets for ${s.name || "this show"}.`).slice(0, 200);
-    const tags = `<title>${esc(s.name)}</title>\n<meta name="description" content="${esc(desc)}">\n<meta property="og:title" content="${esc(s.name)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:url" content="${pub.siteUrl}/${s.slug}">\n<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="${esc(s.name)}">\n<meta name="twitter:description" content="${esc(desc)}">\n<meta name="twitter:image" content="${esc(image)}">` +
+    const tags = `<title>${esc(s.name)} tickets</title>\n<link rel="canonical" href="${pub.siteUrl}/${s.slug}">\n<meta name="description" content="${esc(desc)}">\n<meta property="og:title" content="${esc(s.name)}">\n<meta property="og:description" content="${esc(desc)}">\n<meta property="og:url" content="${pub.siteUrl}/${s.slug}">\n<meta property="og:image" content="${esc(image)}">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:title" content="${esc(s.name)}">\n<meta name="twitter:description" content="${esc(desc)}">\n<meta name="twitter:image" content="${esc(image)}">` +
       eventSchemaTag(s);
     mkdirSync(join(out, s.slug), { recursive: true });
     writeFileSync(join(out, s.slug, "index.html"), base.replace('<meta property="og:type" content="website">', '<meta property="og:type" content="website">\n' + tags));
@@ -455,9 +456,9 @@ async function directoryPages() {
   let n = 0;
   for (const [path, c] of cities) {
     const where = [c.city, DIR_STATE[c.state] || c.state].filter(Boolean).join(", ");
-    const title = `Bass shows in ${where}`;
-    const desc = `Upcoming bass shows in ${where}. Flyers, dates and tickets in one list.`;
-    const ogTitle = `${c.city}${c.state ? ", " + c.state : ""} bass shows`;
+    const title = `Dubstep and bass shows in ${where}`;
+    const desc = `Upcoming dubstep, riddim and bass shows in ${where}. Flyers, dates and tickets in one list.`;
+    const ogTitle = `${c.city}${c.state ? ", " + c.state : ""} dubstep and bass shows`;
     const pageUrl = `${pub.siteUrl}/shows/${path}`;
     let list = '<p class="loading">Loading.</p>';
     if (shows && c.n === 0) {
@@ -470,8 +471,8 @@ async function directoryPages() {
       .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${esc(ogTitle)}">`)
       .replace('<p class="kick" id="kick">Midwest</p>', `<p class="kick" id="kick">${esc(where)}</p>`)
       .replace('<h1 class="disp" id="title">Bass <em>shows.</em></h1>', `<h1 class="disp" id="title">${esc(c.city)} <em>shows.</em></h1>`)
-      .replaceAll("Upcoming bass shows across the Midwest, by city and date.", esc(desc))
-      .replace("Bass shows across the Midwest. Tickets here,", `Bass shows in ${esc(c.city)}. Tickets here,`)
+      .replaceAll("Upcoming dubstep, riddim and bass music shows across the Midwest, by city and date.", esc(desc))
+      .replace("Dubstep and bass shows across the Midwest. Tickets here,", `Dubstep and bass shows in ${esc(c.city)}. Tickets here,`)
       .replaceAll("https://subduction.art/shows", pageUrl)
       .replace(/<div id="list" class="wall">[\s\S]*?<!--LIST--><\/div>/, () => `<div id="list" class="wall">${list}</div>`)
       .replace(SHOWS_TAG, `<script>window.__SHOWS_CITY=${jsonInline(path)};window.__SHOWS_CITY_NAME=${jsonInline(`${c.city}, ${c.state}`)};</script>\n$1`);
@@ -493,6 +494,21 @@ await directoryPages();
 mkdirSync(join(out, "shows", "review"), { recursive: true });
 writeFileSync(join(out, "shows", "index.html"), readFileSync(join(out, "shows.html"), "utf8").replace("<head>", '<head>\n<base href="/">'));
 if (existsSync(join(out, "shows-review.html"))) writeFileSync(join(out, "shows", "review", "index.html"), readFileSync(join(out, "shows-review.html"), "utf8").replace("<head>", '<head>\n<base href="/">'));
+// Search: canonical links on the main pages, who Subduction is on the homepage, and a sitemap
+// listing every page the build actually wrote (shows, city pages with shows, artist pages).
+{
+  const site = pub.siteUrl || "https://subduction.art";
+  for (const [file, path] of Object.entries(ROOT_PAGES)) {
+    const p = join(out, file);
+    if (!existsSync(p)) continue;
+    let html = withCanonical(readFileSync(p, "utf8"), site + path);
+    if (file === "index.html" && !html.includes('id="org-schema"')) html = html.replace("</head>", orgSchema(site) + "\n</head>");
+    writeFileSync(p, html);
+  }
+  const urls = sitemapUrls(out, site);
+  writeFileSync(join(out, "sitemap.xml"), sitemapXml(urls, new Date().toISOString().slice(0, 10)));
+  console.log(`sitemap: ${urls.length} page(s)`);
+}
 console.log("built dist/ with", Object.keys(cfg).length, "config keys");
 // City list for the show alerts box on /shows (assets/alerts.js): [path, "City, ST"] for every known city.
 writeFileSync(join(out, "assets", "cities.json"), JSON.stringify(KNOWN_CITIES.map(([c, s]) => [cityPath(c, s), `${c}, ${s}`])));
