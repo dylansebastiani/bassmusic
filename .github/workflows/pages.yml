@@ -32,3 +32,14 @@ jobs:
           publish_dir: ./dist
           cname: subduction.art
           force_orphan: true
+      # Tell Bing, Yandex and the other IndexNow engines which pages exist, on real changes only
+      # (not the 6-hourly refresh). The key file sits at the site root. A failure here never fails the deploy.
+      - name: IndexNow
+        if: github.event_name == 'push'
+        continue-on-error: true
+        run: |
+          sleep 90
+          KEY=def1db27e7d13adb46e92e2dd57140e9
+          URLS=$(grep -o '<loc>[^<]*</loc>' dist/sitemap.xml | sed 's/<[^>]*>//g' | head -9000 | jq -R . | jq -s .)
+          jq -n --arg k "$KEY" --argjson u "$URLS" '{host:"subduction.art",key:$k,keyLocation:("https://subduction.art/"+$k+".txt"),urlList:$u}' \
+            | curl -sS -o /dev/null -w "IndexNow %{http_code}\n" -X POST https://api.indexnow.org/indexnow -H "Content-Type: application/json; charset=utf-8" --data-binary @-

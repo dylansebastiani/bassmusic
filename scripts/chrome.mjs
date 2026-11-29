@@ -35,7 +35,7 @@ export function siteFoot(cfg, variant) {
   // A closing block (headline and two buttons), one row of links, one small legal row, then the giant wordmark.
   return `<footer class="sx-foot${variant ? " sx-" + variant : ""}" id="foot">
   <div class="sx-close">
-    <p class="sx-kick">Ticketing for the underground</p>
+    <p class="sx-kick">Dubstep ticketing</p>
     <p class="sx-big">Run the night.<br>Keep the <em>money.</em></p>
     <div class="sx-ctas"><a class="sx-cta" href="${SELL[1]}">${SELL[0]}</a><a class="sx-ghost" href="/shows">Find a show</a></div>
   </div>
