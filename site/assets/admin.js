@@ -7,7 +7,7 @@
   var FN = BASE + "admin", DOOR = BASE + "door";
   var AKEY = "stack_admin", tok = null;
   try { tok = localStorage.getItem(AKEY); } catch (e) {}
-  var TABS = ["shows", "tracks", "members", "numbers", "staff"], data = null, cur = null, curTab = "lineup", members = [];
+  var TABS = ["shows", "requests", "tracks", "members", "numbers", "staff"], data = null, cur = null, curTab = "lineup", members = [];
   var usd = function (c) { c = c || 0; return "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var num = function (n) { return (n || 0).toLocaleString(); };
 
@@ -47,6 +47,7 @@
     TABS.forEach(function (n) { $("p-" + n).hidden = n !== name; });
     $("home").hidden = name === "shows";
     try { history.replaceState(null, "", name === "shows" ? location.pathname : "#" + name); } catch (e) {}
+    if (name === "requests") { fitName("rqTitle"); window.StaffShows.list($("rqList")).then(loadNeeds); }
     scrollTo(0, 0);
   }
   function goHome() { from = "tonight"; closeShow(); show("shows"); if (data) tonight(tn); }
@@ -86,7 +87,7 @@
   // The next show that sells tickets (its flyer behind the name), the numbers, one big Add a guest button,
   // what just sold, what needs you, and the five sections. Same show, sales and door-list data as the show tabs;
   // the Needs you counts come from the owner function.
-  var tn = null, needs = null;
+  var tn = null, needs = null, promoWaiting = 0;
   function soon() {
     var now = new Date();
     return (data.events || []).filter(function (e) { return e.starts_at && new Date(e.ends_at || e.starts_at) > now; })
@@ -105,7 +106,8 @@
   function sections() {
     return '<p class="ui-lab">Everything</p><div class="ui-glass">' +
       row("all", "Shows", "Sales, door list, guests, artist passes, the page") +
-      row("shows-review.html", "Requests", "New listings waiting for a yes") +
+      row("requests", "Promoter shows", "Approve, send back, tickets and prices, go live") +
+      row("shows-review.html", "Listings", "Outside-ticketed shows waiting for a yes") +
       row("people.html#promoters", "Promoters", "Who's connected to Stripe, their shows and money") +
       row("people.html#artists", "Artists and music", "Artists on shows and the waitlist") +
       row("people.html#fans", "Outreach", "Fans, buyers and leads, with one-tap email") + "</div>" +
@@ -115,6 +117,7 @@
     var c = needs; if (!c) return "";
     var out = [];
     var req = (c.leads_new || 0) + (c.listings_waiting || 0);
+    if (promoWaiting) out.push(row("requests", promoWaiting + (promoWaiting === 1 ? " promoter show waits" : " promoter shows wait") + " for a yes", "Approve or send back"));
     if (c.listings_waiting) out.push(row("shows-review.html", c.listings_waiting + (c.listings_waiting === 1 ? " listing waits" : " listings wait") + " for a yes", "Approve or turn down"));
     if (c.leads_new) out.push(row("people.html#leads", c.leads_new + (c.leads_new === 1 ? " new promoter lead" : " new promoter leads"), "Took the demo this week"));
     if (c.promoters_no_stripe) out.push(row("people.html#promoters", c.promoters_no_stripe + (c.promoters_no_stripe === 1 ? " promoter without Stripe" : " promoters without Stripe"), "They can't get paid yet"));
@@ -126,7 +129,9 @@
     return out.length ? '<p class="ui-lab">Needs you</p><div class="ui-glass">' + out.join("") + "</div>" : "";
   }
   function loadNeeds() {
-    req(BASE + "owner").then(function (d) { needs = (d.today && d.today.counts) || null; var b = $("tnNeeds"); if (b) b.innerHTML = needsBox(); }).catch(function () {});
+    var paint = function () { var b = $("tnNeeds"); if (b) b.innerHTML = needsBox(); };
+    req(BASE + "owner").then(function (d) { needs = (d.today && d.today.counts) || null; paint(); }).catch(function () {});
+    window.StaffShows.count().then(function (n) { promoWaiting = n; if (!needs) needs = {}; paint(); }).catch(function () {});
   }
   function tonight(slug, skip) {
     var el = $("tonight"), up = soon();
@@ -201,7 +206,7 @@
     }
     probe.remove();
   }
-  addEventListener("resize", function () { fitName(); fitName("svName"); });
+  addEventListener("resize", function () { fitName(); fitName("svName"); fitName("rqTitle"); });
   $("tonight").addEventListener("change", function (ev) {
     if (ev.target.id !== "tnSel") return;
     var v = ev.target.value;
@@ -349,6 +354,8 @@
         return '<div class="ui-row"><span><b>' + esc(t.name) + "</b><small>" + t.sold + " of " + tot + " sold" + (t.comps ? " · " + t.comps + " guest list" : "") + (now ? " · " + now : "") + "</small>" +
           "<small>" + t.tiers.map(function (r) { return esc(r.name) + " " + usd(r.price_cents) + " " + (r.sold >= r.qty ? "sold out" : r.sold + "/" + r.qty); }).join(" · ") + "</small></span></div>";
       }).join("") || '<div class="ui-row"><span><small>No ticket types yet.</small></span></div>';
+      $("tkBox").hidden = !cur.ticketed;
+      if ($("tkEd").getAttribute("data-for") !== cur.event.slug) { $("tkBox").open = false; $("tkEd").innerHTML = ""; $("tkEd").removeAttribute("data-for"); }
       $("salesState").textContent = d.sales_open ? "Ticket sales are on." : "Ticket sales are off.";
       $("salesBtn").textContent = d.sales_open ? "Turn off" : "Turn on";
       $("salesBtn").setAttribute("data-open", d.sales_open ? "1" : "0");
@@ -359,6 +366,8 @@
       return d;
     }).catch(function (err) { $("sstats").innerHTML = '<p class="ui-note">' + esc(err.message) + "</p>"; });
   }
+  $("tkBox").addEventListener("toggle", function () { if ($("tkBox").open && cur) { $("tkEd").setAttribute("data-for", cur.event.slug); window.StaffShows.tickets($("tkEd"), cur.event.slug); } });
+  window.StaffShows.onSaved = function (slug) { if (cur && cur.event.slug === slug && curTab === "sales") { pre = {}; sales(); } };
   $("salesBtn").addEventListener("click", function () {
     var open = $("salesBtn").getAttribute("data-open") !== "1";
     if (!confirm(open ? "Turn ticket sales ON? The page starts selling right away." : "Turn ticket sales OFF? Nobody can buy until you turn it back on.")) return;
@@ -370,7 +379,8 @@
     // Guest list: the 2-Day Pass first (the default), then each single night. Never the hidden test ticket.
     var gt = cur.types.filter(function (t) { return t.slug !== "test" && t.slug !== "artist"; }).sort(function (a, b) { return (b.night_ids || []).length - (a.night_ids || []).length; });
     if (!$("gtype").options.length || $("gtype").getAttribute("data-show") !== cur.event.slug) {
-      $("gtype").innerHTML = gt.map(function (t) { return '<option value="' + esc(t.slug) + '">' + esc(t.name) + ((t.night_ids || []).length > 1 ? " (both nights)" : " only") + "</option>"; }).join("");
+      var nn = (cur.nights || []).length;
+      $("gtype").innerHTML = gt.map(function (t) { var k = (t.night_ids || []).length; return '<option value="' + esc(t.slug) + '" data-name="' + esc(t.name) + '">' + esc(t.name) + (k > 1 ? (k === 2 ? " (both nights)" : " (all nights)") : nn > 1 ? " only" : "") + "</option>"; }).join("");
       $("gtype").setAttribute("data-show", cur.event.slug);
     }
     $("guests").innerHTML = '<div class="ui-row"><span><small>Loading...</small></span></div>';
@@ -431,7 +441,7 @@
     say("gmsg", "Sending..."); $("ggo").disabled = true;
     door("comp", { strict: true, type: $("gtype").value, list: $("glist").value.trim() || null, people: [{ name: name, email: $("gemail").value.trim().toLowerCase(), phone: $("gphone").value }] }).then(function (r) {
       $("ggo").disabled = false;
-      say("gmsg", r.emailed ? "Sent. " + name + " has a " + $("gtype").options[$("gtype").selectedIndex].text.replace(" only", "").replace(" (both nights)", "") + " ticket in their email (tell them to check spam)." : "Added, but the email didn't go out. Use Resend below.");
+      say("gmsg", r.emailed ? "Sent. " + name + " has a " + $("gtype").options[$("gtype").selectedIndex].getAttribute("data-name") + " ticket in their email (tell them to check spam)." : "Added, but the email didn't go out. Use Resend below.");
       $("gname").value = ""; $("gemail").value = ""; $("gphone").value = ""; guests();
     }).catch(function (err) { $("ggo").disabled = false; say("gmsg", err.message); });
   });

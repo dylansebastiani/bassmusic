@@ -182,3 +182,39 @@
 .adminbody .when{font:400 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
 .adminbody .showqr .row2{justify-content:flex-start;margin:6px 0 0}
 .adminbody .showqr .row2 select{flex:1;min-width:0;margin:0}
+
+/* Promoter shows + tickets and prices editor (staff-shows.js) */
+.adminbody .sh-card{display:block;padding:20px 18px 18px;margin:0 0 14px;text-align:left;background:var(--glass);clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.adminbody .sh-card .ui-alt button,.adminbody .sh-card .ui-alt a{color:var(--fg)}
+.adminbody .sh-card .ui-k{margin:0}
+.adminbody .sh-name{font-family:var(--disp);text-transform:uppercase;font-size:28px;line-height:1;letter-spacing:.01em;margin:10px 0 6px;color:var(--fg);overflow-wrap:normal;word-break:normal}
+.adminbody .sh-card .ui-meta{margin:2px 0}
+.adminbody .sh-note{margin:10px 0 0;padding:10px 12px;background:var(--glass-fill);border:1px solid var(--glass-line);color:var(--fg);font-size:14px}
+.adminbody .sh-haves{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.adminbody .sh-have{font-size:12px;padding:5px 9px;border:1px solid var(--glass-line);color:var(--mute);background:var(--glass-fill)}
+.adminbody .sh-have.on{color:var(--fg);border-color:#3a3537}
+.adminbody .sh-have.on::first-letter{color:var(--hot)}
+.adminbody .sh-tix{display:grid;gap:4px;margin:0 0 6px}
+.adminbody .sh-tix small{display:block;color:var(--mute);font-size:13px}
+.adminbody .sh-tix b{color:var(--fg);font-weight:600}
+.adminbody .sh-card .ui-go{display:block;width:100%;text-align:center;margin-top:12px}
+.adminbody .sh-card .ui-alt{justify-content:center;margin-top:8px}
+.adminbody .sh-back,.adminbody .sh-ted{margin-top:14px}
+.adminbody .sh-back textarea{width:100%;min-height:84px;resize:vertical;margin-top:6px;font:inherit}
+.adminbody .sh-msg:empty{display:none}
+.adminbody #tkBox{text-align:left}
+.adminbody #tkBox>summary{display:block;text-align:center}
+.adminbody .te{display:grid;gap:14px;margin-top:14px;text-align:left}
+.adminbody .te-type{padding:14px;background:var(--glass);border:1px solid var(--glass-line)}
+.adminbody .te-type .ui-fl{display:block}
+.adminbody .te-type .te-name{width:100%;margin-top:6px}
+.adminbody .te-head,.adminbody .te-tier{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1fr) 34px;gap:6px;align-items:center}
+.adminbody .te-head{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:10px 0 4px}
+.adminbody .te-tier{margin-bottom:6px}
+.adminbody .te-tier .ui-field{width:100%;min-width:0;margin:0;padding-left:10px;padding-right:8px}
+.adminbody .te-x{height:40px;background:none;border:1px solid var(--glass-line);color:var(--mute);cursor:pointer}
+.adminbody .te-x:hover{color:var(--fg)}
+.adminbody .te-nights{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:14px;color:var(--fg)}
+.adminbody .te-on{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:var(--fg)}
+.adminbody .te .ui-sm{justify-self:start;margin-top:4px}
+.adminbody .te>.ui-go{width:100%}

@@ -72,6 +72,7 @@
           <div id="sstats"></div>
           <nav class="ui-alt"><span id="salesState"></span><button type="button" id="salesBtn"></button></nav>
           <p class="ui-lab">Ticket types</p><div class="ui-glass" id="stypes"></div>
+          <details class="add" id="tkBox"><summary class="ui-sm">Edit tickets and prices</summary><div id="tkEd"></div></details>
           <p class="ui-lab">Latest orders</p><div class="ui-glass" id="otable"></div>
           <p class="ui-lab">Tracking</p><div class="ui-glass"><button type="button" id="toCodes"><span><b>Promo codes</b><small>A code per promoter or post, to see who sells</small></span><i>→</i></button></div>
         </section>
@@ -109,7 +110,7 @@
         <section class="sv" id="sv-artists" hidden>
           <div class="artists" id="artists"></div>
           <details class="add" id="addArtist"><summary class="ui-go">Add an artist</summary>
-            <p class="ui-note">They get an Artist Pass for both nights and a private link to add their own guest list.</p>
+            <p class="ui-note">They get an Artist Pass for every night of the show and a private link to add their own guest list.</p>
             <form class="form" id="af" novalidate>
             <label class="ui-fl" for="aname">Artist name</label><input class="ui-field" type="text" id="aname" maxlength="80" placeholder="e.g. Treegaud">
             <label class="ui-fl" for="aspots">Guest spots</label><input class="ui-field" type="number" id="aspots" min="0" max="50" value="2" inputmode="numeric">
@@ -170,6 +171,13 @@
       </div>
     </div>
 
+    <!-- ================= PROMOTER SHOWS ================= -->
+    <div class="panel" id="p-requests" hidden>
+      <h1 class="ui-title" id="rqTitle" style="overflow-wrap:normal;word-break:normal;hyphens:none">Promoter shows</h1>
+      <p class="ui-note">Shows promoters sent in. Approve, send back with a note, fix tickets and prices, then turn sales on once the page is published.</p>
+      <div id="rqList"></div>
+    </div>
+
     <!-- ================= TRACKS ================= -->
     <div class="panel" id="p-tracks" hidden>
       <h1 class="ui-title">Tracks</h1>
@@ -221,6 +229,7 @@
   </section>
 </main>
 <script src="assets/stack.js"></script>
+<script src="assets/staff-shows.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>
