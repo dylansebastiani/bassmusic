@@ -228,15 +228,18 @@
     var a = e.target; if (a.tagName !== "AUDIO") return;
     var p = a.parentNode, bar = p.querySelector(".bar i"), time = p.querySelector(".time");
     if (e.type === "play") p.classList.add("playing");
+    // Loading feedback: the button spins and the time says so until sound actually starts.
+    if (e.type === "waiting" || (e.type === "play" && a.readyState < 3)) { p.classList.add("loading"); time.textContent = "Loading..."; }
+    if (e.type === "playing" || e.type === "canplay" || e.type === "pause" || e.type === "error") p.classList.remove("loading");
     if (e.type === "pause" || e.type === "ended") p.classList.remove("playing");
-    if (e.type === "timeupdate" || e.type === "ended" || e.type === "loadedmetadata") {
+    if ((e.type === "timeupdate" && !p.classList.contains("loading")) || e.type === "ended" || e.type === "loadedmetadata" || e.type === "playing") {
       var d = a.duration || 0, c = e.type === "ended" ? 0 : a.currentTime;
       bar.style.width = d ? (100 * c / d).toFixed(1) + "%" : "0%";
       time.textContent = d ? fmt(c) + " / " + fmt(d) : fmt(c);
     }
     if (e.type === "error") { time.textContent = "Couldn't load"; p.classList.remove("playing"); }
   }
-  ["play", "pause", "ended", "timeupdate", "loadedmetadata", "error"].forEach(function (ev) { pc.addEventListener(ev, onMedia, true); });
+  ["play", "pause", "ended", "timeupdate", "loadedmetadata", "error", "waiting", "playing", "canplay"].forEach(function (ev) { pc.addEventListener(ev, onMedia, true); });
 
   // ---------- load, and keep the 10-minute links fresh ----------
   function load(first) {
