@@ -143,3 +143,5 @@ Dylan picked this after the poster look still felt blocky ("that's smacking"). E
 5. Related links sit together in one glass panel (`.ui-glass`) with cut corners and thin lines between rows, never as separate boxes.
 6. Secondary actions are plain centered words (`.ui-alt`). Tabs and filters are plain words with a line under the chosen one (`.ui-tabs`). Pick-one options are small cut blocks (`.ui-choice`). Fields are glass wells (`.ui-field`).
 7. Top bar is always brand on the left, plain words on the right (`.ui-bar`). Footer is plain words and the dim wordmark (`.ui-foot`).
+8. The shared top bar and footer on marketing pages (`scripts/chrome.mjs`, `site/assets/chrome.css`) follow the same rules: plain Geist words, Sell tickets as a green word, "Menu" as a word on phones, a centered footer with one cut green button.
+9. Older app.css pages join the look by adding `class="ui ui-page"` to their wrapper (collection sign-in, fees, privacy, terms, unsubscribed). Long reading pages also add `prose`. Panels are brand panel colors only: `--glass` #151515, `--glass-fill` #1C1C1C, `--glass-line` #2A2627. No tints.
