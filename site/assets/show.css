@@ -5,12 +5,21 @@
 .show .s-tickets{scroll-margin-bottom:24px}
 /* The music bar is fixed on other pages. On a show it stays in the page flow, under the price. */
 body.show .sbx{position:static;left:auto;right:auto;bottom:auto}
-.miss{min-height:calc(100svh - 36px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:18px;padding:8px 0 48px}
-.miss .brand{line-height:0}
-.miss .brand img{width:36px;height:auto}
-.miss h1{font-size:clamp(40px,11vw,68px);max-width:11ch;margin:0;color:var(--fg)}
-.miss .btn{width:auto;min-width:200px;border-top:0}
-.miss .home{color:var(--mute);font-size:14px;text-decoration:underline}
+/* Not found and load errors, 3D look (DESIGN.md): laser art behind, one centered Anton line, one cut green button, a plain word home. */
+@font-face{font-family:"Geist";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/geist-latin-500-normal.woff2) format("woff2")}
+.miss{position:relative;min-height:calc(100svh - 36px);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;gap:18px;padding:8px 0 max(64px,12svh)}
+.miss>*{position:relative;z-index:1}
+.miss{isolation:isolate}
+.miss::before{content:"";position:absolute;z-index:0;top:-18px;left:calc(50% - 50vw);width:100vw;height:68%;background:#000 url(art/smoke-cross-tall.webp) center 30%/cover no-repeat;
+  -webkit-mask-image:linear-gradient(180deg,#000 35%,transparent 100%);mask-image:linear-gradient(180deg,#000 35%,transparent 100%)}
+.miss>.brand{position:absolute;top:0;left:0;line-height:0}
+.miss .brand img{width:30px;height:auto}
+.miss h1{font-size:clamp(48px,15vw,96px);line-height:.92;max-width:12ch;margin:0;color:var(--fg)}
+.show .miss .btn,.miss a.btn{width:100%;max-width:360px;border:0;font:500 17px/1 "Geist",system-ui,sans-serif;letter-spacing:.01em;text-transform:none;padding:19px 16px;
+  clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+.miss .home{color:#cfc9c5;font:500 15px/1 "Geist",system-ui,sans-serif;text-decoration:none}
+.miss .home:hover{color:var(--hot)}
+@media (min-width:800px){.miss::before{background-image:url(art/smoke-cross-wide.webp)}}
 html:has(.show){background:var(--bg)}
 .show .wrap{max-width:560px}
 .show .btn{background:var(--hot);color:var(--bg);font-family:var(--disp);letter-spacing:.06em}

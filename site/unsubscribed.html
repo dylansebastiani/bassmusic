@@ -8,13 +8,15 @@
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="/assets/chrome.css">
-<style>.done{padding:24px 0 64px}.done h1 em{font-style:normal;color:var(--hot)}.done p{color:var(--mute);font-size:17px;line-height:1.6;margin:10px 0 0}.done p a{color:var(--fg)}</style>
+<link rel="stylesheet" href="assets/ui.css">
+<style>.done{padding:0 0 64px}.done h1.disp{font-size:clamp(44px,14.5vw,110px)}.done p{font:400 16px/1.5 var(--ui);color:var(--chrome);max-width:40ch;margin:14px auto 0}.done p a{color:var(--fg)}</style>
 <!--CONFIG-->
 <title>Unsubscribed</title>
 </head>
 <body>
 <!--SITE-NAV:bleed-->
-<main class="wrap done">
+<main class="wrap done ui ui-page">
+  <img class="art" src="assets/art/fans-burst.webp" width="960" height="400" alt="" decoding="async">
   <h1 class="disp" id="h">You're <em>unsubscribed.</em></h1>
   <p id="p">We won't email you again.</p>
 </main>
