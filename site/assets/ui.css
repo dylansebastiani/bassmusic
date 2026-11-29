@@ -123,3 +123,37 @@ textarea.ui-field{resize:vertical;min-height:110px}
 .ui-foot .sx-home a{color:var(--mute);font:500 14px var(--ui);letter-spacing:0;text-transform:none;text-decoration:none}
 .ui-foot .sx-home a:hover{color:var(--hot)}
 .ui-foot .sx-hooks{font:400 13px/1.6 var(--ui);color:var(--mute);margin:14px auto 0;max-width:40ch}.ui-foot .sx-hooks a{color:var(--chrome);font-size:inherit;letter-spacing:0;text-transform:none;text-decoration:underline}
+
+/* Older app.css pages (collection sign-in, fees, legal, small notice screens) get the same look by adding
+   class="ui ui-page" to the wrapper. The page art becomes an edge to edge hero that melts into black,
+   the one Anton title sits on the fade, the email box is a well with a cut green button under it. */
+.ui-page{position:relative}
+.ui-page img.art{display:block;width:100vw;max-width:none;height:max(300px,min(46svh,460px));object-fit:cover;border:0;background:#000;margin:-22px 0 0 calc(50% - 50vw);
+  -webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 96%);mask-image:linear-gradient(180deg,#000 30%,transparent 96%)}
+.ui-page.under-top img.art{margin-top:-80px}
+.ui-page img.art~*{position:relative}
+.ui-page img.art+*{margin-top:-120px}
+.ui-page .mono{font:500 15px/1.4 var(--ui);letter-spacing:0;text-transform:none;color:#e6e1dd}
+.ui-page h1.disp{font:400 clamp(52px,18vw,110px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.005em;margin:10px auto 0;max-width:none}
+.ui-page h1.disp em{font-style:normal;color:var(--hot)}
+.ui-page .lead{font:400 16px/1.5 var(--ui);color:var(--chrome);max-width:40ch;margin:14px auto 0}
+.ui-page .unit{flex-direction:column;border:0;background:none;gap:12px;margin-top:22px}
+.ui-page .unit input,.ui-page .fields input{background:var(--glass-fill);border:0;color:var(--fg);font:400 17px/1.3 var(--ui);padding:17px 18px;text-align:left;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui-page .unit input:focus,.ui-page .fields input:focus{background:#242424;outline:none}
+.ui-page .btn{width:100%;border:0;font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;padding:19px 16px;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.ui-page .btn.ghost{background:none;color:var(--chrome);clip-path:none;padding:8px 0;font-size:15px}
+.ui-page .btn.ghost:hover{background:none;color:var(--hot)}
+.ui-page .fine,.ui-page .msg{font-family:var(--ui);text-align:center;margin-left:auto;margin-right:auto}
+.ui-page .hint{font-family:var(--ui)}
+/* Long reading pages (privacy, terms): add "prose". Centered title, left aligned text in a readable column. */
+.ui-page.prose{padding-bottom:48px;text-align:left;font:400 16.5px/1.65 var(--ui);color:#d9d4d0}
+.ui-page.prose h1,.ui-page.prose .upd{text-align:center}
+.ui-page.prose .upd{font:400 14px var(--ui);color:var(--mute);margin:12px 0 28px}
+.ui-page.prose h2{font:500 22px/1.2 var(--ui);letter-spacing:-.01em;color:var(--fg);margin:44px 0 10px}
+.ui-page.prose a{color:var(--chrome)}
+.ui-page.prose b{color:var(--fg);font-weight:500}
+.ui-page.prose p+p{margin-top:14px}
+.ui-page.prose img.art{height:220px;object-position:100% 50%}
+.ui-page.prose img.art+*{margin-top:-70px}

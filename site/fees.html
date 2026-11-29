@@ -27,46 +27,49 @@
 @font-face{font-family:"Space Mono";font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/space-mono-latin-700-normal.woff2) format("woff2")}</style>
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="/assets/chrome.css">
+<link rel="stylesheet" href="assets/ui.css">
 <style>
-.wrap{max-width:640px}
-.art{display:block;width:100%;height:auto;margin:0 0 18px;border:1px solid var(--line);background:#000}
-h1{font-size:clamp(48px,13vw,76px);margin:8px 0 12px}
-.lead{margin-bottom:22px}
-.fields{display:grid;grid-template-columns:1fr;gap:12px;margin:8px 0 22px}
-@media (min-width:560px){.fields{grid-template-columns:1fr 1fr}}
-label{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
-input{width:100%;background:#000;color:var(--fg);border:1px solid #6c6567;border-radius:0;font-family:var(--text);font-size:22px;padding:14px 14px 12px;outline:none;margin-top:6px}
-input:focus{border-color:#fff}
-.note{font-size:16px;line-height:1.5;color:#e6e1dd;min-height:3.2em;margin:0 0 18px}
-.bars{display:flex;flex-direction:column;gap:12px;margin:0 0 8px}
-.bars-h{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
-.head,.fee{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 12px;align-items:center}
-.head{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+/* Layout only. The look comes from ui.css (.ui-page). */
+.wrap{max-width:560px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:26px 0 22px}
+label{display:block;font:500 13px var(--ui);color:var(--mute);text-align:left;margin-bottom:8px}
+.fields input{width:100%}
+.note{font:400 16px/1.5 var(--ui);color:var(--chrome);min-height:3.2em;margin:0 auto 22px;max-width:40ch}
+.bars{display:flex;flex-direction:column;background:var(--glass);text-align:left;padding:6px 20px;margin:0 0 8px;
+  clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.bars-h{font:500 13px/1 var(--ui);color:var(--mute);padding:14px 0 12px}
+.head,.fee{display:grid;grid-template-columns:minmax(0,1fr) 64px 76px;gap:8px 12px;align-items:center}
+.head{font:400 12px/1 var(--ui);color:var(--mute);padding-bottom:10px}
+.fee{padding:14px 0;border-top:1px solid var(--glass-line);font:500 16px/1.25 var(--ui)}
 .head span:nth-child(n+2),.amt,.buyer{text-align:right;font-variant-numeric:tabular-nums}
-.amt,.buyer{font-weight:600}
-.fee .track{grid-column:1 / -1;height:10px;background:#151515}
-.fee .track b{display:block;height:100%;width:0;background:#4a4644}
-.fee small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:400}
-.fee.us{color:var(--hot);font-weight:700}
+.amt,.buyer{font-weight:400;color:var(--chrome)}
+.fee .track{grid-column:1 / -1;height:3px;background:var(--glass-fill)}
+.fee .track b{display:block;height:100%;width:0;background:#6c6567}
+.fee small{display:inline;font:400 12px var(--ui);color:var(--mute);margin-left:8px}
+.fee.us,.fee.us .amt,.fee.us .buyer{color:var(--hot)}
 .fee.us .track b{background:var(--hot)}
-.show{border-top:1px solid var(--line);margin-top:18px;padding-top:16px;display:flex;flex-direction:column;gap:8px}
-.show p{color:#e6e1dd}
-.sources{margin-top:28px;color:var(--mute);font-size:13px;line-height:1.6}
-.sources p+p{margin-top:10px}
-.sources a{color:var(--hot)}
-footer a:hover{color:var(--hot)}
-.gets{border-top:1px solid var(--line);margin-top:28px;padding-top:18px}
-.start{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}.go{display:block;text-align:center;font-family:var(--disp);text-transform:uppercase;letter-spacing:.08em;font-size:20px;padding:14px 10px;background:var(--hot);color:#000;text-decoration:none}.go:hover{background:#fff}.go.ghost{background:none;color:var(--fg);border:1px solid #6c6567}
-.checks{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:10px}
-.checks li{position:relative;padding-left:26px;font-size:15px;line-height:1.45;color:#e6e1dd}
+.show{margin-top:22px;display:flex;flex-direction:column;gap:8px}
+.show p{font:400 15px/1.5 var(--ui);color:var(--chrome);max-width:44ch;margin:0 auto}
+.gets{margin-top:56px}
+.checks{list-style:none;padding:0;margin:14px auto 0;display:grid;gap:10px;width:fit-content;max-width:100%;text-align:left}
+.checks li{position:relative;padding-left:26px;font:400 15px/1.45 var(--ui);color:var(--chrome)}
 .checks li::before{content:"";position:absolute;left:0;top:.42em;width:12px;height:7px;border-left:2px solid var(--hot);border-bottom:2px solid var(--hot);transform:rotate(-45deg)}
+.start{display:grid;justify-items:center;gap:16px;margin-top:32px}
+.go{display:block;width:100%;text-align:center;font:500 17px/1 var(--ui);letter-spacing:.01em;padding:19px 16px;background:var(--hot);color:#000;text-decoration:none;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.go:hover{background:#fff}
+.go.ghost{width:auto;background:none;color:var(--chrome);clip-path:none;padding:6px 0;font-size:15px}
+.go.ghost:hover{background:none;color:var(--hot)}
+.sources{margin-top:48px;color:var(--mute);font:400 13px/1.6 var(--ui);text-align:left}
+.sources p+p{margin-top:10px}
+.sources a{color:var(--chrome)}
 </style>
 <!--CONFIG-->
 <title>Ticket fee calculator for dubstep shows · Subduction</title>
 </head>
 <body>
 <!--SITE-NAV:bleed-->
-<main class="wrap">
+<main class="wrap ui ui-page">
   <img class="art" src="assets/art/fees-wave.webp" width="960" height="300" alt="" decoding="async">
   <p class="mono">Fee calculator</p>
   <h1 class="disp">What buyers <em>pay.</em></h1>
