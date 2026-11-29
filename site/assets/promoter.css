@@ -307,3 +307,10 @@ body.pro{min-height:100vh;background:#000}
 .pro.in .seller small{margin:0}
 .pro.in .seller .linkbtn{text-align:left;padding:2px 0;margin:0}
 .pro.in .ticket details{background:none;clip-path:none;padding:0;margin-top:8px}.pro.in .ticket summary{font:400 14px var(--ui);color:#CFC9C5;padding:10px 0}
+/* Show music: track links */
+.pro.in .mlink{text-align:left;display:grid;gap:10px}
+.pro.in .mlink .who{display:flex;align-items:center;justify-content:space-between}
+.pro.in .mlink .who b{font:500 17px var(--ui)}.pro.in .mlink .who .linkbtn{padding:0;margin:0}
+.pro.in .mlink iframe{display:block;width:100%;height:166px;border:0;background:var(--well);clip-path:var(--cs)}
+.pro.in .mlink a.streetcode{color:#CFC9C5;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--well);padding:12px 14px;clip-path:var(--cs)}
+.pro.in .mlink a.streetcode:hover{color:var(--fg)}

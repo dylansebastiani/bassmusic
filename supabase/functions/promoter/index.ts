@@ -15,6 +15,7 @@ import { handsOff, saveStreetLink, streetView } from "../_shared/street.ts";
 import { audience, cleanCrowd, postalAddress, sendCrowd, MAX_RECIPIENTS } from "../_shared/crowd.ts";
 import { paidSales } from "../_shared/paid_sales.ts";
 import { showStats } from "../_shared/show_stats.mjs";
+import { cleanMusicLinks } from "../_shared/music_links.mjs";
 import { canSeeSalesInPromoter } from "../_shared/sales_access.mjs";
 // Footer address: the settings row when it holds a real address, otherwise the config value. Never a placeholder.
 async function mailingAddress(): Promise<string> {
@@ -766,6 +767,19 @@ Deno.serve(async (req) => {
     return ok({ sent: out.sent, total: out.total, stopped: false });
   }
 
+  // Track links pasted on Show music (SoundCloud, Drive, Dropbox, any https link). Works before and after approval, like the pixel.
+  if (a === "music-links") {
+    if (!show || show.slug === "underground" || show.id === UNDERGROUND_EVENT_ID || handsOffShow(show.slug, co.slug, !!co.legacy_stripe)) return no("This show can't be changed here.", 409);
+    if (!canManage(st, companyId)) return no("Only the company's owner can change this.", 403);
+    const res = cleanMusicLinks(b.links);
+    if (res.error) return no(res.error);
+    const kit = { ...(show.kit || {}) };
+    if (res.links.length) kit.music_links = res.links; else delete kit.music_links;
+    const { error } = await db.from("events").update({ kit }).eq("id", show.id);
+    if (error) return no("Couldn't save that.", 500);
+    return ok({ links: res.links });
+  }
+
   if (a === "kit-save") {
     if (!canManage(st, companyId)) return no("Only the company's owner can change the event kit.", 403);
     if (handsOffShow(String(show.slug || ""), co.slug, !!co.legacy_stripe) || show.slug === "underground" || show.id === UNDERGROUND_EVENT_ID) return no("This show can't be changed here.", 409);
@@ -773,6 +787,8 @@ Deno.serve(async (req) => {
     const kit = cleanKit(b.kit, HOSTS);
     // The pixel id has its own save (pixel-save). The kit form doesn't carry it, so keep what's stored.
     if (show.kit?.pixel) kit.pixel = show.kit.pixel;
+    // Track links have their own save too (music-links).
+    if (Array.isArray(show.kit?.music_links)) (kit as Record<string, unknown>).music_links = show.kit.music_links;
     await db.from("events").update({ kit }).eq("id", show.id);
     return ok({ kit });
   }

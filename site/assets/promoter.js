@@ -624,10 +624,10 @@
           (full ? "<p class=note>That's the most a show can have.</p>" : '<div class=drop id=d-track><span class=thumb></span><span><b>Add a track</b><small>MP3, WAV or M4A, up to 50 MB. You add its cover next.</small><small class=st>Tap to add</small><div class=bar2></div></span><input type=file accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4" aria-label="Add a track"></div>') +
           "<p class=note>Only upload music and pictures you have the right to share.</p>"
           : "<p class=note>Your page plays a random mix of Subduction's tracks. Nothing to upload.</p>") +
-        '<button class=btn type=button id=save>Save music</button><p class=msg role=status></p>' +
+        '<button class=btn type=button id=save>Save music</button><p class=msg role=status></p>' + linkBox() +
         "<h2>From your artists</h2>" + artistLinkCard(s) + ((pl.artist_tracks || []).length ? pl.artist_tracks.map(function (t) { return "<div class=card><b>" + esc(t.title) + "</b><small>" + esc(t.artist || "") + (t.free_download ? " · free download on" : "") + '</small><button type=button class=linkbtn data-arm="' + esc(t.id) + '">Remove</button></div>'; }).join("")
           : "<p class=note>Artists with an artist pass can add their own tracks. They show up here and go straight into the mix.</p>");
-      wireTop();
+      wireTop(); wireLinks();
       wireArtistLink(); app.querySelectorAll("[data-arm]").forEach(function (b) { b.onclick = function () { keep(); b.disabled = true; api(PL, { a: "artist-remove", show: s.id, id: b.getAttribute("data-arm") }).then(function (r) { pl.artist_tracks = r.artist_tracks; draw(); }).catch(function (x) { say(x.message, true); }); }; });
       app.querySelectorAll("[data-mode]").forEach(function (b) { b.onclick = function () { keep(); pl.mode = b.getAttribute("data-mode"); draw(); }; });
       app.querySelectorAll("[data-rm]").forEach(function (b) { b.onclick = function () { keep(); pl.tracks.splice(+b.getAttribute("data-rm"), 1); draw(); }; });
@@ -640,6 +640,32 @@
         say("Saving…");
         api(PL, { a: "save", show: s.id, mode: pl.mode, tracks: pl.tracks }).then(function (r) { pl.mode = r.mode; pl.tracks = r.tracks; flash = "Music saved."; go(homeHref()); }).catch(function (x) { say(x.message, true); });
       };
+    }
+    // Track links: paste a SoundCloud, Drive or Dropbox link (or any link) and we load the tracks for them. Saved the moment they add or remove one.
+    var KINDS = [["SoundCloud", /(^|\.)soundcloud\.com$/], ["Google Drive", /^(drive|docs)\.google\.com$/], ["Dropbox", /(^|\.)dropbox\.com$/], ["Spotify", /^open\.spotify\.com$/], ["Bandcamp", /(^|\.)bandcamp\.com$/], ["YouTube", /(^|\.)youtube\.com$|^youtu\.be$/], ["Mixcloud", /(^|\.)mixcloud\.com$/], ["WeTransfer", /(^|\.)wetransfer\.com$|^we\.tl$/]];
+    function kindOf(u) { var h = ""; try { h = new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch (e) {} for (var i = 0; i < KINDS.length; i++) if (KINDS[i][1].test(h)) return KINDS[i][0]; return h || "Link"; }
+    function linkBox() {
+      var L = (s.kit && s.kit.music_links) || [];
+      return "<h2>Or drop a link</h2><p class=note>SoundCloud, Google Drive, Dropbox or any link to your tracks. We load them onto your page for you.</p>" +
+        L.map(function (u, i) {
+          var k = kindOf(u), sc = k === "SoundCloud";
+          return '<div class="card mlink"><div class=who><b>' + esc(k) + '</b><button type=button class=linkbtn data-lrm="' + i + '">Remove</button></div>' +
+            (sc ? '<iframe title="SoundCloud player" loading=lazy allow="autoplay" src="https://w.soundcloud.com/player/?url=' + encodeURIComponent(u) + '&color=%23b6ff00&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"></iframe>' : "") +
+            '<a class=streetcode href="' + esc(u) + '" target=_blank rel="noopener noreferrer">' + esc(u.replace(/^https:\/\/(www\.)?/, "")) + "</a></div>"; }).join("") +
+        (L.length >= 10 ? "<p class=note>That's the most a show can have.</p>" : '<div class=ticket><label for=ml>Paste a link</label><input type=url id=ml inputmode=url autocapitalize=off spellcheck=false placeholder="soundcloud.com/you/your-set"><button class=btn type=button id=mladd>Add link</button></div>') +
+        "<p class=msg role=status id=mlmsg></p>";
+    }
+    function wireLinks() {
+      var msg = function (t, bad) { var m = document.getElementById("mlmsg"); if (m) { m.textContent = t || ""; m.className = "msg" + (bad ? " bad" : ""); } };
+      var send = function (list, done) {
+        msg("Saving…");
+        api(FN, { a: "music-links", show: s.id, company: s.company_id, links: list }).then(function (r) { s.kit = s.kit || {}; if (r.links.length) s.kit.music_links = r.links; else delete s.kit.music_links; keep(); draw(); msg(done); var box = document.getElementById("mlmsg"); if (box) box.scrollIntoView({ block: "center" }); })
+          .catch(function (x) { msg(x.message, true); });
+      };
+      var add = document.getElementById("mladd"), inp = document.getElementById("ml");
+      if (add) { add.onclick = function () { var v = inp.value.trim(); if (!v) return msg("Paste a link first.", true); send(((s.kit && s.kit.music_links) || []).concat([v]), "Link added."); };
+        inp.onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); add.onclick(); } }; }
+      app.querySelectorAll("[data-lrm]").forEach(function (b) { b.onclick = function () { var L = ((s.kit && s.kit.music_links) || []).slice(); L.splice(+b.getAttribute("data-lrm"), 1); send(L, "Link removed."); }; });
     }
     function keep() { pl.tracks.forEach(function (t, i) { var a = document.getElementById("tt" + i), b = document.getElementById("ta" + i); if (a) t.title = a.value.trim(); if (b) t.artist = b.value.trim(); }); }
     function add(input) {
