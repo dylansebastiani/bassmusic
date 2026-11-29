@@ -98,7 +98,7 @@
     vNow = focus || d.tracks[0] || null;
     var nFree = d.tracks.filter(isFree).length, nDrop = d.tracks.length - nFree;
     // Your next show leads, unless a track was just scanned: then the new track leads and the show follows it.
-    var html = '<div class="v-hero"><img src="assets/art/fans-burst.webp" srcset="assets/art/fans-burst.webp 960w, assets/art/fans-burst-2x.webp 1920w" sizes="100vw" width="1920" height="800" alt="" decoding="async"></div>' +
+    var html = '<div class="v-hero"><img src="assets/art/vault-speaker.webp" srcset="assets/art/vault-speaker.webp 960w, assets/art/vault-speaker-2x.webp 1920w" sizes="100vw" width="1920" height="800" alt="" decoding="async"></div>' +
       '<header class="v-head"><p class="v-kick">' + (d.first_name ? esc(d.first_name) + "'s collection" : "Your collection") + '</p><h1 class="disp v-title">The <em>vault</em></h1>' +
       (d.tracks.length ? '<p class="v-stats"><span><b>' + d.tracks.length + "</b> " + (d.tracks.length === 1 ? "track" : "tracks") + "</span>" +
         (nDrop ? "<span><b>" + nDrop + "</b> unreleased</span>" : "") + (nFree ? "<span><b>" + nFree + "</b> free " + (nFree === 1 ? "download" : "downloads") + "</span>" : "") + "</p>" : "") + "</header>";
