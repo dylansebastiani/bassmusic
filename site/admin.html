@@ -69,18 +69,15 @@
         </section>
 
         <section class="sv" id="sv-sales" hidden>
-          <div class="stats four" id="sstats"></div>
-          <div class="switch"><span id="salesState"></span><button type="button" class="ui-sm" id="salesBtn"></button></div>
-          <div id="stypes"></div>
-          <div class="sub mono">Latest orders</div>
-          <div class="tablewrap"><table id="otable"><thead><tr><th>Name</th><th class="num">Tix</th><th class="num">Paid</th><th>Code</th><th>When</th></tr></thead><tbody></tbody></table></div>
+          <div id="sstats"></div>
+          <nav class="ui-alt"><span id="salesState"></span><button type="button" id="salesBtn"></button></nav>
+          <p class="ui-lab">Ticket types</p><div class="ui-glass" id="stypes"></div>
+          <p class="ui-lab">Latest orders</p><div class="ui-glass" id="otable"></div>
         </section>
 
         <section class="sv" id="sv-guests" hidden>
-          <div class="dlhead">
-            <div class="dltotal"><b id="gtotal">0</b><span>coming</span></div>
-            <button type="button" class="ui-sm" id="gadd">+ Add to guest list</button>
-          </div>
+          <div class="ui-stat"><b id="gtotal">0</b><span>coming</span></div>
+          <nav class="ui-alt"><button type="button" id="gadd">Add to guest list</button></nav>
           <form class="form" id="gf" novalidate hidden>
             <p class="ui-note">A free, real ticket, emailed with its QR code. It scans at the door like any other.</p>
             <label class="ui-fl" for="gtype">Ticket</label><select class="ui-field" id="gtype"></select>
@@ -91,12 +88,12 @@
             <div class="hint" id="gphoneh"></div>
             <label class="ui-fl" for="glist">Whose list</label><input class="ui-field" type="text" id="glist" placeholder="Dylan, Mook, artist name..." maxlength="40">
             <button type="submit" class="ui-go" id="ggo">Send guest ticket</button>
-            <p class="msg" id="gmsg" role="status"></p>
+            <p class="ui-note" id="gmsg" role="status"></p>
           </form>
-          <div class="chips" id="gfilter"></div>
-          <input type="search" id="gsearch" class="ui-field search gsearch" placeholder="Search name, email or code" autocomplete="off">
-          <div class="sub mono" id="gcount"></div>
-          <div class="people" id="guests"></div>
+          <p class="ui-lab">Door list</p><nav class="ui-tabs" id="gfilter" role="tablist"></nav>
+          <input type="search" id="gsearch" class="ui-field" placeholder="Search name, email or code" autocomplete="off">
+          <p class="ui-note" id="gcount"></p>
+          <div class="ui-glass" id="guests"></div>
         </section>
 
         <section class="sv" id="sv-artists" hidden>

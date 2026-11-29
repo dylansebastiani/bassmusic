@@ -100,16 +100,16 @@
   function inDays(t) { var d = Math.ceil((new Date(t) - Date.now()) / 864e5); return d <= 0 ? "tonight" : d === 1 ? "tomorrow" : "in " + d + " days"; }
   function row(go, title, line, arrow) {
     var tag = /^(https?:|\/|[a-z-]+\.html)/.test(go) ? 'a href="' + esc(go) + '"' : 'button type="button" data-go="' + esc(go) + '"';
-    return "<" + tag + ' class="rw"><span><b>' + esc(title) + "</b>" + (line ? "<em>" + esc(line) + "</em>" : "") + '</span><i aria-hidden="true">' + (arrow || "→") + "</i></" + tag.split(" ")[0] + ">";
+    return "<" + tag + "><span><b>" + esc(title) + "</b>" + (line ? "<small>" + esc(line) + "</small>" : "") + '</span><i aria-hidden="true">' + (arrow || "→") + "</i></" + tag.split(" ")[0] + ">";
   }
   function sections() {
-    return '<p class="lab">Everything</p><div class="glass rows">' +
+    return '<p class="ui-lab">Everything</p><div class="ui-glass">' +
       row("all", "Shows", "Sales, door list, guests, artist passes, the page") +
       row("shows-review.html", "Requests", "New listings waiting for a yes") +
       row("people.html#promoters", "Promoters", "Who's connected to Stripe, their shows and money") +
       row("people.html#artists", "Artists and music", "Artists on shows and the waitlist") +
       row("people.html#fans", "Outreach", "Fans, buyers and leads, with one-tap email") + "</div>" +
-      '<nav class="tn-foot"><button type="button" data-go="tracks">Tracks and QR</button><button type="button" data-go="members">Members</button><button type="button" data-go="numbers">Sticker numbers</button><button type="button" data-go="staff">Staff list</button></nav>';
+      '<footer class="ui-foot"><nav class="ui-alt"><button type="button" data-go="tracks">Tracks and QR</button><button type="button" data-go="members">Members</button><button type="button" data-go="numbers">Sticker numbers</button><a href="studio.html">Page studio</a><button type="button" data-go="staff">Staff list</button></nav></footer>';
   }
   function needsBox() {
     var c = needs; if (!c) return "";
@@ -123,7 +123,7 @@
     if (em) out.push(row("people.html#emails", em + (em === 1 ? " email didn't send" : " emails didn't send"), "See who it was for"));
     if (c.referrals_owed) out.push(row("people.html#referrals", c.referrals_owed + " referral rewards owed", ""));
     void req;
-    return out.length ? '<p class="lab">Needs you</p><div class="glass rows">' + out.join("") + "</div>" : "";
+    return out.length ? '<p class="ui-lab">Needs you</p><div class="ui-glass">' + out.join("") + "</div>" : "";
   }
   function loadNeeds() {
     req(BASE + "owner").then(function (d) { needs = (d.today && d.today.counts) || null; var b = $("tnNeeds"); if (b) b.innerHTML = needsBox(); }).catch(function () {});
@@ -132,26 +132,26 @@
     var el = $("tonight"), up = soon();
     if (!up.length) {
       tn = null;
-      el.innerHTML = '<div class="hx"><div class="hxt"><p class="kick">No shows coming up</p><h1 class="tn-name">Staff</h1></div></div>' +
-        '<button type="button" class="cta" data-go="add">Add a show</button><div id="tnNeeds">' + needsBox() + "</div>" + sections();
+      el.innerHTML = '<p class="ui-k">No shows coming up</p><h1 class="ui-title">Staff</h1>' +
+        '<button type="button" class="ui-go" data-go="add">Add a show</button><div id="tnNeeds">' + needsBox() + "</div>" + sections();
       return;
     }
     var e = up.filter(function (x) { return x.slug === slug; })[0] || up[0]; tn = e.slug;
-    var sw = '<nav class="tn-sw">' + up.slice(0, 4).map(function (x) {
-      return '<button type="button" data-tn="' + esc(x.slug) + '" aria-pressed="' + (x.slug === tn) + '">' + esc(x.name) + (x.slug === tn ? "" : " · " + esc(S.fmtDate(x.starts_at))) + "</button>";
+    var sw = '<nav class="ui-tabs" role="tablist">' + up.slice(0, 4).map(function (x) {
+      return '<button type="button" role="tab" data-tn="' + esc(x.slug) + '" aria-selected="' + (x.slug === tn) + '">' + esc(x.name) + (x.slug === tn ? "" : " · " + esc(S.fmtDate(x.starts_at))) + "</button>";
     }).join("") + '<button type="button" data-go="add">Add a show</button></nav>';
     var meta = [e.venue, e.city].filter(Boolean).join(" · ");
-    el.innerHTML = '<div class="hx"><img id="tnArt" alt="" hidden><div class="hxt">' + sw +
-      '<p class="kick" id="tnKick">' + esc(fmt(e.starts_at)) + " · " + inDays(e.starts_at) + '</p><h1 class="tn-name">' + esc(e.name) + "</h1>" +
-      (meta ? '<p class="meta">' + esc(meta) + "</p>" : "") + '</div></div><div class="tn-body"><p class="fine">Loading...</p></div><div id="tnNeeds">' + needsBox() + "</div>" + sections();
+    el.innerHTML = '<div class="ui-hero short" id="tnArt"><div class="ui-over">' + sw +
+      '<p class="ui-k" id="tnKick">' + esc(fmt(e.starts_at)) + " · " + inDays(e.starts_at) + '</p><h1 class="ui-title">' + esc(e.name) + "</h1>" +
+      (meta ? '<p class="ui-meta">' + esc(meta) + "</p>" : "") + '</div></div><div class="tn-body"><p class="ui-note">Loading...</p></div><div id="tnNeeds">' + needsBox() + "</div>" + sections();
     call("show&e=" + encodeURIComponent(tn)).then(function (d) {
       if (tn !== e.slug) return;
       if (!d.ticketed && (!slug || skip) && (skip || 0) < 3 && up.indexOf(e) < up.length - 1) { tonight(up[up.indexOf(e) + 1].slug, (skip || 0) + 1); return; }
       var art = ((d.nights || []).map(function (n) { return n.flyer_url; }).filter(Boolean)[0]) || d.event.share_url || d.share_default;
-      if (art) { var im = $("tnArt"); im.onload = function () { im.hidden = false; }; im.src = art; }
+      if (art) $("tnArt").style.backgroundImage = "url('" + String(art).replace(/['"\\()]/g, encodeURIComponent) + "')";
       if (!d.ticketed) {
-        el.querySelector(".tn-body").innerHTML = '<p class="fine">No tickets on this one. It shows on the members page.</p>' +
-          '<div class="glass rows">' + row("page", "The page", "Details, address and page music") + "</div>";
+        el.querySelector(".tn-body").innerHTML = '<p class="ui-note">No tickets on this one. It shows on the members page.</p><p class="ui-lab">This show</p>' +
+          '<div class="ui-glass">' + row("page", "The page", "Details, address and page music") + "</div>";
         return;
       }
       return Promise.all([doorGet(tn, "sales"), doorGet(tn, "guests").catch(function () { return { guests: [] }; })]).then(function (r) {
@@ -164,26 +164,26 @@
         var nights = (d.nights || []).map(function (n) {
           var have = g.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label; }); });
           var inn = have.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label && y.in; }); }).length;
-          return '<div class="tn-night"><span>' + esc(String(n.label).split(" ")[0].slice(0, 3)) + '</span><div class="tn-bar"><i style="width:' + (have.length ? Math.round(100 * inn / have.length) : 0) + '%"></i></div><span>' + inn + " of " + have.length + " in</span></div>";
+          return '<div class="ui-meter"><b>' + esc(String(n.label).split(" ")[0].slice(0, 3)) + '</b><span><i style="width:' + (have.length ? Math.round(100 * inn / have.length) : 0) + '%"></i></span><em>' + inn + " of " + have.length + " in</em></div>";
         }).join("");
         var feed = s.recent.slice(0, 3).map(function (o) {
-          return '<div class="rw"><span><b>' + esc(o.name || "Someone") + "</b><em>" + o.qty + (o.qty === 1 ? " ticket" : " tickets") + (o.promo ? " · code " + esc(o.promo) : "") + '</em></span><span class="amt"><b>' + usd(o.total_cents) + "</b><em>" + esc(ago(o.paid_at)) + "</em></span></div>";
+          return '<div class="ui-row"><span><b>' + esc(o.name || "Someone") + "</b><small>" + o.qty + (o.qty === 1 ? " ticket" : " tickets") + (o.promo ? " · code " + esc(o.promo) : "") + "</small></span><span><b>" + usd(o.total_cents) + "</b><small>" + esc(ago(o.paid_at)) + "</small></span></div>";
         }).join("");
-        $("tnKick").innerHTML = (s.sales_open ? '<span class="dot">●</span> On sale · ' : "Sales off · ") + esc(inDays(e.starts_at));
+        $("tnKick").innerHTML = '<span class="ui-live' + (s.sales_open ? "" : " off") + '">' + (s.sales_open ? "On sale" : "Sales off") + "</span> · " + esc(inDays(e.starts_at));
         el.querySelector(".tn-body").innerHTML =
-          '<div class="tn-big"><b>' + num(sold) + "</b><span>tickets sold</span></div>" +
-          '<div class="tn-split"><div><b>' + usd(s.gross_cents) + "</b><span>Gross</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + today + "</b><span>Sold today</span></div></div>" +
-          (nights ? '<div class="tn-nights">' + nights + "</div>" : "") +
-          '<button type="button" class="cta" data-go="guest">Add a guest</button>' +
-          '<nav class="tn-links"><button type="button" data-go="find">Find someone</button>' +
-          '<button type="button" data-go="sales-toggle" data-open="' + (s.sales_open ? "1" : "0") + '">' + (s.sales_open ? '<span class="dot">●</span> Sales on' : "Sales off") + "</button>" +
+          '<div class="ui-stat"><b>' + num(sold) + "</b><span>tickets sold</span></div>" +
+          '<div class="ui-nums"><div><b>' + usd(s.gross_cents) + "</b><span>Gross</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + today + "</b><span>Sold today</span></div></div>" +
+          nights +
+          '<button type="button" class="ui-go" data-go="guest">Add a guest</button>' +
+          '<nav class="ui-alt"><button type="button" data-go="find">Find someone</button>' +
+          '<button type="button" data-go="sales-toggle" data-open="' + (s.sales_open ? "1" : "0") + '">' + (s.sales_open ? "Turn sales off" : "Turn sales on") + "</button>" +
           (d.event.page_url ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a>' : "") + "</nav>" +
-          '<p class="lab">Just sold</p><div class="glass rows">' + (feed || '<div class="rw"><span><em>No orders yet.</em></span></div>') +
+          '<p class="ui-lab">Just sold</p><div class="ui-glass">' + (feed || '<div class="ui-row"><span><small>No orders yet.</small></span></div>') +
           row("sales", "All sales", "Ticket types, tiers, every order") + "</div>" +
-          '<p class="lab">This show</p><div class="glass rows">' + row("guests", "Door list", num(g.length) + " names. Search, resend, remove.") +
+          '<p class="ui-lab">This show</p><div class="ui-glass">' + row("guests", "Door list", num(g.length) + " names. Search, resend, remove.") +
           row("artists", "Artists", "Passes, their guests and who's selling") + row("page", "The page", "Lineup, flyers, codes, details, music") + "</div>";
       });
-    }).catch(function (err) { if (tn === e.slug) el.querySelector(".tn-body").innerHTML = '<p class="fine">' + esc(err.message) + "</p>"; });
+    }).catch(function (err) { if (tn === e.slug) el.querySelector(".tn-body").innerHTML = '<p class="ui-note">' + esc(err.message) + "</p>"; });
   }
   $("tonight").addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-tn]"); if (t) { tonight(t.getAttribute("data-tn")); return; }
@@ -220,10 +220,10 @@
     return call("show&e=" + encodeURIComponent(slug)).then(function (d) {
       cur = d; cur.base = (data.events || []).filter(function (x) { return x.slug === slug; })[0] || {};
       $("svName").textContent = d.event.name;
-      $("svWhen").textContent = [fmt(d.event.starts_at), d.event.city].filter(Boolean).join(" · ") + (d.ticketed ? " · Sales " + (d.event.sales_open ? "on" : "off") + " · Lineup " + (d.lineup_public ? "public" : "hidden") : "");
+      $("svWhen").innerHTML = esc([fmt(d.event.starts_at), d.event.city].filter(Boolean).join(" · ")) + (d.ticketed ? '<br><span class="ui-live' + (d.event.sales_open ? "" : " off") + '">' + (d.event.sales_open ? "On sale" : "Sales off") + "</span> · Lineup " + (d.lineup_public ? "public" : "hidden") : "");
       $("svLinks").innerHTML = d.ticketed ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a><a href="door.html?e=' + esc(slug) + '" target="_blank" rel="noopener">Door app ↗</a>' : "";
       var top = d.ticketed ? [["sales", "Sales"], ["guests", "Door list"], ["artists", "Artists"], ["page", "The page"]] : [["page", "The page"]];
-      $("seg").innerHTML = top.length > 1 ? top.map(function (s) { return '<button type="button" data-seg="' + s[0] + '">' + s[1] + "</button>"; }).join("") : "";
+      $("seg").innerHTML = top.length > 1 ? top.map(function (s) { return '<button type="button" role="tab" data-seg="' + s[0] + '">' + s[1] + "</button>"; }).join("") : "";
       var pick = want || (keepTab && curTab);
       var ok = pick && (top.some(function (s) { return s[0] === pick; }) || (PAGE[pick] && (d.ticketed || pick === "details" || pick === "playlist")));
       seg(ok ? pick : top[0][0]);
@@ -241,7 +241,7 @@
     var inPage = name === "page" || !!PAGE[name];
     SEGS.forEach(function (s) { $("sv-" + s[0]).hidden = s[0] !== name; });
     $("sv-page").hidden = name !== "page"; $("pgback").hidden = !PAGE[name];
-    [].forEach.call($("seg").children, function (b) { var k = b.getAttribute("data-seg"); b.setAttribute("aria-pressed", k === name || (k === "page" && inPage) ? "true" : "false"); });
+    [].forEach.call($("seg").children, function (b) { var k = b.getAttribute("data-seg"); b.setAttribute("aria-selected", k === name || (k === "page" && inPage) ? "true" : "false"); });
     if (name === "page") {
       var keys = cur.ticketed ? ["lineup", "images", "codes", "details", "playlist"] : ["details", "playlist"];
       $("pageRows").innerHTML = keys.map(function (k) { return row(k, PAGE[k][0], PAGE[k][1]); }).join("");
@@ -312,27 +312,27 @@
   // ---------- sales ----------
   var lastSales = null;
   function sales() {
-    $("sstats").innerHTML = '<div class="stat"><b>…</b><span>Loading</span></div>';
+    $("sstats").innerHTML = '<p class="ui-note">Loading...</p>';
     return door("sales").then(function (d) {
       lastSales = d;
       var sold = d.by_type.reduce(function (s, t) { return s + t.sold; }, 0), comps = d.by_type.reduce(function (s, t) { return s + t.comps; }, 0);
-      $("sstats").innerHTML = [["Gross", usd(d.gross_cents)], ["Tickets sold", sold], ["Guest list", comps], ["Orders", d.orders]]
-        .map(function (x) { return '<div class="stat"><b>' + x[1] + "</b><span>" + x[0] + "</span></div>"; }).join("");
+      $("sstats").innerHTML = '<div class="ui-stat"><b>' + usd(d.gross_cents) + "</b><span>gross</span></div>" +
+        '<div class="ui-nums"><div><b>' + num(sold) + "</b><span>Tickets sold</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + num(d.orders) + "</b><span>Orders</span></div></div>";
       $("stypes").innerHTML = d.by_type.filter(function (t) { return t.tiers.length && (!/test/i.test(t.name) || t.sold); }).map(function (t) {
-        var tot = t.tiers.reduce(function (s, r) { return s + r.qty; }, 0), pct = tot ? Math.min(100, Math.round(100 * t.sold / tot)) : 0;
-        return '<div class="ttype"><div class="tt"><b>' + esc(t.name) + '</b><span class="mono">' + t.sold + " / " + tot + " sold" + (t.comps ? " · " + t.comps + " guest list" : "") +
-          (t.now && t.now.tier ? " · now " + esc(t.now.tier.name) + " " + usd(t.now.tier.price_cents) + " (" + t.now.tier.left + " left)" : t.now && t.now.sold_out ? " · SOLD OUT" : "") + "</span></div>" +
-          '<div class="meter"><i style="width:' + pct + '%"></i></div>' +
-          '<div class="tiers">' + t.tiers.map(function (r) { return '<span class="' + (r.sold >= r.qty ? "done" : "") + '">' + esc(r.name) + " · " + usd(r.price_cents) + " · " + r.sold + "/" + r.qty + "</span>"; }).join("") + "</div></div>";
-      }).join("");
-      $("salesState").innerHTML = d.sales_open ? "<b>Ticket sales are ON</b>" : "<b>Ticket sales are OFF</b>";
+        var tot = t.tiers.reduce(function (s, r) { return s + r.qty; }, 0);
+        var now = t.now && t.now.tier ? "Now " + esc(t.now.tier.name) + " at " + usd(t.now.tier.price_cents) + ", " + t.now.tier.left + " left" : t.now && t.now.sold_out ? "Sold out" : "";
+        return '<div class="ui-row"><span><b>' + esc(t.name) + "</b><small>" + t.sold + " of " + tot + " sold" + (t.comps ? " · " + t.comps + " guest list" : "") + (now ? " · " + now : "") + "</small>" +
+          "<small>" + t.tiers.map(function (r) { return esc(r.name) + " " + usd(r.price_cents) + " " + (r.sold >= r.qty ? "sold out" : r.sold + "/" + r.qty); }).join(" · ") + "</small></span></div>";
+      }).join("") || '<div class="ui-row"><span><small>No ticket types yet.</small></span></div>';
+      $("salesState").textContent = d.sales_open ? "Ticket sales are on." : "Ticket sales are off.";
       $("salesBtn").textContent = d.sales_open ? "Turn off" : "Turn on";
       $("salesBtn").setAttribute("data-open", d.sales_open ? "1" : "0");
-      $("otable").querySelector("tbody").innerHTML = d.recent.length ? d.recent.map(function (o) {
-        return "<tr><td>" + esc(o.name) + '</td><td class="num">' + o.qty + '</td><td class="num">' + usd(o.total_cents) + "</td><td>" + esc(o.promo || "") + "</td><td>" + new Date(o.paid_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "</td></tr>";
-      }).join("") : '<tr><td colspan="5">No orders yet.</td></tr>';
+      $("otable").innerHTML = d.recent.length ? d.recent.map(function (o) {
+        return '<div class="ui-row"><span><b>' + esc(o.name) + "</b><small>" + o.qty + (o.qty === 1 ? " ticket" : " tickets") + (o.promo ? " · code " + esc(o.promo) : "") + " · " +
+          new Date(o.paid_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "</small></span><span><b>" + usd(o.total_cents) + "</b></span></div>";
+      }).join("") : '<div class="ui-row"><span><small>No orders yet.</small></span></div>';
       return d;
-    }).catch(function (err) { $("sstats").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
+    }).catch(function (err) { $("sstats").innerHTML = '<p class="ui-note">' + esc(err.message) + "</p>"; });
   }
   $("salesBtn").addEventListener("click", function () {
     var open = $("salesBtn").getAttribute("data-open") !== "1";
@@ -348,7 +348,7 @@
       $("gtype").innerHTML = gt.map(function (t) { return '<option value="' + esc(t.slug) + '">' + esc(t.name) + ((t.night_ids || []).length > 1 ? " (both nights)" : " only") + "</option>"; }).join("");
       $("gtype").setAttribute("data-show", cur.event.slug);
     }
-    $("guests").innerHTML = '<div class="empty">Loading...</div>';
+    $("guests").innerHTML = '<div class="ui-row"><span><small>Loading...</small></span></div>';
     door("guests").then(function (d) { GL = d.guests; drawList(); })
       .catch(function (err) { $("guests").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
   }
@@ -360,25 +360,26 @@
     var n = function (k) { return k === "all" ? GL.length : GL.filter(function (g) { return g.kind === k; }).length; };
     $("gtotal").textContent = GL.length;
     $("gfilter").innerHTML = KINDS.filter(function (k) { return k[0] === "all" || n(k[0]); }).map(function (k) {
-      return '<button type="button" data-k="' + k[0] + '" aria-pressed="' + (GF === k[0]) + '">' + k[1] + " <i>" + n(k[0]) + "</i></button>";
+      return '<button type="button" role="tab" data-k="' + k[0] + '" aria-selected="' + (GF === k[0]) + '">' + k[1] + " " + n(k[0]) + "</button>";
     }).join("");
     var q = $("gsearch").value.trim().toLowerCase();
     var rows = GL.filter(function (g) { return (GF === "all" || g.kind === GF) && (!q || [g.name, g.real_name, g.email, g.code, g.list].join(" ").toLowerCase().indexOf(q) >= 0); });
     var inside = rows.filter(function (g) { return g.nights.some(function (x) { return x.in; }); }).length;
     say("gcount", rows.length ? rows.length + " shown" + (inside ? " · " + inside + " checked in" : "") : "");
     $("guests").innerHTML = rows.length ? rows.map(function (g) {
-      var badges = g.nights.map(function (x) { return '<em class="nt' + (x.in ? " in" : "") + '">' + esc(x.label.split(" ")[0]) + (x.in ? " ✓" : "") + "</em>"; }).join("");
-      return '<div class="person k-' + g.kind + '"><div><b>' + esc(g.name || "No name") + ' <small class="kind">' + KLABEL[g.kind] + "</small></b>" +
-        (g.real_name ? '<span class="mono">ID name: ' + esc(g.real_name) + "</span>" : "") +
-        '<span class="mono">' + esc(g.type || "") + (g.list && g.kind !== "artist" ? " · " + esc(g.list) + "'s list" : "") + " · " + esc(g.code) + (g.email ? " · " + esc(g.email) : "") + (g.phone ? " · " + esc(g.phone) : "") + "</span>" +
-        '<span class="nts">' + badges + "</span></div>" +
-        '<span class="pa">' + (g.email ? '<button type="button" data-resend="' + esc(g.ticket_id) + '">Resend</button>' : "") +
-        (g.comp && g.kind !== "artist" ? '<button type="button" data-void="' + esc(g.ticket_id) + '">Remove</button>' : "") + "</span></div>";
-    }).join("") : '<div class="empty">' + (GL.length ? "No one matches." : "No one yet.") + "</div>";
+      var nights = g.nights.map(function (x) { return esc(x.label.split(" ")[0]) + (x.in ? " ✓ in" : ""); }).join(" · ");
+      return '<div class="ui-row"><span><b>' + esc(g.name || "No name") + "</b>" +
+        "<small>" + KLABEL[g.kind] + " · " + esc(g.type || "") + (g.list && g.kind !== "artist" ? " · " + esc(g.list) + "'s list" : "") + " · " + esc(g.code) + "</small>" +
+        (g.real_name ? "<small>ID name: " + esc(g.real_name) + "</small>" : "") +
+        ((g.email || g.phone) ? "<small>" + [g.email, g.phone].filter(Boolean).map(esc).join(" · ") + "</small>" : "") +
+        (nights ? "<small>" + nights + "</small>" : "") + "</span>" +
+        "<span>" + (g.email ? '<button type="button" class="ui-sm" data-resend="' + esc(g.ticket_id) + '">Resend</button>' : "") +
+        (g.comp && g.kind !== "artist" ? ' <button type="button" class="ui-sm danger" data-void="' + esc(g.ticket_id) + '">Remove</button>' : "") + "</span></div>";
+    }).join("") : '<div class="ui-row"><span><small>' + (GL.length ? "No one matches." : "No one yet.") + "</small></span></div>";
   }
   $("gfilter").addEventListener("click", function (e) { var b = e.target.closest("[data-k]"); if (b) { GF = b.getAttribute("data-k"); drawList(); } });
   $("gsearch").addEventListener("input", drawList);
-  $("gadd").addEventListener("click", function () { var f = $("gf"); f.hidden = !f.hidden; $("gadd").textContent = f.hidden ? "+ Add to guest list" : "Close"; if (!f.hidden) $("gname").focus(); });
+  $("gadd").addEventListener("click", function () { var f = $("gf"); f.hidden = !f.hidden; $("gadd").textContent = f.hidden ? "Add to guest list" : "Close"; if (!f.hidden) $("gname").focus(); });
   // Same checks as checkout: full name, a real email (with a nudge for common typos), a reachable phone.
   var FIX = { "gmial.com": "gmail.com", "gmal.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gmail.co": "gmail.com", "gmail.con": "gmail.com", "yaho.com": "yahoo.com", "yahoo.con": "yahoo.com", "hotmial.com": "hotmail.com", "iclod.com": "icloud.com", "icloud.con": "icloud.com", "outlok.com": "outlook.com" };
   function checkEmail() {

@@ -2,8 +2,6 @@
 .admin .top{gap:10px}
 .admin .top .mono{flex:1}
 .admin .top .who{flex:0 1 auto;color:var(--mute);font-size:11px;letter-spacing:.06em;text-transform:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
-#signout{background:none;border:1px solid var(--line);color:var(--mute);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:6px 10px;cursor:pointer}
-#signout:hover{color:#fff;border-color:#fff}
 .admin .tabs{grid-template-columns:repeat(5,1fr)}
 
 /* forms */
