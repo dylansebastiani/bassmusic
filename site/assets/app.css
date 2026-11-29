@@ -127,3 +127,9 @@ footer a:hover{color:var(--hot)}
 .info input:focus{border-color:#fff}
 .info .check{text-transform:none;letter-spacing:0}
 .friend .code b{font-size:14px;letter-spacing:.04em;word-break:break-all}
+/* Track page: small spinner next to "Adding it to your collection" and a title placeholder while it loads. */
+.t-spin{display:inline-block;width:14px;height:14px;border:2px solid var(--hot);border-right-color:transparent;border-radius:50%;vertical-align:-2px;margin-right:8px;animation:tspin .7s linear infinite}
+.sk{color:transparent!important;background:linear-gradient(90deg,#151515,#2a2627,#151515);background-size:200% 100%;animation:tsk 1.2s linear infinite;min-height:1em;max-width:9ch}
+@keyframes tspin{to{transform:rotate(360deg)}}
+@keyframes tsk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.t-spin,.sk{animation:none}}

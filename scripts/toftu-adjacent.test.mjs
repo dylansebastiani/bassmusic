@@ -69,15 +69,33 @@ assert.match(sales, /sameSecret\(key, sent\)/);
 
 // 3c. In CI the build refuses to run without the refs key or with an empty list.
 const build = read("scripts/build.mjs");
-assert.match(build, /refsProblem\(body/);
+assert.match(build, /fetchRefsWithRetry\(/);
+assert.match(read("scripts/refs-check.mjs"), /refsProblem\(body/);
 assert.match(build, /if \(problem\) throw/);
-const { refsProblem } = await import("./refs-check.mjs");
+const { refsProblem, fetchRefsWithRetry } = await import("./refs-check.mjs");
 assert.ok(refsProblem({ refs: ["a"] }, { ci: true, hasKey: true }), "public list (no full:true) must fail in CI");
 assert.ok(refsProblem({ refs: ["a"], full: false }, { ci: true, hasKey: true }));
 assert.equal(refsProblem({ refs: ["a"], full: true }, { ci: true, hasKey: true }), null);
 assert.ok(refsProblem({ refs: [], full: true }, { ci: true, hasKey: true }), "empty list fails in CI");
 assert.ok(refsProblem({ refs: ["a"], full: true }, { ci: true, hasKey: false }), "missing key fails in CI");
 assert.equal(refsProblem({ refs: ["a"] }, { ci: false, hasKey: false }), null);
+// 3d. In CI the build waits and asks again (6 tries) while the function is still the old one, then fails closed.
+assert.match(build, /BUILD_REFS_TRIES \|\| 6/);
+{
+  const waits = [];
+  const run = (answers, o = {}) => { let n = 0; return fetchRefsWithRetry({ getBody: async () => { const a = answers[Math.min(n++, answers.length - 1)]; if (a instanceof Error) throw a; return a; }, ci: true, hasKey: true, tries: 6, waitMs: 20000, sleep: async (ms) => { waits.push(ms); }, ...o }); };
+  const old = { refs: ["a"] }, ready = { refs: ["a"], full: true };
+  let r = await run([ready]);
+  assert.equal(r.problem, null); assert.equal(waits.length, 0, "first-try success never waits");
+  r = await run([old, new Error("timed out"), ready]);
+  assert.equal(r.problem, null); assert.equal(r.lastErr, null); assert.deepEqual(r.refs, ["a"]); assert.deepEqual(waits, [20000, 20000], "waits 20s between tries");
+  waits.length = 0;
+  r = await run([old]);
+  assert.ok(r.problem, "still fails closed after the last try"); assert.equal(waits.length, 5, "6 tries means 5 waits");
+  waits.length = 0;
+  r = await run([new Error("down")]);
+  assert.ok(r.lastErr); assert.equal(waits.length, 5);
+}
 assert.match(sales, /full: true/);
 assert.equal((sales.match(/full: true/g) || []).length, 1, "only the build-key path may set full");
 
