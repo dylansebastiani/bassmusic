@@ -14,6 +14,7 @@ import { referralCards, settleReferralCredit } from "../_shared/referrals.ts";
 import { handsOff, saveStreetLink, streetView } from "../_shared/street.ts";
 import { audience, cleanCrowd, postalAddress, sendCrowd, MAX_RECIPIENTS } from "../_shared/crowd.ts";
 import { paidSales } from "../_shared/paid_sales.ts";
+import { showStats } from "../_shared/show_stats.mjs";
 import { canSeeSalesInPromoter } from "../_shared/sales_access.mjs";
 // Footer address: the settings row when it holds a real address, otherwise the config value. Never a placeholder.
 async function mailingAddress(): Promise<string> {
@@ -38,6 +39,7 @@ async function mailingAddress(): Promise<string> {
 //   POST {a:"submit", show}                               ready for Dylan: builds the first page draft if none exists,
 //                                                         then one email to Dylan and one to the promoter
 //   POST {a:"referral-settle", credit}                    Dylan only: mark a referral credit paid. Sends no money.
+//   GET  ?a=stats&show=                                   read-only numbers for one show: sales by day, visits, where sales came from
 //   GET  ?a=street&show=                                  named links for one show, with tickets and revenue
 //   POST {a:"street-save", show, label, code?, payout?}   add or update a link. A payout is what the promoter owes.
 //   POST {a:"crowd-count", show}                          how many of this show's paid, still-subscribed buyers. A number only. Sends nothing.
@@ -523,6 +525,42 @@ Deno.serve(async (req) => {
       return ok(saved);
     }
     return ok(await streetView(show, SITE_URL));
+  }
+
+  // Read-only numbers for one show, for the crew's owner: sales by day, page visits, where sales came from, check-ins.
+  if (a === "stats") {
+    const id = u.searchParams.get("show") || "";
+    if (!UUID_RE.test(id)) return no("Not found", 404);
+    const { data: show } = await db.from("events").select("id,slug,name,company_id").eq("id", id).maybeSingle();
+    const co = show ? await loadCompany(show.company_id) : null;
+    if (!show || !co || !canSeeSalesInPromoter(canManage(st, show.company_id))) return no("Not found", 404);
+    if (handsOff(show, co)) return no("This show can't be read here.", 409);
+    const page = async (make: (from: number, to: number) => PromiseLike<{ data: any[] | null }>, max: number) => {
+      const out: any[] = [];
+      for (let from = 0; from < max; from += 1000) { const { data } = await make(from, from + 999); out.push(...(data || [])); if ((data || []).length < 1000) break; }
+      return out;
+    };
+    const VIEW_CAP = 20000;
+    const [{ data: types }, { data: links }, { data: promos }, tix, orders, views] = await Promise.all([
+      db.from("ticket_types").select("id,slug,name").eq("event_id", id),
+      db.from("street_links").select("code,label").eq("event_id", id),
+      db.from("promo_codes").select("id,code").eq("event_id", id),
+      page((f, t) => db.from("tickets").select("id,order_id,type_id,unit_cents").eq("event_id", id).eq("status", "valid").eq("is_comp", false).order("id").range(f, t), 50000),
+      page((f, t) => db.from("ticket_orders").select("id,paid_at,ref,promo_id").eq("event_id", id).eq("status", "paid").order("id").range(f, t), 50000),
+      page((f, t) => db.from("page_views").select("created_at,source,visitor,region").eq("path", "/" + show.slug).order("created_at", { ascending: false }).range(f, t), VIEW_CAP),
+    ]);
+    const skip = new Set((types || []).filter((t) => t.slug === "test" || t.slug === "artist").map((t) => t.id));
+    const real = tix.filter((t) => !skip.has(t.type_id)), paidIds = new Set(orders.map((o) => o.id));
+    const mine = real.filter((t) => paidIds.has(t.order_id)).map((t) => t.id);
+    let scanned = 0;
+    for (let i = 0; i < mine.length; i += 200) {
+      const { data } = await db.from("ticket_scans").select("ticket_id").in("ticket_id", mine.slice(i, i + 200));
+      scanned += new Set((data || []).map((r) => r.ticket_id)).size;
+    }
+    return ok(showStats({ tickets: real, orders, views, scanned, capped: views.length >= VIEW_CAP, names: {
+      types: Object.fromEntries((types || []).map((t) => [t.id, t.name])),
+      links: Object.fromEntries((links || []).map((l) => [String(l.code).toLowerCase(), l.label])),
+      promos: Object.fromEntries((promos || []).map((p) => [p.id, String(p.code).toUpperCase()])) } }));
   }
 
   // "Open a promoter account": the crew was made above (or already existed). The page reloads its data next.

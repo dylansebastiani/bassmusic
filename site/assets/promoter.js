@@ -45,7 +45,7 @@
   }
   function firstShow() { var co = company(); return co ? me.shows.filter(function (s) { return s.company_id === co.id; })[0] : null; }
   function wireTop() { var o = document.getElementById("out"); if (o) o.onclick = signOut; }
-  function money(cents) { return "$" + ((Number(cents) || 0) / 100).toFixed(2); }
+  function money(cents) { return "$" + ((Number(cents) || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function downloadBuyers(id, slug) {
     fetch(FN + "?a=buyers&show=" + encodeURIComponent(id), { headers: { "x-admin-token": tok } })
       .then(function (r) { if (!r.ok) throw new Error("Couldn't download buyers."); return r.blob(); })
@@ -195,10 +195,11 @@
     if (s) {
       var sl = s.sales || { count: 0, face_cents: 0 }, status = s.live ? "Live" : sent ? "We're building it" : "Not sent yet";
       var nums = !s.sales ? "<small>Sales show for the crew's owner.</small>"
-        : sl.count ? '<div class=stats><div><span class=lbl>Tickets sold</span><b>' + sl.count + '</b></div><div><span class=lbl>Ticket money</span><b>' + money(sl.face_cents) + "</b></div></div>" +
-            ((sl.by_price || []).length ? "<small>" + sl.by_price.map(function (r) { return r[1] + " at " + money(r[0]); }).join(", ") + "</small>" : "")
+        : sl.count ? '<div class=stats><div><b>' + Number(sl.count).toLocaleString("en-US") + '</b><span class=lbl>Tickets sold</span></div><div class=cash><b>' + money(sl.face_cents).replace(/(\.\d\d)$/, "<i>$1</i>") + "</b><span class=lbl>Ticket money</span></div></div>" +
+            ((sl.by_price || []).length ? "<div class=mix>" + sl.by_price.map(function (r) { return "<div><span>" + money(r[0]) + '</span><i><u style="width:' + Math.max(4, Math.round(r[1] / sl.count * 100)) + '%"></u></i><span>' + Number(r[1]).toLocaleString("en-US") + " sold</span></div>"; }).join("") + "</div>" : "")
         : sent ? "<small>No sales yet.</small>" : "";
-      card = '<div class="card sumcard"><b>' + esc(s.name) + '</b><span class=pill>' + status + "</span>" + nums +
+      var fly = ((s.kit && s.kit.flyers) || []).filter(Boolean)[0];
+      card = '<div class="card sumcard">' + (fly ? '<a class=fly href="#art/' + s.id + '" aria-label="Change your flyer"><img src="' + esc(fly) + '" alt="Your flyer" loading=lazy></a>' : '<a class="fly none" href="#art/' + s.id + '">+ Add your flyer</a>') + '<b>' + esc(s.name) + '</b><span class="pill' + (s.live ? " live" : "") + '">' + status + "</span>" + nums +
         (sent ? '<div class=lbl>Ticket link' + (s.live ? "" : ", works once live") + '</div><div class=linkrow><span class=streetcode>subduction.art/' + esc(s.slug) + '</span><button type=button class=ghostbtn id=copylink>Copy</button></div>' +
           (s.live ? '<div class=acts><a class=ghostbtn href="/' + encodeURIComponent(s.slug) + '" target=_blank rel=noopener>View my page</a><a class=ghostbtn href="me.html#show=' + encodeURIComponent(s.slug) + '">Door and guest list</a></div>' : "") : "") +
         "</div>";
@@ -221,7 +222,7 @@
     }
     var others = shows.length > 1 ? "<h2>Your shows</h2>" + shows.map(function (x) { return '<div class=card data-href="#send/' + x.id + '"><b>' + esc(x.name) + "</b><small>" + (x.live ? "Live" : x.review_status === "draft" ? "Not sent yet" : "We're building it") + "</small></div>"; }).join("") : "";
     app.innerHTML = top(me.owner ? "#" : "") + (me.owner ? '<div class=qnum>Setting up for</div>' : "") +
-      "<h1>" + esc(co.name) + "</h1>" + card + main + others +
+      "<h1>" + esc(co.name) + "</h1>" + card + (s && s.sales && sent ? "<div id=an></div>" : "") + main + others +
       (s ? '<a class=ghost href="#show/new/1">+ Another show</a>' : "") +
       '<div class=card data-href="#more"><b>More</b><small>Your brand, show music, ad pixel, referral link' + (co.paid_ready ? ", payouts" : "") + ".</small></div>" +
       (me.owner ? '<h2>Invite them</h2><p class=note>' + (co.contact_email ? "We email " + esc(co.contact_email) + " a button that signs them straight in here." : "Add their email and we send them a button that signs them straight in here.") + '</p>' +
@@ -231,6 +232,7 @@
     app.querySelectorAll("[data-href]").forEach(function (el) { el.onclick = function () { go(el.getAttribute("data-href")); }; });
     if (flash) { say(flash); flash = ""; }
     if (s) copyBtn(document.getElementById("copylink"), "https://subduction.art/" + s.slug);
+    if (s && document.getElementById("an")) numbers(s);
     wireArtistLink();
     var hc = document.getElementById("hconnect");
     if (hc) hc.onclick = function () {
@@ -250,6 +252,45 @@
       var em = document.getElementById("ie").value.trim(); say("Sending…");
       call("invite", { company: co.id, email: em }).then(function (r) { co.contact_email = r.invited; flash = "Invite sent to " + r.invited + "."; home(); }).catch(function (x) { say(x.message, true); });
     };
+  }
+
+  // ---------- Your numbers: one read per show, drawn under the show card. Owner only, read-only ----------
+  var statCache = {};
+  function numbers(s) {
+    var box = document.getElementById("an"), n0 = function (n) { return Number(n || 0).toLocaleString("en-US"); };
+    function bars(title, rows, unit, note) {
+      if (!rows || !rows.length) return "";
+      var max = Math.max.apply(null, rows.map(function (r) { return r[1]; })) || 1;
+      return "<h3>" + title + "</h3>" + (note ? "<p class=note>" + note + "</p>" : "") + "<div class=mix>" + rows.map(function (r) {
+        return "<div><span>" + esc(r[0]) + '</span><i><u style="width:' + Math.max(4, Math.round(r[1] / max * 100)) + '%"></u></i><span>' + n0(r[1]) + (unit ? " " + unit : "") + "</span></div>"; }).join("") + "</div>";
+    }
+    function paint(d) {
+      if (!document.body.contains(box)) return;
+      var tile = function (big, lbl, sub) { return "<div><b>" + big + "</b><span class=lbl>" + lbl + "</span>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; };
+      var max = Math.max.apply(null, d.days.map(function (x) { return x[1]; })) || 1;
+      var day = function (iso) { return new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); };
+      var chart = '<div class=days role=img aria-label="Tickets sold each day, last 14 days">' + d.days.map(function (x) {
+        return '<i title="' + day(x[0]) + ": " + x[1] + ' sold"><u style="height:' + (x[1] ? Math.max(6, Math.round(x[1] / max * 100)) : 0) + '%"></u></i>'; }).join("") + "</div>" +
+        "<div class=daylbl><span>" + day(d.days[0][0]) + "</span><span>Today</span></div>";
+      box.innerHTML = "<h2>Your numbers</h2><div class=card>" +
+        "<div class=tiles>" +
+        tile(n0(d.today), "Sold today") +
+        tile(n0(d.week), "Last 7 days", money(d.week_cents)) +
+        tile(n0(d.visitors), "Page visitors", n0(d.week_visits) + " visits this week") +
+        tile(d.buy_rate == null ? "0" : d.buy_rate + "%", "Buy rate", "Visitors who bought") +
+        tile(n0(d.orders), "Orders", d.per_order ? d.per_order + " tickets each" : "") +
+        tile(n0(d.checked_in), "Checked in", "of " + n0(d.tickets) + " sold") +
+        "</div><h3>Tickets sold, last 14 days</h3>" + chart +
+        bars("Where sales came from", d.from, "sold", "Your own link, street team links and artist links.") +
+        bars("How people found your page", d.sources, "visits") +
+        bars("By ticket", d.types, "sold") +
+        bars("Promo codes used", d.promos, "sold") +
+        bars("Where your visitors are", d.regions, "visits", "Rough region from their phone's clock. No location tracking.") +
+        (d.capped ? "<p class=note>Visits show the latest 20,000.</p>" : "") + "</div>";
+    }
+    if (statCache[s.id]) paint(statCache[s.id]); else box.innerHTML = "<h2>Your numbers</h2><div class=card><small>Loading your numbers.</small></div>";
+    api(FN + "?a=stats&show=" + encodeURIComponent(s.id)).then(function (d) { statCache[s.id] = d; paint(d); })
+      .catch(function () { if (!statCache[s.id] && document.body.contains(box)) box.innerHTML = ""; });
   }
 
   // ---------- More: everything optional, in one place ----------
@@ -398,6 +439,42 @@
     if (!(c >= 100) || !window.SubductionFees) return "";
     return "Buyer pays " + money(SubductionFees.checkoutTotal(c, 1)) + ". You keep " + money(c) + ".";
   }
+  // ---------- date and time pickers: our own calendar and a plain time list, so they look the same on every phone ----------
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function niceDate(ymd) { return /^\d{4}-\d{2}-\d{2}$/.test(ymd || "") ? new Date(ymd + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : ""; }
+  function calGrid(ym, value, min) {
+    var y = +ym.slice(0, 4), m = +ym.slice(5, 7), first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), len = new Date(Date.UTC(y, m, 0)).getUTCDate(), cells = "", i;
+    var pad = function (n) { return (n < 10 ? "0" : "") + n; }, canBack = ym > (min || "").slice(0, 7);
+    for (i = 0; i < first; i++) cells += "<span></span>";
+    for (i = 1; i <= len; i++) { var ymd = ym + "-" + pad(i); cells += '<button type=button data-day="' + ymd + '"' + (ymd < min ? " disabled" : "") + (ymd === value ? " aria-pressed=true" : "") + (ymd === min ? " class=now" : "") + ">" + i + "</button>"; }
+    return '<div class=calhead><button type=button data-calm="-1" aria-label="Earlier month"' + (canBack ? "" : " disabled") + '>&larr;</button><b>' + MONTHS[m - 1] + " " + y + '</b><button type=button data-calm="1" aria-label="Later month">&rarr;</button></div>' +
+      "<div class=calgrid><em>S</em><em>M</em><em>T</em><em>W</em><em>T</em><em>F</em><em>S</em>" + cells + "</div>";
+  }
+  function datePick(id, value, min) {
+    var ym = (value || min).slice(0, 7);
+    return '<input type=hidden id="' + id + '" value="' + esc(value || "") + '"><button type=button class="datebtn' + (value ? "" : " empty") + '" data-cal="' + id + '" aria-expanded="' + !value + '">' + (niceDate(value) || "Pick a date") + "</button>" +
+      '<div class=cal data-for="' + id + '" data-ym="' + ym + '" data-min="' + min + '"' + (value ? " hidden" : "") + ">" + calGrid(ym, value, min) + "</div>";
+  }
+  // One tap handler for every calendar on the screen. True when the tap was a calendar tap.
+  function calTap(el) {
+    var id = el.getAttribute("data-cal"), cal = id ? app.querySelector('.cal[data-for="' + id + '"]') : el.closest(".cal"); if (!cal) return false;
+    var inp = document.getElementById(cal.getAttribute("data-for")), btn = app.querySelector('[data-cal="' + cal.getAttribute("data-for") + '"]'), min = cal.getAttribute("data-min");
+    if (id) { cal.hidden = !cal.hidden; btn.setAttribute("aria-expanded", !cal.hidden); return true; }
+    if (el.hasAttribute("data-calm")) {
+      var ym = cal.getAttribute("data-ym"), dt = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + +el.getAttribute("data-calm"), 1));
+      ym = dt.toISOString().slice(0, 7); cal.setAttribute("data-ym", ym); cal.innerHTML = calGrid(ym, inp.value, min); return true;
+    }
+    if (el.hasAttribute("data-day")) { inp.value = el.getAttribute("data-day"); btn.textContent = niceDate(inp.value); btn.className = "datebtn"; btn.setAttribute("aria-expanded", false); cal.innerHTML = calGrid(cal.getAttribute("data-ym"), inp.value, min); cal.hidden = true; return true; }
+    return false;
+  }
+  function timePick(id, value) {
+    var o = "", h, m, seen = false;
+    var lab = function (hh, mm) { return ((hh + 11) % 12 + 1) + ":" + (mm ? "30" : "00") + (hh < 12 ? " AM" : " PM"); };
+    for (var k = 0; k < 48; k++) { h = (12 + Math.floor(k / 2)) % 24; m = k % 2; var val = (h < 10 ? "0" : "") + h + ":" + (m ? "30" : "00"); if (val === value) seen = true; o += '<option value="' + val + '"' + (val === value ? " selected" : "") + ">" + lab(h, m) + "</option>"; }
+    if (value && !seen && /^\d\d:\d\d$/.test(value)) o = '<option value="' + esc(value) + '" selected>' + ((+value.slice(0, 2) + 11) % 12 + 1) + ":" + value.slice(3) + (+value.slice(0, 2) < 12 ? " AM" : " PM") + "</option>" + o;
+    return '<select id="' + id + '" class=timepick>' + (value ? "" : '<option value="" selected>Pick a time</option>') + o + "</select>";
+  }
+
   function question(id, step) {
     startDraft(id);
     var d = draft, n = +step || 1, body = "";
@@ -405,7 +482,7 @@
     var today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
     if (n === 1) body = "<h1>Show name</h1><label for=q>What's on the flyer</label><input type=text id=q maxlength=100 value=\"" + esc(d.name) + '" placeholder="e.g. Basement Frequencies Vol. 3">';
     if (n === 2) body = "<h1>When</h1><p class=lead>Central time. Ending after midnight is fine.</p>" + d.nights.map(function (x, i) {
-      return '<div class=night-row>' + (d.nights.length > 1 ? "<b>Night " + (i + 1) + "</b>" : "") + '<label for="nd' + i + '">Date</label><input type=date id="nd' + i + '" min="' + today + '" value="' + esc(x.date) + '"><div class=row2><div><label for="no' + i + '">Doors</label><input type=time id="no' + i + '" value="' + esc(x.doors) + '"></div><div><label for="ne' + i + '">Ends</label><input type=time id="ne' + i + '" value="' + esc(x.ends) + '"></div></div>' +
+      return '<div class=night-row>' + (d.nights.length > 1 ? "<b>Night " + (i + 1) + "</b>" : "") + '<label>Date</label>' + datePick("nd" + i, x.date, today) + '<div class=row2><div><label for="no' + i + '">Doors</label>' + timePick("no" + i, x.doors) + '</div><div><label for="ne' + i + '">Ends</label>' + timePick("ne" + i, x.ends) + "</div></div>" +
         (d.nights.length > 1 ? '<button type=button class=linkbtn data-rmn="' + i + '">Remove this night</button>' : "") + "</div>"; }).join("") + (d.nights.length < 6 ? "<button type=button class=ghost id=addn>+ Add another night</button>" : "");
     if (n === 3) body = "<h1>Where</h1>" +
       '<div id=vbox' + (d.secret ? " hidden" : "") + '><label for=venue>Venue</label><input type=text id=venue maxlength=120 value="' + esc(d.venue) + '" placeholder="e.g. Sublevel"></div>' +
@@ -413,7 +490,7 @@
       "<label class=toggle><input type=checkbox id=sec" + (d.secret ? " checked" : "") + "> Secret location. Ticket holders get the address by email.</label>" +
       '<div id=rbox' + (d.secret ? "" : " hidden") + '><label for=svenue>Venue, kept private</label><input type=text id=svenue maxlength=120 value="' + esc(d.secret_venue) + '">' +
         '<label for=saddr>Street address, kept private</label><input type=text id=saddr maxlength=200 autocomplete=street-address value="' + esc(d.secret_address) + '">' +
-        '<label for=rev>Day the address goes out</label><input type=date id=rev min="' + today + '" value="' + esc(d.reveal_date) + '"><p class=note>Never shows on your page. We email it to every ticket holder at noon that day.</p></div>';
+        '<label>Day the address goes out</label>' + datePick("rev", d.reveal_date, today) + '<p class=note>Never shows on your page. We email it to every ticket holder at noon that day.</p></div>';
     if (n === 4) body = "<h1>Age</h1><div class=choice>" + ["18+", "21+", "All ages"].map(function (a) { return '<button type=button data-age="' + a + '" aria-pressed="' + (d.age === a) + '">' + a + "</button>"; }).join("") + "</div>";
     if (n === 5) {
       if (!d.tickets.length) d.tickets = d.nights.map(function (x, i) { return { name: d.nights.length > 1 ? "Night " + (i + 1) : "General admission", nights: [i], tiers: [{ name: "General", price: "", qty: "" }] }; });
@@ -446,6 +523,7 @@
     }
     app.onclick = function (e) {
       var el = e.target.closest("button"); if (!el) return;
+      if (calTap(el)) return;
       if (el.id === "addn") { collect(); var last = d.nights[d.nights.length - 1] || {}; d.nights.push({ date: nextDay(last.date), doors: last.doors || "21:00", ends: last.ends || "02:00" }); question(id, n); }
       else if (el.hasAttribute("data-rmn")) { collect(); d.nights.splice(+el.getAttribute("data-rmn"), 1); d.tickets = []; question(id, n); }
       else if (el.hasAttribute("data-age")) { d.age = el.getAttribute("data-age"); app.querySelectorAll("[data-age]").forEach(function (b) { b.setAttribute("aria-pressed", b === el); }); }
@@ -670,30 +748,36 @@
 
   function links(id) {
     var s = showById(id); if (!s) return go(homeHref());
-    function money(cents) { return "$" + ((Number(cents) || 0) / 100).toFixed(2); }
+    function money(cents) { return "$" + ((Number(cents) || 0) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function paint(d) {
       if (!d || d.ready === false) {
         app.innerHTML = top(homeHref()) + "<h1>Street team</h1><p class=lead>" + esc(s.name) + "</p><p class=note>" + esc((d && d.error) || "Street team links are not ready yet.") + "</p>";
         wireTop(); return;
       }
-      var rows = (d.rows || []).map(function (r) {
-        var owed = r.owed_cents == null ? "No payout set" : "You owe " + money(r.owed_cents);
+      var list = (d.rows || []).slice().sort(function (x, y) { return (y.tickets || 0) - (x.tickets || 0); });
+      var sum = function (k) { return list.reduce(function (n, r) { return n + (Number(r[k]) || 0); }, 0); };
+      var sold = sum("tickets"), best = Math.max.apply(null, list.map(function (r) { return r.tickets || 0; }).concat([1]));
+      var totals = list.length ? '<div class="tiles st3"><div><b>' + sold.toLocaleString("en-US") + '</b><span class=lbl>Sold by your team</span></div><div><b>' + money(sum("revenue_cents")).replace(/\.\d\d$/, "") + '</b><span class=lbl>Ticket money</span></div><div><b>' + money(sum("owed_cents")).replace(/\.00$/, "") + "</b><span class=lbl>You owe</span></div></div>" : "";
+      var rows = list.map(function (r, i) {
         var seller = "link.html?e=" + encodeURIComponent(s.slug) + "&c=" + encodeURIComponent(r.code);
-        return '<div class=card><b>' + esc(r.label) + (r.saved ? "" : " (not saved yet)") + '</b><span class=streetcode>' + esc(r.link) + "</span><small>" +
-          r.tickets + " paid " + (r.tickets === 1 ? "ticket" : "tickets") + " · " + money(r.revenue_cents) + " in tickets · " + owed +
-          '</small><button type=button class=ghost data-copy="' + esc(r.link) + '">Copy ticket link</button> <a class=linkbtn href="' + seller + '">Seller page</a></div>';
+        return '<div class="card seller"><div class=who><i>' + (i + 1) + "</i><b>" + esc(r.label) + (r.saved ? "" : " (not saved yet)") + "</b><strong>" + (r.tickets || 0).toLocaleString("en-US") + " sold</strong></div>" +
+          '<div class=meter><u style="width:' + (r.tickets ? Math.max(4, Math.round(r.tickets / best * 100)) : 0) + '%"></u></div>' +
+          "<small>" + money(r.revenue_cents) + " in tickets · " + (r.owed_cents == null ? "No payout set" : "You owe " + money(r.owed_cents)) + "</small>" +
+          '<div class=linkrow><span class=streetcode>' + esc(String(r.link).replace("https://", "")) + '</span><button type=button class=ghostbtn data-copy="' + esc(r.link) + '">Copy</button></div>' +
+          '<a class=linkbtn href="' + seller + '">Open ' + esc(r.label) + "'s seller page</a></div>";
       }).join("");
-      app.innerHTML = top(homeHref()) + "<h1>Street team</h1><p class=lead>" + esc(s.name) + "</p><p class=note>" + esc(d.line || "") + "</p>" + rows +
-        "<h2>Add a link</h2>" +
+      var how = list.length ? "" : '<ol class="steps plain"><li><span class=n>1</span><span><b>Add a seller</b><small>A name is all it takes. They get their own ticket link.</small></span></li><li><span class=n>2</span><span><b>They share it</b><small>Every ticket bought through their link counts for them.</small></span></li><li><span class=n>3</span><span><b>You see who sold what</b><small>Set a payout per ticket and we add up what you owe. We never send money.</small></span></li></ol>';
+      app.innerHTML = top(homeHref()) + "<h1>Street team</h1><p class=lead>A link for each seller on <b>" + esc(s.name) + "</b>. See who sold what.</p>" + totals + how + rows +
+        "<h2>Add a seller</h2><div class=ticket>" +
         '<label for=sl-name>Seller name</label><input type=text id=sl-name maxlength=60 placeholder="DJ Name">' +
-        '<label for=sl-code>Link code, optional</label><input type=text id=sl-code maxlength=32 placeholder="Made from the name if blank" autocapitalize=off spellcheck=false>' +
         '<label for=sl-pay>Payout per ticket, optional</label><input type=text id=sl-pay inputmode=decimal placeholder="2.50">' +
-        '<button class=btn type=button id=sl-save>Save link</button><p class=msg role=status></p>';
+        '<details><summary>Pick your own link code</summary><label for=sl-code>Link code</label><input type=text id=sl-code maxlength=32 placeholder="Made from the name if blank" autocapitalize=off spellcheck=false></details>' +
+        '<button class=btn type=button id=sl-save>Add seller</button></div><p class=msg role=status></p>' + (d.line ? "<p class=note>" + esc(d.line) + "</p>" : "");
       wireTop();
       app.querySelectorAll("[data-copy]").forEach(function (b) {
         b.onclick = function () {
           var t = b.getAttribute("data-copy");
-          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { say("Copied."); }, function () { say(t); });
+          (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = "Copied"; }, function () { say(t); });
         };
       });
       document.getElementById("sl-save").onclick = function () {
