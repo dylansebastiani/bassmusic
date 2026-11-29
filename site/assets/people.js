@@ -336,7 +336,7 @@
       var lg = e.target.closest("[data-log]");
       if (lg) {
         var k = lg.getAttribute("data-log"), r = cur.r;
-        if (k === "stop" && !confirm("Mark " + r.email + " as not wanting email? Sending from here stops for them.")) return;
+        if (k === "stop" && window.Staff && !window.Staff.sure(lg, "Sending from here stops for " + r.email + ".")) return;
         lg.disabled = true;
         act({ a: "log", to: r.email, kind: k }).then(function () { remember(r.email, { type: k, text: null }); open(cur.kind, r); flash(ACT_LABEL[k] + "."); })
           .catch(function (err) { lg.disabled = false; flash(err.message); });

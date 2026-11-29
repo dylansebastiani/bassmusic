@@ -72,12 +72,12 @@
     if (go === "back") { var f = c.querySelector(".sh-back"); f.hidden = !f.hidden; if (!f.hidden) f.querySelector("textarea").focus(); return; }
     if (go === "tickets") { var t = c.querySelector(".sh-ted"); t.hidden = !t.hidden; if (!t.hidden) tickets(t, slug); return; }
     if (go === "approve") {
-      if (!confirm("Approve " + s.name + "? It can sell once its page is published and sales are on.")) return;
+      if (!window.Staff.sure(b, s.name + " gets approved. It can sell once its page is published and sales are on.")) return;
       b.disabled = true; msg.textContent = "Approving...";
       req(PAGE, { a: "approve", e: slug }).then(function () { list(c.parentNode); }).catch(function (err) { b.disabled = false; msg.textContent = err.message; });
     }
     if (go === "live") {
-      if (!confirm("Turn ticket sales ON for " + s.name + "? The page starts selling right away.")) return;
+      if (!window.Staff.sure(b, "Sales turn on for " + s.name + " now. The page starts selling right away.")) return;
       b.disabled = true; msg.textContent = "Turning sales on...";
       req(DOOR + "?e=" + encodeURIComponent(slug) + "&a=settings", { sales_open: true }).then(function () { msg.textContent = "On sale. It now lives in Shows."; setTimeout(function () { list(c.parentNode); }, 1500); })
         .catch(function (err) { b.disabled = false; msg.textContent = err.message; });

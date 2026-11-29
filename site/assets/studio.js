@@ -154,18 +154,18 @@
   }
   $("save").onclick = function () { save().catch(function (e) { status(e.message, "dirty"); }); };
   $("publish").onclick = function () {
-    if (!confirm("Publish this page? Ticket buyers will see it right away.")) return;
+    if (window.Staff && !window.Staff.sure($("publish"), "This page goes live now. Ticket buyers see it right away.")) return;
     (dirty ? save() : Promise.resolve()).then(function () { return req(FN, { a: "publish", e: slug }); })
       .then(function (r) { toast("Live."); $("pubinfo").textContent = "Live version published " + new Date(r.published_at).toLocaleString() + "."; })
       .catch(function (e) { toast(e.message); });
   };
   $("fromBtn").onclick = function () {
-    var from = $("fromShow").value; if (!from || !confirm("Replace this draft's look with " + from + "'s?")) return;
+    var from = $("fromShow").value; if (!from || (window.Staff && !window.Staff.sure($("fromBtn"), "This draft takes on " + from + "'s look."))) return;
     req(FN, { a: "start", e: slug, from: from }).then(function (r) { page = r.draft; draftAt = r.draft_at; drawAll(); setDirty(false); push(); toast("Style copied."); }).catch(function (e) { toast(e.message); });
   };
 
   $("kitBtn").onclick = function () {
-    if (!confirm("Start this draft over from the promoter's kits? Your unsaved and saved draft changes will be replaced.")) return;
+    if (window.Staff && !window.Staff.sure($("kitBtn"), "The draft starts over from the promoter's kits. Saved and unsaved draft changes are replaced.")) return;
     req(FN, { a: "from-kits", e: slug }).then(function (r) { page = r.draft; draftAt = r.draft_at; drawAll(); setDirty(false); push(); toast("Rebuilt from kits."); }).catch(function (e) { toast(e.message); });
   };
 
