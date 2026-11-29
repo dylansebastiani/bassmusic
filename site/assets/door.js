@@ -140,6 +140,7 @@
     if (q === last && Date.now() - lastAt < 4000) return;
     busy = true; last = q; lastAt = Date.now();
     var n = night, off = offOn && OFF.ready();
+    $("smsg").textContent = "Checking...";
     // Offline ready: a ticket this phone let in but hasn't sent yet is Used, and no signal at all skips the wait.
     var first = off ? OFF.queued(q, n) : Promise.resolve(null);
     first.then(function (held) {
@@ -150,7 +151,8 @@
           if (netErr(err)) return OFF.scan(q, n, true).then(show);
           $("smsg").textContent = err.message + " (no signal? use Find by name)";
         });
-    }).then(function () { busy = false; }, function () { busy = false; });
+    }).then(function () { busy = false; if ($("smsg").textContent === "Checking...") $("smsg").textContent = ""; },
+      function () { busy = false; if ($("smsg").textContent === "Checking...") $("smsg").textContent = ""; });
   }
   $("mf").addEventListener("submit", function (e) { e.preventDefault(); scan($("mcode").value); $("mcode").value = ""; });
 
@@ -176,23 +178,37 @@
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null;
     $("startCam").hidden = false; $("aim").hidden = true;
   }
-  var lastFrame = 0;
+  var lastFrame = 0, crop = false;
   function tick(ts) {
     raf = requestAnimationFrame(tick);
     var v = $("video");
-    if (!stream || v.readyState < 2 || busy || !$("result").hidden || (ts && ts - lastFrame < 200)) return;
+    if (!stream || v.readyState < 2 || busy || !$("result").hidden || (ts && ts - lastFrame < (detector ? 200 : 120))) return;
     lastFrame = ts || 0;
     if (detector) {
       detector.detect(v).then(function (codes) { if (codes[0]) scan(codes[0].rawValue); }).catch(function () {});
     } else if (window.jsQR) {
-      var w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480;
-      canvas.width = w; canvas.height = h; ctx.drawImage(v, 0, 0, w, h);
+      // iPhone: every other frame reads just the middle of the picture at full detail, so a ticket held
+      // a little far away (or on a bright screen) reads fast. The frames between read the whole picture.
+      var vw = v.videoWidth || 480, vh = v.videoHeight || 480, w, h;
+      if ((crop = !crop)) {
+        var side = Math.round(Math.min(vw, vh) * 0.6);
+        w = h = Math.min(side, 560); canvas.width = w; canvas.height = h;
+        ctx.drawImage(v, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, w, h);
+      } else {
+        w = 480; h = Math.round(w * vh / vw) || 480; canvas.width = w; canvas.height = h; ctx.drawImage(v, 0, 0, w, h);
+      }
       var r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "dontInvert" });
       if (r && r.data) scan(r.data);
     }
   }
   $("startCam").addEventListener("click", startCam);
-  document.addEventListener("visibilitychange", function () { if (document.hidden) stopCam(); });
+  // Leaving the page (Settings, Control Center, a text) stops the camera. Coming back turns it on again by itself,
+  // so the door never sits on a dead camera without anyone noticing.
+  var camWas = false;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { camWas = !!stream; stopCam(); }
+    else if (camWas && tab === "scan" && !$("app").hidden) { camWas = false; startCam(); }
+  });
 
   // ---------- find by name ----------
   var ft = null;
