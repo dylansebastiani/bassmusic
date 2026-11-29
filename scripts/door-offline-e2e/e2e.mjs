@@ -136,7 +136,7 @@ await page.click("#offok"); ok(await page.isHidden("#offbar"), "OK clears the cl
 console.log("5. weak signal: scan hangs, server did record it");
 delayMs = 8000;
 r = await type("OFFTST06");
-ok(/^In/.test(r) && r.includes("saved on this phone"), "after 6s the phone stops waiting and checks its copy: In");
+ok(/^In/.test(r) && r.includes("saved on this phone"), "after 3s the phone stops waiting and checks its copy: In");
 delayMs = 0;
 await page.waitForFunction((s) => JSON.parse(localStorage.getItem("stack_door_queue_" + s) || "[]").length === 0, SLUG, { timeout: 30000 });
 await page.waitForTimeout(400);
@@ -144,6 +144,14 @@ d = await db();
 ok(d.ticket_scans.filter((s) => s.ticket_id === byCode("OFFTST06")).length === 1, "Fay is in once on the server");
 ok(await page.isHidden("#offbar"), "the late live scan and the saved one are the same check-in, no clash shown");
 
+console.log("6. signal gone but the phone still thinks it's online (iPhone in a dead zone)");
+signal = "down";
+let t0 = Date.now(); r = await type("OFFTST04");
+ok(/^Used/.test(r), "first scan: request fails, phone answers from its copy (" + (Date.now() - t0) + "ms)");
+doorCalls = []; t0 = Date.now(); r = await type("OFFTST02");
+ok(/^Wrong night/.test(r) && (Date.now() - t0) < 1500, "next scan goes straight to the copy, no wait (" + (Date.now() - t0) + "ms)");
+ok(!doorCalls.includes("scan"), "and doesn't even try the network for 20 seconds");
+signal = "up";
 ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
 await browser.close();
 console.log(`${pass} passed, ${fail} failed`);
