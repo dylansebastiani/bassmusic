@@ -104,7 +104,7 @@
 
   // ---------- sign in ----------
   function signin() {
-    app.innerHTML = top() + '<div class=start><div class=sart aria-hidden=true><picture><source media="(max-width:799px)" srcset="assets/art-pricing-m.webp"><img src="assets/art-pricing.webp" width="1600" height="893" alt="" decoding="async"></picture></div>' +
+    app.innerHTML = top() + '<div class=start><div class=sart aria-hidden=true><picture><source media="(max-width:799px)" srcset="assets/art-pricing-m-828.webp 828w, assets/art-pricing-m-1290.webp 1290w" sizes="100vw"><img src="assets/art-pricing.webp" width="1600" height="893" alt="" decoding="async"></picture></div>' +
       "<div class=shead><h1>Sell <em>out.</em></h1>" +
       "<p class=pitch>Send your flyer and prices. We build your ticket page. Usually live within a day.</p></div>" +
       "<p class=feeline id=feeline><b>$1.50 a ticket, paid by the buyer</b><span>You keep your full ticket price. Plus card processing. <a href=fees.html>See every fee</a></span></p>" +
@@ -115,9 +115,9 @@
       '<p class=msg role=status></p><p class=lead>New or returning, same box. We email a button that signs you in. No passwords.</p>' +
       '<p class=note id=newhere><a href=demo.html>Try a test ticket first</a></p>' +
       '<figure class=preview id=preview><ol class=pv>' +
-      '<li><span class=shot><img src="assets/pv-page.webp" width="296" height="530" alt="Sample show page for Fault Line with ticket prices" decoding="async"></span><div><b>Your page</b><span>Your flyer, lineup and prices.</span></div></li>' +
-      '<li><span class=shot><img src="assets/pv-ticket.webp" width="298" height="432" alt="Sample phone ticket with a QR code" decoding="async"></span><div><b>Their ticket</b><span>A QR code in their email.</span></div></li>' +
-      '<li><span class=shot><img src="assets/pv-door.webp" width="298" height="162" alt="Door check-in screen showing IN in green" decoding="async"></span><div><b>Your door</b><span>Scan it. Green means in.</span></div></li>' +
+      '<li><span class=shot><img src="assets/pv-page.webp" width="296" height="530" alt="Sample show page for Fault Line with ticket prices" decoding="async" srcset="assets/pv-page.webp 1x, assets/pv-page-2x.webp 2x, assets/pv-page-3x.webp 3x"></span><div><b>Your page</b><span>Your flyer, lineup and prices.</span></div></li>' +
+      '<li><span class=shot><img src="assets/pv-ticket.webp" width="298" height="432" alt="Sample phone ticket with a QR code" decoding="async" srcset="assets/pv-ticket.webp 1x, assets/pv-ticket-2x.webp 2x, assets/pv-ticket-3x.webp 3x"></span><div><b>Their ticket</b><span>A QR code in their email.</span></div></li>' +
+      '<li><span class=shot><img src="assets/pv-door.webp" width="298" height="162" alt="Door check-in screen showing IN in green" decoding="async" srcset="assets/pv-door.webp 1x, assets/pv-door-2x.webp 2x, assets/pv-door-3x.webp 3x"></span><div><b>Your door</b><span>Scan it. Green means in.</span></div></li>' +
       "</ol><figcaption>Sample show</figcaption></figure>" +
       "<h2 class=how>How it works</h2><ol class=hows><li><i>1</i><div><b>Sign up</b><small>Your email, then a button in your inbox.</small></div></li><li><i>2</i><div><b>Upload your kit</b><small>Logo, flyers, dates, lineup and ticket prices.</small></div></li>" +
       "<li><i>3</i><div><b>Go live</b><small>We build your page and check it.</small></div></li><li><i>4</i><div><b>Get paid</b><small>Every sale goes straight to your own Stripe.</small></div></li></ol></div>";
