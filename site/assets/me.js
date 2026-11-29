@@ -11,6 +11,17 @@
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   var usd = function (c) { return "$" + ((c || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var me = null, tab = "";
+  // The promoter's one artist link per show (/me.html#artist=<show>): sign in, land on the Artist tab.
+  // Only the email on a booking ever sees a pass or tracks, so the link itself unlocks nothing.
+  var artistLink = location.hash.match(/^#artist(?:=([a-z0-9-]{1,80}))?$/);
+  if (artistLink) {
+    tab = "artist"; try { localStorage.setItem("me_tab", "artist"); history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    (function () {
+      var lead = document.querySelector("#signin .lead"), say = function (n) { if (lead) lead.textContent = "Artists" + (n ? " on " + n : "") + ": sign in with the email your promoter has for you. You'll land on your artist home with your pass, your profile and your tracks."; };
+      say("");
+      if (artistLink[1]) fetch(FN + "?a=show_name&e=" + encodeURIComponent(artistLink[1])).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { if (j && j.name) say(j.name); }).catch(function () {});
+    })();
+  }
 
   function api(q, body) {
     var o = { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" } };
@@ -103,7 +114,8 @@
   function profileForm(p) {
     p = p || { links: {} };
     return '<form class="mcard pform" id="pform" novalidate><h3>' + (me.profile ? "Edit your artist profile" : "Create your artist profile") + '</h3>' +
-      '<div class="sub">One profile for every show you play. Promoters who book you get it already filled in.</div>' +
+      '<div class="sub">One profile for every show you play. It shows on your page and on every pass you hold.</div>' +
+      (me.profile ? '<div class="pph"><span class="pph-i"' + (p.photo ? ' style="background-image:url(\'' + esc(String(p.photo).replace(/'/g, "%27")) + '\')"' : "") + '></span><div><button type="button" class="mbtn ghost" data-photo>' + (p.photo ? "Change photo" : "Add a photo") + '</button><p class="msg" id="phmsg" role="status"></p></div><input type="file" id="phfile" accept="image/*" hidden></div>' : "") +
       '<label for="pname">Artist name</label><input id="pname" maxlength="60" value="' + esc(p.name || "") + '">' +
       '<label for="pgenre">Sound</label><input id="pgenre" maxlength="60" placeholder="e.g. riddim, dubstep, wave" value="' + esc(p.genre || "") + '">' +
       '<label for="phome">Hometown</label><input id="phome" maxlength="60" placeholder="e.g. Peoria, IL" value="' + esc(p.hometown || "") + '">' +
@@ -136,6 +148,8 @@
         '<div class="ash-m"><b>' + esc(a.show) + "</b><small>" + esc([dayOf(a.when), a.city, "as " + a.name].filter(Boolean).join(" · ")) + "</small>" +
         (a.sell_link || a.sold ? '<small class="ash-s"><i>' + a.sold + (a.sold === 1 ? " ticket" : " tickets") + " sold</i>" + (a.code ? " · code " + esc(a.code) : "") + "</small>" : "") + "</div>" +
         '<div class="ash-b">' + (a.url ? '<a class="mbtn" href="' + esc(a.url) + '">' + (a.claimed ? "Open artist pass" : "Get my artist pass") + "</a>" : '<span class="ash-n">Sign in with your email to open your pass.</span>') +
+          // Tracks for this show are added on its pass. The link scrolls straight to the tracks card there.
+          (a.url && a.claimed ? '<a class="mbtn ghost" href="' + esc(a.url) + '#:~:text=Your%20tracks">Add tracks</a>' : "") +
         (a.sell_link ? '<button type="button" class="mbtn ghost" data-copy="' + esc(a.sell_link) + '">Copy sell link</button>' : "") + "</div></div>";
     }).join("") + "</div>";
   }
@@ -285,6 +299,34 @@
     var q = e.target.value.trim().toLowerCase();
     document.querySelectorAll(".prow").forEach(function (row) { row.hidden = !!q && row.getAttribute("data-find").indexOf(q) < 0; });
     if (q) document.querySelectorAll("details.buyers").forEach(function (d) { d.open = true; });
+  });
+  // Press photo: shrink it on the phone (long side 1600px), upload, save. The server copies it onto every pass.
+  function shrink(file) {
+    return new Promise(function (ok, no) {
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+        c.toBlob(function (b) { b ? ok(b) : no(new Error("Couldn't read that photo. Try a JPG or PNG.")); }, "image/jpeg", 0.86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); no(new Error("Couldn't read that photo. Try a JPG or PNG.")); };
+      img.src = u;
+    });
+  }
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("[data-photo]") && $("phfile")) $("phfile").click(); });
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "phfile" || !e.target.files || !e.target.files[0]) return;
+    var f = e.target.files[0], m = $("phmsg"), btn = document.querySelector("[data-photo]");
+    if (btn) btn.disabled = true; m.textContent = "Uploading...";
+    shrink(f).then(function (blob) {
+      return api("", { a: "photo-url", ext: "jpg" }).then(function (r) {
+        return fetch(r.upload_url, { method: "PUT", headers: { "Content-Type": r.content_type }, body: blob }).then(function (x) { if (!x.ok) throw new Error("Upload failed. Try again."); return r.path; });
+      });
+    }).then(function (path) { return api("", { a: "photo", path: path }); })
+      .then(function () { m.textContent = "Photo saved."; return api("?a=me"); })
+      .then(function (d) { me = d; var i = document.querySelector(".pph-i"); if (i && d.profile && d.profile.photo) i.style.backgroundImage = "url('" + String(d.profile.photo).replace(/'/g, "%27") + "')"; if (btn) { btn.disabled = false; btn.textContent = "Change photo"; } })
+      .catch(function (err) { m.textContent = err.message; if (btn) btn.disabled = false; });
   });
   document.addEventListener("submit", function (e) {
     if (e.target.id !== "pform") return;
