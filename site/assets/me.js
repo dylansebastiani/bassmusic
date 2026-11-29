@@ -278,7 +278,7 @@
         (sh.cap ? '<p class="ui-note">' + sh.cap + " spots a night</p>" : "") +
         (sh.sales && sh.sales.count ? '<p class="ui-note ph-save">' + StackSavings.line(sh.sales) + "</p>" : "") +
         '<button type="button" class="ui-go" data-hub="' + esc(sh.slug) + '">Open my show</button>' +
-        '<div class="ui-alt"><button type="button" data-copy="' + esc(sh.link) + '">Copy ticket link</button><a href="' + esc(sh.link) + '" target="_blank" rel="noopener">View my page</a></div></div>';
+        '<div class="ui-alt"><button type="button" data-copy="' + esc(sh.link) + '">Copy ticket link</button><a href="' + esc(sh.link) + '" target="_blank" rel="noopener">View my page</a>' + (g.promo ? '<a href="promoter.html">Sales and numbers</a>' : "") + "</div></div>";
     }
     var rows = "";
     all.forEach(function (x) {
@@ -291,9 +291,11 @@
       if (!p.stripe_ready && p.role === "owner") rows = '<a class="warn" href="promoter.html"><span><b>Connect Stripe</b><small>Do it before your next show goes on sale, so ticket money goes straight to your bank.</small></span><i>&rarr;</i></a>' + rows;
       rows += '<a href="promoter.html#show/new/1"><span><b>Add a show</b><small>Answer five questions. Your page is ready to sell.</small></span><i>&rarr;</i></a>';
       if (g.shows.length) rows += '<a href="promoter.html#crowd/"><span><b>Message my crowd</b><small>Email everyone who bought. You review it before it sends.</small></span><i>&rarr;</i></a>';
-      rows += '<a href="promoter.html"><span><b>Promoter app</b><small>Brand, music, pixel, payouts and every tool.</small></span><i>&rarr;</i></a>';
     });
-    if (d.staff) rows += '<a href="admin.html"><span><b>Staff app</b><small>Every show, every crew.</small></span><i>&rarr;</i></a>' + (promo ? "" : '<a href="promoter.html"><span><b>Promoter app</b></span><i>&rarr;</i></a>');
+    // The apps go first so they are one tap from the top of the list, not buried under every show.
+    var apps = (promo || d.staff ? '<a href="promoter.html"><span><b>Promoter app</b><small>' + (promo ? "Sales, numbers, street team, music and every tool." : "Every promoter crew, their shows and numbers.") + '</small></span><i>&rarr;</i></a>' : "") +
+      (d.staff ? '<a href="admin.html"><span><b>Staff app</b><small>Every show, every crew.</small></span><i>&rarr;</i></a>' : "");
+    rows = apps + rows;
     if (rows) h += '<div class="ui-sec"><span class="ui-lab">' + (all.length > 1 ? "Your other shows and tools" : "More") + '</span><div class="ui-glass">' + rows + "</div></div>";
     if (promo && promo.promo.stripe_ready) h += '<p class="ui-sec ui-note ph-stripe">' + StackSavings.stripeNote() + "</p>";
     return h;
