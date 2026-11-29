@@ -28,9 +28,10 @@ cpSync(join(root, "site"), out, { recursive: true });
 
 // ---- Ad and analytics tags (Meta Pixel, Google Analytics, TikTok Pixel) ----
 // Two separate sets of IDs. Only pages on the lists below get a snippet; every other page gets nothing.
+// full: the Subduction set stays off T.O.F.T.U. pages. ev: the page can send view, checkout and purchase (value only).
 const TAGS = {
-  subduction: { full: true, meta: "2127463657899244", ga: "G-X6VM4P4QXW", tt: "DC4UH0RC77U703IGPCMG" },
-  toftu: { full: false, meta: "1459347406264279", ga: "G-1062B0ZQEK", tt: "DC4UIFRC77U0A5LSPRQG" },
+  subduction: { full: true, ev: true, meta: "2127463657899244", ga: "G-X6VM4P4QXW", tt: "DC4UH0RC77U703IGPCMG" },
+  toftu: { full: false, ev: true, meta: "1459347406264279", ga: "G-1062B0ZQEK", tt: "DC4UIFRC77U0A5LSPRQG" },
 };
 const TAG_PAGES = { "index.html": "subduction", "artists.html": "subduction", "fees.html": "subduction", "privacy.html": "subduction",
   "terms.html": "subduction", "show.html": "subduction", "t.html": "subduction", "tickets.html": "toftu" };
@@ -39,16 +40,16 @@ function trackingSnippet(kind) {
   if (!P) return "";
   const cfg = JSON.stringify({ m: P.meta, g: P.ga, t: P.tt });
   const src = String.raw`(function(){
-var P=__CFG__,FULL=__FULL__,T=window.Trk={};
+var P=__CFG__,FULL=__FULL__,EV=__EV__,T=window.Trk={};
 try{if(localStorage.getItem("stack_admin"))return}catch(e){}
 var q=new URLSearchParams(location.search),first=location.pathname.split("/")[1]||"";
 if(q.get("preview")==="1"||q.get("test")==="1")return;
 if(FULL&&(first==="underground"||q.get("e")==="underground"))return;
 var OK={e:1,ref:1,src:1,utm_source:1,utm_medium:1,utm_campaign:1,utm_content:1,utm_term:1,fbclid:1,gclid:1,ttclid:1};
 function bad(k,v){return !OK[k]||/@|cs_/i.test(v)}
-function isClean(){var ok=true;q.forEach(function(v,k){if(bad(k,v))ok=false});
+function isClean(){q=new URLSearchParams(location.search);var ok=true;q.forEach(function(v,k){if(bad(k,v))ok=false});
 if(/[=@]/.test(location.hash))ok=false;
-if(document.referrer.indexOf(location.origin)===0&&/[?#]/.test(document.referrer))ok=false;return ok}
+var r=document.referrer;if(r.indexOf(location.origin)===0){var rh=r.split("#");if(rh[1]&&/[=@]/.test(rh[1]))ok=false;new URLSearchParams(rh[0].split("?")[1]||"").forEach(function(v,k){if(bad(k,v))ok=false})}return ok}
 function cleanUrl(){var u=new URLSearchParams();q.forEach(function(v,k){if(!bad(k,v))u.append(k,v)});var s=u.toString();return location.origin+location.pathname+(s?"?"+s:"")}
 var ref=document.referrer;if(ref.indexOf(location.origin)===0)ref=location.origin+ref.slice(location.origin.length).split(/[?#]/)[0];
 var slug=(first&&!/\./.test(first)?first:q.get("e")||"").replace(/[^a-z0-9-]/gi,"").toLowerCase()||"show";
@@ -65,7 +66,7 @@ fbq("set","autoConfig",false,P.m);fbq("init",P.m);fbq("track","PageView");
 !function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=r;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]=n||{};var s=d.createElement("script");s.type="text/javascript";s.async=!0;s.src=r+"?sdkid="+e+"&lib="+t;var x=d.getElementsByTagName("script")[0];x.parentNode.insertBefore(s,x)};ttq.load(P.t);ttq.page()}(window,document,"ttq");
 };
 T.pix();
-if(FULL){
+if(EV){
 T.view=function(){if(!pOn){gtag("event","view_item",{items:[{item_id:slug,item_name:slug}]});return}
 fbq("track","ViewContent",{content_type:"product",content_ids:[slug],content_name:slug});
 ttq.track("ViewContent",{content_type:"product",content_id:slug,content_name:slug});
@@ -76,7 +77,7 @@ T.purchase=function(cents){var v=Math.round(Number(cents)||0)/100;
 if(pOn){fbq("track","Purchase",{value:v,currency:"USD"});ttq.track("CompletePayment",{value:v,currency:"USD"})}
 gtag("event","purchase",{value:v,currency:"USD"})};
 }
-})();`.replace("__CFG__", cfg).replace("__FULL__", String(P.full));
+})();`.replace("__CFG__", cfg).replace("__FULL__", String(P.full)).replace("__EV__", String(!!P.ev));
   return `<script>${src}</script>`;
 }
 
