@@ -98,12 +98,14 @@
       me = d; $("msg").textContent = ""; show("home");
       $("hi").innerHTML = "Hey" + (d.name ? " <em>" + esc(d.name) + "</em>" : "");
       $("who").textContent = d.email;
-      // Everyone gets the same three tabs. Empty ones invite them in instead of hiding.
-      var tabs = [["fan", "Fan"], ["artist", "Artist"], ["crew", "Promoter"]];
+      // Only the roles you have get a tab. The ones you don't have are offered at the bottom of the fan tab.
       if (openHub) tab = "crew";
       if (!tab) { try { tab = localStorage.getItem("me_tab") || ""; } catch (e) {} }
       if (!/^(fan|artist|crew)$/.test(tab)) tab = d.crews.length || d.staff ? "crew" : d.artist.length || d.profile ? "artist" : "fan";
-      $("tabs").hidden = false;
+      var tabs = [["fan", "Fan"], ["artist", "Artist"], ["crew", "Promoter"]].filter(function (t) {
+        return t[0] === "fan" || t[0] === tab || (t[0] === "artist" ? !!(d.profile || d.artist.length) : !!(d.crews.length || d.staff));
+      });
+      $("tabs").hidden = tabs.length < 2;
       $("tabs").innerHTML = tabs.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + esc(t[1]) + "</button>"; }).join("");
       draw();
       // From the promoter app's "Door and guest list" button: open that show's hub straight away.
@@ -246,6 +248,56 @@
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitType);
   window.addEventListener("resize", function () { clearTimeout(fitType.t); fitType.t = setTimeout(fitType, 120); });
+  // Promoter home, in the 3D look: the next show as a poster up top, its count, one green button, then everything else in one glass panel.
+  function crewHome(d) {
+    var groups = [], byName = {}, all = [];
+    d.crews.forEach(function (c) {
+      var k = String(c.name || "").toLowerCase();
+      if (!byName[k]) { byName[k] = { name: c.name, owner: false, promo: null, shows: [] }; groups.push(byName[k]); }
+      var g = byName[k]; if (c.role === "owner") g.owner = true;
+      if (c.kind === "promoter") g.promo = c;
+      g.shows = g.shows.concat(c.shows || []);
+    });
+    groups.forEach(function (g) { g.shows.forEach(function (sh) { all.push({ sh: sh, g: g }); }); });
+    var promo = groups.filter(function (g) { return g.promo; })[0], h = "";
+    if (!all.length && !d.staff) {
+      if (promo) return '<div class="pz3 ph-empty"><p class="pz3-k">' + esc(promo.name) + '</p><h2 class="pz3-title">No shows <span class="hot">yet</span></h2>' +
+        '<p class="pz3-note">Answer five questions. Your page is ready to sell.</p><a class="pz3-go" href="promoter.html#show/new/1">Add a show</a></div>';
+      return '<div class="pz3 ph-empty"><p class="pz3-k">Throw a show?</p><h2 class="pz3-title">Sell your <span class="hot">tickets</span></h2>' +
+        '<p class="pz3-note">Your own Stripe and a custom page for every show. Your buyers pay the fee, so you keep your full ticket price.</p>' +
+        '<a class="pz3-go" href="promoter.html">Open a promoter account</a><div class="pz3-alt"><a href="' + esc(d.demo) + '">Try a test ticket first</a></div></div>';
+    }
+    // Next show: the newest one on sale, else the newest one.
+    var next = all.filter(function (x) { return x.sh.on_sale; })[0] || all[0];
+    if (next) {
+      var sh = next.sh, g = next.g;
+      h += '<div class="pz3"><div class="pz-bleed ph-hero"' + bgUrl(sh.image) + '><div class="pz-over"><div>' +
+        '<p class="pz3-k">' + esc(g.name) + "</p><h2 class=\"pz3-title\">" + esc(sh.name) + "</h2>" +
+        '<p class="pz3-meta">' + esc(sh.nights.join(" + ")) + '</p><p class="pz3-meta" style="margin-top:6px"><span class="pz3-live' + (sh.on_sale ? '">On sale' : ' off">Not on sale yet') + "</span></p></div></div></div>" +
+        '<div class="pz3-stat"><b>' + (sh.sold || 0) + "</b><span>" + (sh.sold === 1 ? "ticket sold" : "tickets sold") + "</span></div>" +
+        (sh.cap ? '<p class="pz3-note">' + sh.cap + " spots a night</p>" : "") +
+        (sh.sales && sh.sales.count ? '<p class="pz3-note ph-save">' + StackSavings.line(sh.sales) + "</p>" : "") +
+        '<button type="button" class="pz3-go" data-hub="' + esc(sh.slug) + '">Open my show</button>' +
+        '<div class="pz3-alt"><button type="button" data-copy="' + esc(sh.link) + '">Copy ticket link</button><a href="' + esc(sh.link) + '" target="_blank" rel="noopener">View my page</a></div></div>';
+    }
+    var rows = "";
+    all.forEach(function (x) {
+      if (x === next) return;
+      rows += '<button type="button" data-hub="' + esc(x.sh.slug) + '"><span><b>' + esc(x.sh.name) + "</b><small>" + esc(x.sh.nights.join(" + ")) +
+        " · " + (x.sh.on_sale ? (x.sh.sold || 0) + " sold" : "Not on sale yet") + "</small></span><i>&rarr;</i></button>";
+    });
+    groups.forEach(function (g) {
+      var p = g.promo; if (!p) return;
+      if (!p.stripe_ready && p.role === "owner") rows = '<a class="warn" href="promoter.html"><span><b>Connect Stripe</b><small>Do it before your next show goes on sale, so ticket money goes straight to your bank.</small></span><i>&rarr;</i></a>' + rows;
+      rows += '<a href="promoter.html#show/new/1"><span><b>Add a show</b><small>Answer five questions. Your page is ready to sell.</small></span><i>&rarr;</i></a>';
+      if (g.shows.length) rows += '<a href="promoter.html#crowd/"><span><b>Message my crowd</b><small>Email everyone who bought. You review it before it sends.</small></span><i>&rarr;</i></a>';
+      rows += '<a href="promoter.html"><span><b>Promoter app</b><small>Brand, music, pixel, payouts and every tool.</small></span><i>&rarr;</i></a>';
+    });
+    if (d.staff) rows += '<a href="admin.html"><span><b>Staff app</b><small>Every show, every crew.</small></span><i>&rarr;</i></a>' + (promo ? "" : '<a href="promoter.html"><span><b>Promoter app</b></span><i>&rarr;</i></a>');
+    if (rows) h += '<div class="pz3"><span class="pz3-lab">' + (all.length > 1 ? "Your other shows and tools" : "More") + '</span><div class="pz3-glass">' + rows + "</div></div>";
+    if (promo && promo.promo.stripe_ready) h += '<p class="pz3 pz3-note ph-stripe">' + StackSavings.stripeNote() + "</p>";
+    return h;
+  }
   function draw() {
     var d = me, h = "";
     if (tab === "fan") {
@@ -254,6 +306,10 @@
       if (!soon) h += '<div class="mcard fx-none"><h3>No upcoming shows</h3><div class="sub">Tickets you buy with this email land here with a countdown.</div><a class="mbtn" href="/shows">Find a show</a></div>';
       h += d.tickets.length && window.Fan ? '<div id="fanShows"></div>' : "";
       h += '<div class="mcard"><h3>Your music</h3><div class="sub">Every track you\'ve unlocked, to play or download.</div><a class="mbtn" href="' + esc(d.music) + '">Open my collection</a></div>';
+      var inv = "";
+      if (!d.profile && !d.artist.length) inv += '<button type="button" data-gotab="artist"><span><b>Play shows?</b><small>' + (d.artist_preview ? "Make a free artist profile." : "Artist profiles are coming soon. Join the list.") + "</small></span><i>&rarr;</i></button>";
+      if (!d.crews.length && !d.staff) inv += '<button type="button" data-gotab="crew"><span><b>Throw a show?</b><small>Sell tickets with your own Stripe. Your buyers pay the fee.</small></span><i>&rarr;</i></button>';
+      if (inv) h += '<div class="pz3"><span class="pz3-lab">Not yet</span><div class="pz3-glass">' + inv + "</div></div>";
     }
     if (tab === "artist") {
       // Their art and name, then each show as a poster, shows nearby, their music, fans, and one line to edit the profile.
@@ -269,37 +325,11 @@
     }
     if (tab === "crew") {
       if (hub) { drawHub(); return; }
-      if (d.staff) h += '<div class="mcard"><h3>Subduction staff</h3><div class="sub">Every show, every crew.</div><a class="mbtn" href="admin.html">Staff app</a> <a class="mbtn ghost" href="promoter.html">Promoter app</a></div>';
-      // One card per crew name: a crew on the new system and its shows on the original ticketing show together.
-      var groups = [], byName = {};
-      d.crews.forEach(function (c) {
-        var k = String(c.name || "").toLowerCase();
-        if (!byName[k]) { byName[k] = { name: c.name, owner: false, promo: null, shows: [] }; groups.push(byName[k]); }
-        var g = byName[k]; if (c.role === "owner") g.owner = true;
-        if (c.kind === "promoter") g.promo = c;
-        g.shows = g.shows.concat(c.shows || []);
-      });
-      groups.forEach(function (g) {
-        var p = g.promo;
-        h += '<div class="crewh"><div><h3>' + esc(g.name) + '</h3><div class="sub">' + (g.owner ? "You run this crew" : "You're on this crew") +
-          (p ? (p.stripe_ready ? ", selling with your Stripe" : "") : "") + "</div></div>" +
-          (p ? '<a class="addshow" href="promoter.html#show/new/1">Add a show</a>' : "") + "</div>" +
-          (p && g.shows.length ? '<div class="mcard"><h3>Message my crowd</h3><div class="sub">Email the people who bought tickets to your past shows about your next date. You review it before it sends.</div><a class="mbtn" href="promoter.html#crowd/">Message my crowd</a></div>' : "");
-        if (p && !p.stripe_ready && p.role === "owner") h += '<div class="mcard warn"><b>Connect Stripe</b> before your next show goes on sale, so ticket money goes straight to your bank. <a class="mlink" href="promoter.html">Connect it</a></div>';
-        if (p && p.stripe_ready) h += '<div class="mcard"><div class="sub">' + StackSavings.stripeNote() + "</div></div>";
-        h += g.shows.length ? '<div class="posters">' + g.shows.map(function (sh) {
-          return '<button type="button" class="poster" data-hub="' + esc(sh.slug) + '" style="--m:' + esc(sh.colors.main) + ';--a:' + esc(sh.colors.accent) + ';--d:' + esc(sh.colors.deep) + '">' +
-            '<span class="poart"' + (sh.image ? ' style="background-image:url(\'' + esc(sh.image) + '\')"' : "") + "></span>" +
-            '<span class="pcap"><span class="pname">' + esc(sh.name) + '</span><span class="pwhen">' + esc(sh.nights.join(" + ")) + "</span>" +
-            '<span class="state' + (sh.on_sale ? " live" : "") + '">' + (sh.on_sale ? "On sale" : "Not on sale yet") + "</span>" +
-            (sh.on_sale || sh.sold ? '<span class="psold"><b>' + (sh.sold || 0) + "</b> sold" + (sh.cap ? ", " + sh.cap + " spots a night" : "") + "</span>" : "") + "</span></button>";
-        }).join("") + "</div>" : '<p class="mempty">No shows yet.' + (p ? " Tap Add a show to start one." : "") + "</p>";
-        g.shows.forEach(function (sh) { if (sh.sales) h += '<div class="mcard"><h3>' + esc(sh.name) + "</h3>" + StackSavings.line(sh.sales) + "</div>"; });
-      });
-      if (!d.crews.length && !d.staff) h += '<div class="mcard"><h3>Throw a show?</h3><div class="sub">Sell tickets with your own Stripe and a custom page for every show. Your buyers pay the fee, so you keep your full ticket price.</div><a class="mbtn" href="promoter.html">Open a promoter account</a> <a class="mbtn ghost" href="' + esc(d.demo) + '">Try a test ticket first</a></div>';
+      h += crewHome(d);
     }
     $("panes").innerHTML = h;
     document.body.classList.toggle("ah", tab === "artist" && !!(d.profile || d.artist.length));
+    document.body.classList.toggle("ph", tab === "crew" && !hub && !!document.querySelector(".ph-hero"));
     fitType();
     if (tab === "artist") {
       // Wide flyers get a wider card so nothing is cropped.
@@ -316,6 +346,8 @@
   // Profile: edit, cancel, save. Copy buttons for sell links.
   document.addEventListener("click", function (e) {
     if (!e.target.closest) return;
+    var gt = e.target.closest("[data-gotab]");
+    if (gt) { tab = gt.getAttribute("data-gotab"); hub = ""; try { localStorage.setItem("me_tab", tab); } catch (err) {} load(); window.scrollTo(0, 0); return; }
     if (e.target.closest("[data-edit]")) { editing = true; draw(); return; }
     if (e.target.closest("[data-cancel]")) { editing = false; draw(); return; }
     var c = e.target.closest("[data-copy]");
@@ -684,6 +716,7 @@
   }
   function drawHub() {
     var r = hubData, P = $("panes");
+    document.body.classList.remove("ph");
     if (!r) { P.innerHTML = '<p class="mempty">Loading the show...</p>'; return; }
     var qr = FN + "?a=qr&e=" + encodeURIComponent(r.slug);
     var max = Math.max.apply(null, r.last7.map(function (x) { return x.tickets; }).concat([1]));

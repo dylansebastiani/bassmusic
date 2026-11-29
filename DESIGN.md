@@ -133,3 +133,13 @@ Do not change its event content, checkout, ticket emails, artist passes, door, o
 - Using T.O.F.T.U. colors or art in Subduction brand UI
 
 Dylan will add more likes and dislikes here.
+
+## 3D look (Nov 29 2026)
+Dylan picked this after the poster look still felt blocky ("that's smacking"). It replaces the all-Anton treatment screen by screen.
+1. Anton is for one hero title per screen only. Everything else is Geist (`--ui`, self-hosted, weights 300/400/500), mixed case.
+2. Center the composition. Text inside list rows stays left aligned.
+3. One solid green block per view (`.pz3-go`) with angled cut corners. No pills, no rounded corners, no glow, no gradients on buttons.
+4. Big numbers are Geist 300, not Anton.
+5. Related links sit together in one glass panel (`.pz3-glass`) with the same cut corners and thin lines between rows, never as separate boxes.
+6. Secondary actions are plain centered words (`.pz3-alt`).
+Shared pieces live in `site/assets/poster.css` under the `pz3-` prefix.

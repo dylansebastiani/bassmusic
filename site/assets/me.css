@@ -263,3 +263,18 @@ body.si .me .top{position:absolute;top:0;left:0;right:0;z-index:6}
 /* wide screens: keep the art sharp at its own size, centered on black */
 .si-hero{background:#000}
 @media (min-width:700px){.si-hero .art{width:auto;max-width:100%;margin:0 auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}.ah-hero:not([style]){background-size:auto 100%}}
+/* Promoter home, 3D look (shared pieces in poster.css): the next show fills the first screen, everything centered. */
+body.ph{background:radial-gradient(120% 50% at 85% 45%,rgba(255,90,40,.12),transparent 60%),radial-gradient(90% 40% at 0% 85%,rgba(120,60,220,.11),transparent 60%),#000}
+body.ph .me{position:relative}
+body.ph #hi,body.ph #who{display:none}
+body.ph .me .top{position:absolute;top:0;left:0;right:0;z-index:6;justify-content:center}
+body.ph .me .top{padding-top:14px}
+body.ph .me .top #signout{position:absolute;right:max(18px,env(safe-area-inset-right,0px));color:var(--fg);font:500 14px var(--ui);text-transform:none;letter-spacing:0}
+body.ph #tabs{position:absolute;top:64px;left:0;right:0;z-index:6;margin:0;justify-content:center}
+.ph-hero{height:max(520px,min(74svh,700px));margin-top:calc(-1 * max(18px,env(safe-area-inset-top,0px)));background-position:center 30%}
+.ph-hero .pz-over{padding-bottom:4px}
+.ph-save .save{text-align:center}.ph-save .save b{color:var(--fg);font-weight:500}
+.ph-stripe{margin:28px auto 0;font-size:13px}
+.ph-empty{padding:40px 0 10px}.ph-empty .pz3-title{font-size:clamp(52px,17vw,96px)}
+.me .pz3 .pz3-glass>button{font-family:var(--ui)}
+.mtabs[hidden]{display:none}
