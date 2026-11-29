@@ -218,3 +218,114 @@ body.locked{overflow:hidden}
 .chips button[aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:#000}
 .chips button[aria-pressed=true] i{color:#000}
 .errbox{margin-top:14px;border-left:3px solid var(--fg);background:#151515;padding:12px 14px;font-family:var(--mono);font-size:12px;color:#cfc9c5;overflow-wrap:anywhere}
+
+/* ---------- The shared 3D look (ui.css). Everything below maps this page onto the same tokens as the rest of staff. ---------- */
+body.ui{font-family:var(--ui);text-align:left}
+body.ui .pp-wrap{max-width:1200px}
+body.ui .pp-title{font-size:clamp(48px,14vw,88px);text-align:center}
+body.ui main{max-width:1200px;padding:8px var(--ui-gut) 80px}
+body.ui .msg{text-align:center;font:400 15px var(--ui)}
+body.ui .tabs{justify-content:flex-start;gap:4px 22px;border:0;margin:18px 0 0;padding:0 0 4px}
+@media (min-width:700px){body.ui .tabs{justify-content:center;flex-wrap:wrap}}
+body.ui .tabs button{font:500 15px/1 var(--ui);letter-spacing:0;text-transform:none;padding:8px 0 6px;border-bottom:2px solid transparent;color:var(--mute)}
+body.ui .tabs button b{font:400 13px var(--ui);margin-left:5px;vertical-align:0}
+body.ui .tabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--fg)}
+body.ui .tabs button[aria-selected=true] b{color:var(--hot)}
+body.ui .finder{margin:22px auto 0;max-width:560px}
+body.ui .finder input,body.ui .tools input,body.ui .tools select,body.ui .noteform textarea,body.ui .compose input,body.ui .compose textarea,body.ui .gadd select{
+  background:var(--glass-fill)!important;border:0!important;border-radius:0;color:var(--fg);font:400 16px var(--ui);padding:15px 16px;outline:none;width:100%;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+body.ui .found{background:#111;border:0;clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+body.ui .found button{font:400 15px var(--ui);border:0;border-bottom:1px solid var(--glass-line)}
+body.ui .found em,body.ui .found span{font:400 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute);font-style:normal}
+body.ui .what{font:400 15px/1.5 var(--ui);color:var(--mute);text-align:center;margin:26px auto 14px;max-width:46ch}
+body.ui .tools{max-width:760px;margin:0 auto}
+body.ui .tools button{background:var(--glass-fill);color:var(--chrome);font:500 14px var(--ui);letter-spacing:0;text-transform:none;padding:14px 18px;border:0;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+body.ui .tools button:hover{color:var(--fg);background:var(--glass-fill)}
+body.ui .chips{justify-content:center;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+body.ui .chips button{background:var(--glass-fill);border:0;border-radius:0;color:var(--chrome);font:500 14px var(--ui);letter-spacing:0;text-transform:none;padding:10px 13px;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+body.ui .chips button i{font:400 13px var(--ui);font-style:normal;color:var(--mute)}
+body.ui .chips button[aria-pressed=true]{background:var(--fg);color:#000}
+body.ui .chips button[aria-pressed=true] i{color:#555}
+body.ui .count{font:500 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute);text-align:center;margin:16px 0 10px}
+body.ui .scroll{border:0;background:var(--glass);clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+body.ui table{font:400 14px var(--ui)}
+body.ui th{font:500 13px var(--ui);letter-spacing:0;text-transform:none;background:transparent;color:var(--mute);position:static}
+body.ui th,body.ui td{border-bottom:1px solid var(--glass-line)}
+body.ui td.who b{font:500 15px var(--ui);text-transform:none;letter-spacing:0}
+body.ui td .tag,body.ui .sh-in .tag{border:0;padding:0;font:500 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--chrome)}
+body.ui td .tag.hot,body.ui .sh-in .tag.hot{color:var(--hot)}
+body.ui .sh-in .tag.warn{color:#ff6b5e}
+body.ui #t tbody tr[data-i]:hover td{background:rgba(244,241,238,.04)}
+body.ui .pp-cards{display:none}
+@media (max-width:699px){body.ui .scroll{display:none}body.ui .pp-cards{display:block}}
+/* Today */
+body.ui .hero{text-align:center;border:0;background:none;padding:10px 0 0}
+body.ui .hero .lab,body.ui .today .lab{font:500 14px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+body.ui .hero .big{font:300 clamp(64px,18vw,110px)/.9 var(--ui);letter-spacing:-.045em;color:var(--fg)}
+body.ui .strip{display:flex;justify-content:center;gap:30px;border:0;margin-top:20px}
+body.ui .strip div+div{border:0;padding:0}
+body.ui .strip b{font:300 30px/1 var(--ui);letter-spacing:-.03em;color:var(--fg)}
+body.ui .strip span{font:400 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+body.ui .sec{font:500 13px var(--ui)!important;letter-spacing:0;text-transform:none;color:var(--mute);text-align:center;margin:48px 0 12px}
+body.ui .sec em{font-style:normal;color:inherit}
+body.ui .sec .cnt{font:inherit;color:var(--hot);margin-left:6px;background:none;padding:0}
+body.ui .needs,body.ui .shows{background:var(--glass);gap:0;border:0;clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+body.ui .need,body.ui .show{background:none!important;border:0!important;border-bottom:1px solid var(--glass-line)!important;padding:16px 20px;font:400 15px var(--ui);color:var(--fg)}
+body.ui .need .nb,body.ui .need.top .nb{font:300 26px/1 var(--ui);color:var(--fg);letter-spacing:-.02em}
+body.ui .need.warn .nb{color:#ff6b5e}
+body.ui .need i{font:300 22px var(--ui);font-style:normal;color:var(--chrome)}
+body.ui .need:hover span,body.ui .show:hover .n b{color:var(--hot)}
+body.ui .show .cal{border:0;background:var(--glass-fill)}
+body.ui .show .cal small{font:400 11px var(--ui);letter-spacing:0;text-transform:none}
+body.ui .show .cal b,body.ui .show .k b{font:300 24px/1 var(--ui);color:var(--fg)}
+body.ui .show .n b{font:500 16px var(--ui);text-transform:none;letter-spacing:0}
+body.ui .show .k span{font:400 12px var(--ui);letter-spacing:0;text-transform:none}
+body.ui .show .bar{background:var(--glass-fill)}
+body.ui .clear,body.ui .fine{font:400 14px/1.5 var(--ui);color:var(--mute);text-align:center}
+/* The workspace sheet */
+body.ui .sheet{background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+body.ui .sh-in{background:#0b0b0b;border:0;text-align:center}
+body.ui .sh-x{font:500 14px var(--ui);letter-spacing:0;text-transform:none;border:0;color:var(--chrome);background:none}
+body.ui .sh-k{font:500 14px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+body.ui .sh-n{font:400 clamp(38px,10vw,60px)/.95 var(--disp);text-transform:uppercase;letter-spacing:0;overflow-wrap:normal;margin-top:8px}
+body.ui .sh-s,body.ui .sh-p{font:400 15px/1.5 var(--ui);color:var(--chrome)}
+body.ui .sh-s a,body.ui .sh-p a{color:var(--fg)}
+body.ui .sh-stats{display:flex;justify-content:center;flex-wrap:wrap;gap:16px 28px;border:0;margin:22px 0 0;grid-template-columns:none}
+body.ui .sh-stats div,body.ui .sh-stats div:nth-child(n){border:0!important;padding:0!important;text-align:center}
+body.ui .sh-stats b{font:300 26px/1.1 var(--ui);letter-spacing:-.02em;color:var(--fg)}
+body.ui .sh-stats span{font:400 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+body.ui .sh-acts,body.ui .logrow{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:22px}
+body.ui .act{background:var(--glass-fill)!important;border:0!important;color:var(--chrome);font:500 14px var(--ui);letter-spacing:0;text-transform:none;padding:12px 15px;text-decoration:none;cursor:pointer;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+body.ui .act:hover{color:var(--fg)}
+body.ui .act.hot{background:var(--hot)!important;color:#000}
+body.ui .act.hot:hover{background:#fff!important}
+body.ui .act.quiet{color:var(--mute)}
+body.ui .sh-h{font:500 13px var(--ui)!important;letter-spacing:0;text-transform:none;color:var(--mute);text-align:center;margin:40px 0 12px;border:0}
+body.ui .sh-h small{font:inherit;color:var(--mute)}
+body.ui .sh-dim{font:400 14px var(--ui);color:var(--mute)}
+body.ui .mini,body.ui .types,body.ui .from,body.ui .tl{background:var(--glass);border:0;text-align:left;clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+body.ui .mini>*,body.ui .from div,body.ui .ty,body.ui .tl li{border:0!important;border-bottom:1px solid var(--glass-line)!important;padding:14px 18px;background:none}
+body.ui .mini b,body.ui .ty-t b,body.ui .tl b{font:500 15px var(--ui);text-transform:none;letter-spacing:0;color:var(--fg)}
+body.ui .mini span,body.ui .ty-t span,body.ui .tl span,body.ui .tl i,body.ui .from span{font:400 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute);font-style:normal}
+body.ui .tl li::before{display:none}
+body.ui .meter,body.ui .chart .cb{background:var(--glass-fill)}
+body.ui .meter i,body.ui .chart .cb i{background:var(--hot)}
+body.ui .chart-ax{font:400 12px var(--ui);letter-spacing:0;text-transform:none}
+body.ui .steps{justify-content:center;border:0}
+body.ui .steps li{font:500 13px var(--ui);letter-spacing:0;text-transform:none;border:0;color:var(--mute)}
+body.ui .steps li.on{color:var(--hot)}
+body.ui .compose,body.ui .noteform{text-align:left;border:0;background:none}
+body.ui .compose label{font:500 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+body.ui .errbox{background:var(--glass-fill);border:0;color:#ff6b5e;font:400 14px var(--ui)}
+body.ui .flash{font:500 14px var(--ui);color:var(--hot);letter-spacing:0;text-transform:none;background:none;border:0}
+body.ui .gadd{display:flex;gap:8px;max-width:520px;margin:0 auto}
+body.ui .gadd select{flex:1;min-width:0}
+body.ui .gadd .act{flex:none}
+body.ui .finder input{text-transform:none;letter-spacing:0}
+body.ui .need .nb,body.ui .need.top .nb{background:none!important;width:auto;min-width:44px;height:auto;justify-content:flex-start}
+body.ui .need.top .nb{color:var(--hot)!important}
+body.ui .show .n>span:not(.bar){font:400 13px var(--ui)!important;letter-spacing:0!important;text-transform:none!important;color:var(--mute)}

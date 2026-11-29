@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
     name: o.name, email: o.email, phone: o.phone,
     kind: o.artist_invite_id ? "Artist pass" : o.status === "comp" ? "Guest list" : "Bought",
     from: [o.status === "comp" && o.comp_list ? "list: " + o.comp_list : null, o.ref ? "link: " + o.ref : null].filter(Boolean).join(" · ") || (o.status === "paid" ? "Checkout" : ""),
-    show: showName(o.event_id), belongs_to: ownerOf(o.event_id, o.company_id) || "Subduction",
+    show: showName(o.event_id), slug: (ev.get(o.event_id)?.slug as string) || null, belongs_to: ownerOf(o.event_id, o.company_id) || "Subduction",
     tickets: count[o.id] || 0, paid: o.status === "paid" ? (o.total_cents ?? 0) / 100 : 0, fee: o.status === "paid" ? (o.platform_fee_cents ?? 0) / 100 : 0,
     when: o.paid_at || o.created_at,
   }));
@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
   }));
   const artists = (invites.data ?? []).map((i) => ({
     name: i.name, full_name: i.full_name, email: i.email, phone: i.phone,
-    show: showName(i.event_id), belongs_to: ownerOf(i.event_id) || "Subduction", guest_spots: i.guest_spots,
+    show: showName(i.event_id), slug: (ev.get(i.event_id)?.slug as string) || null, belongs_to: ownerOf(i.event_id) || "Subduction", guest_spots: i.guest_spots,
     status: i.revoked_at ? "Revoked" : i.claimed_at ? "Claimed pass" : "Invited", when: i.created_at,
   }));
   const waitlist = (wait.data ?? []).map((w) => ({ name: w.artist_name, full_name: w.full_name, email: w.email, phone: w.phone, from: "Artist waitlist page", when: w.created_at }));

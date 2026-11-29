@@ -30,8 +30,9 @@
     if (s.artist_socials) more.push("Artist socials: " + s.artist_socials);
     if (s.promoter_ig) more.push("Promoter IG: @" + s.promoter_ig);
     if (s.venue_secret && s.secret_reveal_at) more.push("Reveal: " + s.secret_reveal_at);
-    if (!s.flyer) more.push("No flyer yet");
-    var details = more.map(function (t) { return '<p class="fine">' + esc(t) + "</p>"; }).join("");
+    var need = [["Flyer", !!s.flyer], ["Date and time", !!s.when], ["Venue or city", !!(s.venue || s.city)], ["Ticket link", !!s.ticket_url], ["Lineup", !!s.lineup]];
+    var check = '<p class="have">' + need.map(function (n) { return '<span class="' + (n[1] ? "ok" : "no") + '">' + (n[1] ? "✓ " : "Missing: ") + esc(n[0]) + "</span>"; }).join("") + "</p>";
+    var details = check + more.map(function (t) { return '<p class="fine">' + esc(t) + "</p>"; }).join("");
     var tag = '<p class="fine">Status: ' + esc(s.status === "pending" ? "In review" : s.status === "approved" ? "Live" : "Left off") + "</p>";
     return '<article class="review"><h2>' + esc(s.name) + "</h2>" + tag + img +
       "<p>" + esc(s.when || "") + "</p><p>" + esc(where) + "</p>" +

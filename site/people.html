@@ -7,15 +7,15 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/people.css">
-<link rel="stylesheet" href="assets/staffnav.css">
+<link rel="stylesheet" href="assets/ui.css">
 <!--CONFIG-->
 <title>People · Subduction</title>
 </head>
-<body>
-<nav class="snav" aria-label="Staff pages"><a class="m" href="/" aria-label="Subduction home"><img src="assets/logo-64.webp" alt="" width="20" height="20"></a><a class="l" href="admin.html">Staff</a><a class="l" href="people.html" aria-current="page">People</a><a class="l" href="studio.html">Page studio</a><a class="l" href="shows-review.html">Listings</a></nav>
-<header class="top">
-  <a class="brand" href="admin.html"><img src="assets/logo.png" alt=""><b>People</b></a>
-</header>
+<body class="ui">
+<div class="ui-wrap pp-wrap">
+<div class="ui-bar"><a class="ui-brand" href="admin.html" aria-label="Staff home"><img src="assets/logo-64.webp" width="26" height="26" alt=""><b>Staff</b></a><div class="ui-bar-r"><a href="admin.html">Home</a><a href="shows-review.html">Requests</a></div></div>
+<h1 class="ui-title pp-title">People</h1>
+</div>
 <main>
   <p class="msg" id="msg" role="status">Loading…</p>
   <div id="app" hidden>
@@ -36,6 +36,7 @@
     <div class="chips" id="chips"></div>
     <p class="count" id="count"></p>
     <div class="scroll"><table id="t"></table></div>
+    <div class="ui-glass pp-cards" id="cards"></div>
     </div>
   </div>
 </main>
