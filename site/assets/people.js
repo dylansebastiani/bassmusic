@@ -67,6 +67,9 @@
       row: function (r) { return who(r) + td(KEYNAME(r.key)) + "<td>" + tag(r.status, false) + "</td>" + td(r.error || "No reason given", "dim") + td(day(r.when), "dim num"); },
       csv: ["name", "email", "key", "status", "error", "attempts", "when"] }
   };
+  // Deep link from the staff home: people.html#promoters, #leads, #waitlist, #emails and so on.
+  try { var h0 = location.hash.slice(1); if (TABS[h0]) tab = h0; } catch (e) {}
+
 
   // Quick filters: one row of chips per list, built from the data.
   var GROUP = {

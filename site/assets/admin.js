@@ -8,7 +8,7 @@
   var AKEY = "stack_admin", tok = null;
   try { tok = localStorage.getItem(AKEY); } catch (e) {}
   var TABS = ["shows", "tracks", "members", "numbers", "staff"], data = null, cur = null, curTab = "lineup", members = [];
-  var usd = function (c) { return "$" + ((c || 0) / 100).toFixed(c % 100 ? 2 : 0); };
+  var usd = function (c) { c = c || 0; return "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var num = function (n) { return (n || 0).toLocaleString(); };
 
   function req(url, body, raw) {
@@ -42,13 +42,15 @@
   }
   function say(id, t) { $(id).textContent = t || ""; }
   function signedOut() { tok = null; try { localStorage.removeItem(AKEY); } catch (e) {} $("app").hidden = true; $("login").hidden = false; $("signout").hidden = true; say("lmsg", "Signed out. Sign in again."); }
+  // One home screen (Tonight). Tracks, members, numbers and staff open from its bottom list, with a back link.
   function show(name) {
     TABS.forEach(function (n) { $("p-" + n).hidden = n !== name; });
-    [].forEach.call(document.querySelectorAll("#tabs [data-tab]"), function (b) { b.setAttribute("aria-selected", b.getAttribute("data-tab") === name ? "true" : "false"); });
-    try { history.replaceState(null, "", "#" + name); } catch (e) {}
+    $("home").hidden = name === "shows";
+    try { history.replaceState(null, "", name === "shows" ? location.pathname : "#" + name); } catch (e) {}
     scrollTo(0, 0);
   }
-  $("tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-tab]"); if (b) { if (b.getAttribute("data-tab") === "shows") closeShow(); show(b.getAttribute("data-tab")); } });
+  function goHome() { from = "tonight"; closeShow(); show("shows"); if (data) tonight(tn); }
+  $("home").addEventListener("click", goHome);
   $("signout").addEventListener("click", function () { try { localStorage.removeItem(AKEY); } catch (e) {} location.reload(); });
 
   // ---------- sign in ----------
@@ -78,36 +80,171 @@
         (e.city ? '<div class="where mono">' + esc(e.city) + "</div>" : "") + '<span class="go mono">Open →</span></button>';
     }).join("") : '<div class="empty">No shows yet. Add one below.</div>';
   }
-  $("shows").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) openShow(b.getAttribute("data-open")); });
+  $("shows").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) { from = "list"; openShow(b.getAttribute("data-open")); } });
+
+  // ================= HOME: the staff front page =================
+  // The next show that sells tickets (its flyer behind the name), the numbers, one big Add a guest button,
+  // what just sold, what needs you, and the five sections. Same show, sales and door-list data as the show tabs;
+  // the Needs you counts come from the owner function.
+  var tn = null, needs = null;
+  function soon() {
+    var now = new Date();
+    return (data.events || []).filter(function (e) { return e.starts_at && new Date(e.ends_at || e.starts_at) > now; })
+      .sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); });
+  }
+  function doorGet(slug, a) { var qs = "?e=" + encodeURIComponent(slug) + "&a=" + a; return cached(qs, function () { return req(DOOR + qs); }); }
+  function ago(t) {
+    var m = Math.max(0, Math.round((Date.now() - new Date(t)) / 60000));
+    return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " hr ago" : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  }
+  function inDays(t) { var d = Math.ceil((new Date(t) - Date.now()) / 864e5); return d <= 0 ? "tonight" : d === 1 ? "tomorrow" : "in " + d + " days"; }
+  function row(go, title, line, arrow) {
+    var tag = /^(https?:|\/|[a-z-]+\.html)/.test(go) ? 'a href="' + esc(go) + '"' : 'button type="button" data-go="' + esc(go) + '"';
+    return "<" + tag + "><span><b>" + esc(title) + "</b>" + (line ? "<small>" + esc(line) + "</small>" : "") + '</span><i aria-hidden="true">' + (arrow || "→") + "</i></" + tag.split(" ")[0] + ">";
+  }
+  function sections() {
+    return '<p class="ui-lab">Everything</p><div class="ui-glass">' +
+      row("all", "Shows", "Sales, door list, guests, artist passes, the page") +
+      row("shows-review.html", "Requests", "New listings waiting for a yes") +
+      row("people.html#promoters", "Promoters", "Who's connected to Stripe, their shows and money") +
+      row("people.html#artists", "Artists and music", "Artists on shows and the waitlist") +
+      row("people.html#fans", "Outreach", "Fans, buyers and leads, with one-tap email") + "</div>" +
+      '<footer class="ui-foot"><nav class="ui-alt"><button type="button" data-go="tracks">Tracks and QR</button><button type="button" data-go="members">Members</button><button type="button" data-go="numbers">Sticker numbers</button><a href="studio.html">Page studio</a><button type="button" data-go="staff">Staff list</button></nav></footer>';
+  }
+  function needsBox() {
+    var c = needs; if (!c) return "";
+    var out = [];
+    var req = (c.leads_new || 0) + (c.listings_waiting || 0);
+    if (c.listings_waiting) out.push(row("shows-review.html", c.listings_waiting + (c.listings_waiting === 1 ? " listing waits" : " listings wait") + " for a yes", "Approve or turn down"));
+    if (c.leads_new) out.push(row("people.html#leads", c.leads_new + (c.leads_new === 1 ? " new promoter lead" : " new promoter leads"), "Took the demo this week"));
+    if (c.promoters_no_stripe) out.push(row("people.html#promoters", c.promoters_no_stripe + (c.promoters_no_stripe === 1 ? " promoter without Stripe" : " promoters without Stripe"), "They can't get paid yet"));
+    if (c.waitlist_new) out.push(row("people.html#waitlist", c.waitlist_new + " new on the artist waitlist", "Joined this week"));
+    var em = (c.emails_failed || 0) + (c.emails_stuck || 0);
+    if (em) out.push(row("people.html#emails", em + (em === 1 ? " email didn't send" : " emails didn't send"), "See who it was for"));
+    if (c.referrals_owed) out.push(row("people.html#referrals", c.referrals_owed + " referral rewards owed", ""));
+    void req;
+    return out.length ? '<p class="ui-lab">Needs you</p><div class="ui-glass">' + out.join("") + "</div>" : "";
+  }
+  function loadNeeds() {
+    req(BASE + "owner").then(function (d) { needs = (d.today && d.today.counts) || null; var b = $("tnNeeds"); if (b) b.innerHTML = needsBox(); }).catch(function () {});
+  }
+  function tonight(slug, skip) {
+    var el = $("tonight"), up = soon();
+    if (!up.length) {
+      tn = null;
+      el.innerHTML = '<p class="ui-k">No shows coming up</p><h1 class="ui-title">Staff</h1>' +
+        '<button type="button" class="ui-go" data-go="add">Add a show</button><div id="tnNeeds">' + needsBox() + "</div>" + sections();
+      return;
+    }
+    var e = up.filter(function (x) { return x.slug === slug; })[0] || up[0]; tn = e.slug;
+    var sw = '<nav class="ui-tabs" role="tablist">' + up.slice(0, 4).map(function (x) {
+      return '<button type="button" role="tab" data-tn="' + esc(x.slug) + '" aria-selected="' + (x.slug === tn) + '">' + esc(x.name) + (x.slug === tn ? "" : " · " + esc(S.fmtDate(x.starts_at))) + "</button>";
+    }).join("") + '<button type="button" data-go="add">Add a show</button></nav>';
+    var meta = [e.venue, e.city].filter(Boolean).join(" · ");
+    el.innerHTML = '<div class="ui-hero short" id="tnArt" style="background-image:url(assets/art/smoke-green-tall.webp)"><div class="ui-over">' + sw +
+      '<p class="ui-k" id="tnKick">' + esc(fmt(e.starts_at)) + " · " + inDays(e.starts_at) + '</p><h1 class="ui-title">' + esc(e.name) + "</h1>" +
+      (meta ? '<p class="ui-meta">' + esc(meta) + "</p>" : "") + '</div></div><div class="tn-body"><p class="ui-note">Loading...</p></div><div id="tnNeeds">' + needsBox() + "</div>" + sections();
+    call("show&e=" + encodeURIComponent(tn)).then(function (d) {
+      if (tn !== e.slug) return;
+      if (!d.ticketed && (!slug || skip) && (skip || 0) < 3 && up.indexOf(e) < up.length - 1) { tonight(up[up.indexOf(e) + 1].slug, (skip || 0) + 1); return; }
+      if (!d.ticketed) {
+        el.querySelector(".tn-body").innerHTML = '<p class="ui-note">No tickets on this one. It shows on the members page.</p><p class="ui-lab">This show</p>' +
+          '<div class="ui-glass">' + row("page", "The page", "Details, address and page music") + "</div>";
+        return;
+      }
+      return Promise.all([doorGet(tn, "sales"), doorGet(tn, "guests").catch(function () { return { guests: [] }; })]).then(function (r) {
+        if (tn !== e.slug) return;
+        var s = r[0], g = r[1].guests || [];
+        var sold = s.by_type.reduce(function (a, t) { return a + t.sold; }, 0), comps = s.by_type.reduce(function (a, t) { return a + t.comps; }, 0);
+        var mid = new Date(); mid.setHours(0, 0, 0, 0);
+        var todayRows = s.recent.filter(function (o) { return new Date(o.paid_at) >= mid; });
+        var today = todayRows.reduce(function (a, o) { return a + (o.qty || 1); }, 0) + (todayRows.length === s.recent.length && s.recent.length >= 50 ? "+" : "");
+        var nights = (d.nights || []).map(function (n) {
+          var have = g.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label; }); });
+          var inn = have.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label && y.in; }); }).length;
+          return '<div class="ui-meter"><b>' + esc(String(n.label).split(" ")[0].slice(0, 3)) + '</b><span><i style="width:' + (have.length ? Math.round(100 * inn / have.length) : 0) + '%"></i></span><em>' + inn + " of " + have.length + " in</em></div>";
+        }).join("");
+        var feed = s.recent.slice(0, 3).map(function (o) {
+          return '<div class="ui-row"><span><b>' + esc(o.name || "Someone") + "</b><small>" + o.qty + (o.qty === 1 ? " ticket" : " tickets") + (o.promo ? " · code " + esc(o.promo) : "") + "</small></span><span><b>" + usd(o.total_cents) + "</b><small>" + esc(ago(o.paid_at)) + "</small></span></div>";
+        }).join("");
+        $("tnKick").innerHTML = '<span class="ui-live' + (s.sales_open ? "" : " off") + '">' + (s.sales_open ? "On sale" : "Sales off") + "</span> · " + esc(inDays(e.starts_at));
+        el.querySelector(".tn-body").innerHTML =
+          '<div class="ui-stat"><b>' + num(sold) + "</b><span>tickets sold</span></div>" +
+          '<div class="ui-nums"><div><b>' + usd(s.gross_cents) + "</b><span>Gross</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + today + "</b><span>Sold today</span></div></div>" +
+          nights +
+          '<button type="button" class="ui-go" data-go="guest">Add a guest</button>' +
+          '<nav class="ui-alt"><button type="button" data-go="find">Find someone</button>' +
+          '<button type="button" data-go="sales-toggle" data-open="' + (s.sales_open ? "1" : "0") + '">' + (s.sales_open ? "Turn sales off" : "Turn sales on") + "</button>" +
+          (d.event.page_url ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a>' : "") + "</nav>" +
+          '<p class="ui-lab">Just sold</p><div class="ui-glass">' + (feed || '<div class="ui-row"><span><small>No orders yet.</small></span></div>') +
+          row("sales", "All sales", "Ticket types, tiers, every order") + "</div>" +
+          '<p class="ui-lab">This show</p><div class="ui-glass">' + row("guests", "Door list", num(g.length) + " names. Search, resend, remove.") +
+          row("artists", "Artists", "Passes, their guests and who's selling") + row("page", "The page", "Lineup, flyers, codes, details, music") + "</div>";
+      });
+    }).catch(function (err) { if (tn === e.slug) el.querySelector(".tn-body").innerHTML = '<p class="ui-note">' + esc(err.message) + "</p>"; });
+  }
+  $("tonight").addEventListener("click", function (ev) {
+    var t = ev.target.closest("[data-tn]"); if (t) { tonight(t.getAttribute("data-tn")); return; }
+    var b = ev.target.closest("[data-go]"); if (!b) return;
+    var go = b.getAttribute("data-go");
+    if (go === "all" || go === "add") { from = "list"; $("tonight").hidden = true; $("showList").hidden = false; $("home").hidden = false; if (go === "add") { $("addShow").open = true; $("addShow").scrollIntoView(); } else scrollTo(0, 0); return; }
+    if (TABS.indexOf(go) >= 0) { show(go); return; }
+    if (go === "sales-toggle") {
+      var open = b.getAttribute("data-open") !== "1";
+      if (!confirm(open ? "Turn ticket sales ON? The page starts selling right away." : "Turn ticket sales OFF? Nobody can buy until you turn it back on.")) return;
+      b.disabled = true; pre = {};
+      req(DOOR + "?e=" + encodeURIComponent(tn) + "&a=settings", { sales_open: open }).then(function () { pre = {}; tonight(tn); }).catch(function (err) { b.disabled = false; alert(err.message); });
+      return;
+    }
+    from = "tonight";
+    var want = go === "guest" || go === "find" ? "guests" : go;
+    openShow(tn, false, want).then(function () {
+      if (!cur) return;
+      if (go === "guest") { $("gf").hidden = false; $("gadd").textContent = "Close"; $("gname").focus(); }
+      if (go === "find") $("gsearch").focus();
+    });
+  });
 
   // ================= SHOWS: one show =================
-  var SEGS = [["lineup", "Lineup"], ["sales", "Sales"], ["guests", "Door List"], ["artists", "Artists"], ["playlist", "Playlist"], ["codes", "Codes"], ["images", "Images"], ["details", "Details"]];
-  function openShow(slug, keepTab) {
-    $("showList").hidden = true; $("showView").hidden = false; scrollTo(0, 0);
+  var SEGS = [["sales", "Sales"], ["guests", "Door list"], ["artists", "Artists"], ["lineup", "Lineup"], ["codes", "Codes"], ["images", "Images"], ["playlist", "Playlist"], ["details", "Details"]];
+  // Four tabs on top. "The page" opens a short list of everything that shapes the public page.
+  var PAGE = { lineup: ["Lineup and set times", "Who plays, in what order, secret acts"], images: ["Flyers and link preview", "What people see on the page and in texts"],
+    codes: ["Promo codes", "A code per promoter or post, to see who sells"], details: ["Details and door PIN", "Venue, time, address, members page"], playlist: ["Page music", "What the music bar plays"] };
+  var from = "list";
+  function openShow(slug, keepTab, want) {
+    $("tonight").hidden = true; $("showList").hidden = true; $("home").hidden = true; $("showView").hidden = false; scrollTo(0, 0);
     $("svName").textContent = "Loading..."; $("svWhen").textContent = ""; $("svLinks").innerHTML = ""; $("seg").innerHTML = "";
-    SEGS.forEach(function (s) { $("sv-" + s[0]).hidden = true; });
+    SEGS.forEach(function (s) { $("sv-" + s[0]).hidden = true; }); $("sv-page").hidden = true; $("pgback").hidden = true;
     return call("show&e=" + encodeURIComponent(slug)).then(function (d) {
       cur = d; cur.base = (data.events || []).filter(function (x) { return x.slug === slug; })[0] || {};
       $("svName").textContent = d.event.name;
-      $("svWhen").textContent = [fmt(d.event.starts_at), d.event.city].filter(Boolean).join(" · ");
-      $("svLinks").innerHTML = d.ticketed ? '<a class="pill" href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a>' +
-        '<a class="pill" href="door.html?e=' + esc(slug) + '" target="_blank" rel="noopener">Door app ↗</a>' +
-        '<span class="pill ' + (d.event.sales_open ? "on" : "") + '">Sales ' + (d.event.sales_open ? "on" : "off") + "</span>" +
-        '<span class="pill ' + (d.lineup_public ? "on" : "") + '">Lineup ' + (d.lineup_public ? "public" : "hidden") + "</span>" : "";
-      var segs = d.ticketed ? SEGS : [["details", "Details"], ["playlist", "Playlist"]];
-      $("seg").innerHTML = segs.map(function (s) { return '<button type="button" data-seg="' + s[0] + '">' + s[1] + "</button>"; }).join("");
-      seg(keepTab && segs.some(function (s) { return s[0] === curTab; }) ? curTab : segs[0][0]);
+      $("svWhen").innerHTML = esc([fmt(d.event.starts_at), d.event.city].filter(Boolean).join(" · ")) + (d.ticketed ? '<br><span class="ui-live' + (d.event.sales_open ? "" : " off") + '">' + (d.event.sales_open ? "On sale" : "Sales off") + "</span> · Lineup " + (d.lineup_public ? "public" : "hidden") : "");
+      $("svLinks").innerHTML = d.ticketed ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a><a href="door.html?e=' + esc(slug) + '" target="_blank" rel="noopener">Door app ↗</a>' : "";
+      var top = d.ticketed ? [["sales", "Sales"], ["guests", "Door list"], ["artists", "Artists"], ["page", "The page"]] : [["page", "The page"]];
+      $("seg").innerHTML = top.length > 1 ? top.map(function (s) { return '<button type="button" role="tab" data-seg="' + s[0] + '">' + s[1] + "</button>"; }).join("") : "";
+      var pick = want || (keepTab && curTab);
+      var ok = pick && (top.some(function (s) { return s[0] === pick; }) || (PAGE[pick] && (d.ticketed || pick === "details" || pick === "playlist")));
+      seg(ok ? pick : top[0][0]);
       // Load the other tabs in the background so they open instantly.
       if (d.ticketed) { door("sales").catch(function () {}); door("guests").catch(function () {}); artGet().catch(function () {}); }
     }).catch(function (err) { $("svName").textContent = err.message; });
   }
-  function closeShow() { cur = null; $("showView").hidden = true; $("showList").hidden = false; }
-  $("back").addEventListener("click", function () { closeShow(); scrollTo(0, 0); });
+  function closeShow() { cur = null; $("showView").hidden = true; $("showList").hidden = from !== "list"; $("tonight").hidden = from === "list"; $("home").hidden = from !== "list"; }
+  $("back").addEventListener("click", function () { if (from === "tonight") goHome(); else { closeShow(); scrollTo(0, 0); } });
   $("seg").addEventListener("click", function (e) { var b = e.target.closest("[data-seg]"); if (b) seg(b.getAttribute("data-seg")); });
+  $("pageRows").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) seg(b.getAttribute("data-go")); });
+  $("pgback").addEventListener("click", function () { seg("page"); });
   function seg(name) {
     curTab = name;
+    var inPage = name === "page" || !!PAGE[name];
     SEGS.forEach(function (s) { $("sv-" + s[0]).hidden = s[0] !== name; });
-    [].forEach.call($("seg").children, function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-seg") === name ? "true" : "false"); });
+    $("sv-page").hidden = name !== "page"; $("pgback").hidden = !PAGE[name];
+    [].forEach.call($("seg").children, function (b) { var k = b.getAttribute("data-seg"); b.setAttribute("aria-selected", k === name || (k === "page" && inPage) ? "true" : "false"); });
+    if (name === "page") {
+      var keys = cur.ticketed ? ["lineup", "images", "codes", "details", "playlist"] : ["details", "playlist"];
+      $("pageRows").innerHTML = keys.map(function (k) { return row(k, PAGE[k][0], PAGE[k][1]); }).join("");
+      return;
+    }
     ({ lineup: drawLineup, sales: sales, guests: guests, artists: artists, playlist: playlist, codes: codes, images: drawImages, details: drawDetails })[name]();
   }
   function refreshShow() { return openShow(cur.event.slug, true); }
@@ -124,8 +261,8 @@
     var pub = cur.lineup_public;
     $("luState").className = "banner " + (pub ? "on" : "");
     $("luState").innerHTML = pub
-      ? "<div><b>Lineup is public.</b> The ticket page and flyers show it. Saving changes here updates the page right away.</div><button type=\"button\" class=\"btn ghost\" id=\"luToggle\">Hide lineup</button>"
-      : "<div><b>Lineup is hidden.</b> The ticket page says \"Lineup coming soon\". Edit it here, then reveal it when you're ready.</div><button type=\"button\" class=\"btn\" id=\"luToggle\">Reveal lineup</button>";
+      ? "<div><b>Lineup is public.</b> The ticket page and flyers show it. Saving changes here updates the page right away.</div><button type=\"button\" class=\"ui-sm\" id=\"luToggle\">Hide lineup</button>"
+      : "<div><b>Lineup is hidden.</b> The ticket page says \"Lineup coming soon\". Edit it here, then reveal it when you're ready.</div><button type=\"button\" class=\"ui-go\" id=\"luToggle\">Reveal lineup</button>";
     var secretAny = cur.nights.some(function (n) { return n.acts.some(function (a) { return a.secret; }); });
     $("luOpts").innerHTML = '<label class="luopt"><input type="checkbox" id="luHideTimes"' + (cur.hide_set_times ? " checked" : "") + '> Hide set times on the public page</label>' +
       '<p class="mono luhint">Tick <b>Secret</b> on an act to keep it off the public page. One "Headliner TBA" line shows in its place, and the flyers stay hidden until nothing is secret.' + (secretAny ? " " + "Secret now: " + cur.nights.map(function (n) { return n.acts.filter(function (a) { return a.secret; }).map(function (a) { return esc(a.name); }).join(", "); }).filter(Boolean).join(" · ") + "." : "") + "</p>";
@@ -173,27 +310,27 @@
   // ---------- sales ----------
   var lastSales = null;
   function sales() {
-    $("sstats").innerHTML = '<div class="stat"><b>…</b><span>Loading</span></div>';
+    $("sstats").innerHTML = '<p class="ui-note">Loading...</p>';
     return door("sales").then(function (d) {
       lastSales = d;
       var sold = d.by_type.reduce(function (s, t) { return s + t.sold; }, 0), comps = d.by_type.reduce(function (s, t) { return s + t.comps; }, 0);
-      $("sstats").innerHTML = [["Gross", usd(d.gross_cents)], ["Tickets sold", sold], ["Guest list", comps], ["Orders", d.orders]]
-        .map(function (x) { return '<div class="stat"><b>' + x[1] + "</b><span>" + x[0] + "</span></div>"; }).join("");
+      $("sstats").innerHTML = '<div class="ui-stat"><b>' + usd(d.gross_cents) + "</b><span>gross</span></div>" +
+        '<div class="ui-nums"><div><b>' + num(sold) + "</b><span>Tickets sold</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + num(d.orders) + "</b><span>Orders</span></div></div>";
       $("stypes").innerHTML = d.by_type.filter(function (t) { return t.tiers.length && (!/test/i.test(t.name) || t.sold); }).map(function (t) {
-        var tot = t.tiers.reduce(function (s, r) { return s + r.qty; }, 0), pct = tot ? Math.min(100, Math.round(100 * t.sold / tot)) : 0;
-        return '<div class="ttype"><div class="tt"><b>' + esc(t.name) + '</b><span class="mono">' + t.sold + " / " + tot + " sold" + (t.comps ? " · " + t.comps + " guest list" : "") +
-          (t.now && t.now.tier ? " · now " + esc(t.now.tier.name) + " " + usd(t.now.tier.price_cents) + " (" + t.now.tier.left + " left)" : t.now && t.now.sold_out ? " · SOLD OUT" : "") + "</span></div>" +
-          '<div class="meter"><i style="width:' + pct + '%"></i></div>' +
-          '<div class="tiers">' + t.tiers.map(function (r) { return '<span class="' + (r.sold >= r.qty ? "done" : "") + '">' + esc(r.name) + " · " + usd(r.price_cents) + " · " + r.sold + "/" + r.qty + "</span>"; }).join("") + "</div></div>";
-      }).join("");
-      $("salesState").innerHTML = d.sales_open ? "<b>Ticket sales are ON</b>" : "<b>Ticket sales are OFF</b>";
+        var tot = t.tiers.reduce(function (s, r) { return s + r.qty; }, 0);
+        var now = t.now && t.now.tier ? "Now " + esc(t.now.tier.name) + " at " + usd(t.now.tier.price_cents) + ", " + t.now.tier.left + " left" : t.now && t.now.sold_out ? "Sold out" : "";
+        return '<div class="ui-row"><span><b>' + esc(t.name) + "</b><small>" + t.sold + " of " + tot + " sold" + (t.comps ? " · " + t.comps + " guest list" : "") + (now ? " · " + now : "") + "</small>" +
+          "<small>" + t.tiers.map(function (r) { return esc(r.name) + " " + usd(r.price_cents) + " " + (r.sold >= r.qty ? "sold out" : r.sold + "/" + r.qty); }).join(" · ") + "</small></span></div>";
+      }).join("") || '<div class="ui-row"><span><small>No ticket types yet.</small></span></div>';
+      $("salesState").textContent = d.sales_open ? "Ticket sales are on." : "Ticket sales are off.";
       $("salesBtn").textContent = d.sales_open ? "Turn off" : "Turn on";
       $("salesBtn").setAttribute("data-open", d.sales_open ? "1" : "0");
-      $("otable").querySelector("tbody").innerHTML = d.recent.length ? d.recent.map(function (o) {
-        return "<tr><td>" + esc(o.name) + '</td><td class="num">' + o.qty + '</td><td class="num">' + usd(o.total_cents) + "</td><td>" + esc(o.promo || "") + "</td><td>" + new Date(o.paid_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "</td></tr>";
-      }).join("") : '<tr><td colspan="5">No orders yet.</td></tr>';
+      $("otable").innerHTML = d.recent.length ? d.recent.map(function (o) {
+        return '<div class="ui-row"><span><b>' + esc(o.name) + "</b><small>" + o.qty + (o.qty === 1 ? " ticket" : " tickets") + (o.promo ? " · code " + esc(o.promo) : "") + " · " +
+          new Date(o.paid_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "</small></span><span><b>" + usd(o.total_cents) + "</b></span></div>";
+      }).join("") : '<div class="ui-row"><span><small>No orders yet.</small></span></div>';
       return d;
-    }).catch(function (err) { $("sstats").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
+    }).catch(function (err) { $("sstats").innerHTML = '<p class="ui-note">' + esc(err.message) + "</p>"; });
   }
   $("salesBtn").addEventListener("click", function () {
     var open = $("salesBtn").getAttribute("data-open") !== "1";
@@ -209,7 +346,7 @@
       $("gtype").innerHTML = gt.map(function (t) { return '<option value="' + esc(t.slug) + '">' + esc(t.name) + ((t.night_ids || []).length > 1 ? " (both nights)" : " only") + "</option>"; }).join("");
       $("gtype").setAttribute("data-show", cur.event.slug);
     }
-    $("guests").innerHTML = '<div class="empty">Loading...</div>';
+    $("guests").innerHTML = '<div class="ui-row"><span><small>Loading...</small></span></div>';
     door("guests").then(function (d) { GL = d.guests; drawList(); })
       .catch(function (err) { $("guests").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
   }
@@ -221,32 +358,33 @@
     var n = function (k) { return k === "all" ? GL.length : GL.filter(function (g) { return g.kind === k; }).length; };
     $("gtotal").textContent = GL.length;
     $("gfilter").innerHTML = KINDS.filter(function (k) { return k[0] === "all" || n(k[0]); }).map(function (k) {
-      return '<button type="button" data-k="' + k[0] + '" aria-pressed="' + (GF === k[0]) + '">' + k[1] + " <i>" + n(k[0]) + "</i></button>";
+      return '<button type="button" role="tab" data-k="' + k[0] + '" aria-selected="' + (GF === k[0]) + '">' + k[1] + " " + n(k[0]) + "</button>";
     }).join("");
     var q = $("gsearch").value.trim().toLowerCase();
     var rows = GL.filter(function (g) { return (GF === "all" || g.kind === GF) && (!q || [g.name, g.real_name, g.email, g.code, g.list].join(" ").toLowerCase().indexOf(q) >= 0); });
     var inside = rows.filter(function (g) { return g.nights.some(function (x) { return x.in; }); }).length;
     say("gcount", rows.length ? rows.length + " shown" + (inside ? " · " + inside + " checked in" : "") : "");
     $("guests").innerHTML = rows.length ? rows.map(function (g) {
-      var badges = g.nights.map(function (x) { return '<em class="nt' + (x.in ? " in" : "") + '">' + esc(x.label.split(" ")[0]) + (x.in ? " ✓" : "") + "</em>"; }).join("");
-      return '<div class="person k-' + g.kind + '"><div><b>' + esc(g.name || "No name") + ' <small class="kind">' + KLABEL[g.kind] + "</small></b>" +
-        (g.real_name ? '<span class="mono">ID name: ' + esc(g.real_name) + "</span>" : "") +
-        '<span class="mono">' + esc(g.type || "") + (g.list && g.kind !== "artist" ? " · " + esc(g.list) + "'s list" : "") + " · " + esc(g.code) + (g.email ? " · " + esc(g.email) : "") + (g.phone ? " · " + esc(g.phone) : "") + "</span>" +
-        '<span class="nts">' + badges + "</span></div>" +
-        '<span class="pa">' + (g.email ? '<button type="button" data-resend="' + esc(g.ticket_id) + '">Resend</button>' : "") +
-        (g.comp && g.kind !== "artist" ? '<button type="button" data-void="' + esc(g.ticket_id) + '">Remove</button>' : "") + "</span></div>";
-    }).join("") : '<div class="empty">' + (GL.length ? "No one matches." : "No one yet.") + "</div>";
+      var nights = g.nights.map(function (x) { return esc(x.label.split(" ")[0]) + (x.in ? " ✓ in" : ""); }).join(" · ");
+      return '<div class="ui-row"><span><b>' + esc(g.name || "No name") + "</b>" +
+        "<small>" + KLABEL[g.kind] + " · " + esc(g.type || "") + (g.list && g.kind !== "artist" ? " · " + esc(g.list) + "'s list" : "") + " · " + esc(g.code) + "</small>" +
+        (g.real_name ? "<small>ID name: " + esc(g.real_name) + "</small>" : "") +
+        ((g.email || g.phone) ? "<small>" + [g.email, g.phone].filter(Boolean).map(esc).join(" · ") + "</small>" : "") +
+        (nights ? "<small>" + nights + "</small>" : "") + "</span>" +
+        "<span>" + (g.email ? '<button type="button" class="ui-sm" data-resend="' + esc(g.ticket_id) + '">Resend</button>' : "") +
+        (g.comp && g.kind !== "artist" ? ' <button type="button" class="ui-sm danger" data-void="' + esc(g.ticket_id) + '">Remove</button>' : "") + "</span></div>";
+    }).join("") : '<div class="ui-row"><span><small>' + (GL.length ? "No one matches." : "No one yet.") + "</small></span></div>";
   }
   $("gfilter").addEventListener("click", function (e) { var b = e.target.closest("[data-k]"); if (b) { GF = b.getAttribute("data-k"); drawList(); } });
   $("gsearch").addEventListener("input", drawList);
-  $("gadd").addEventListener("click", function () { var f = $("gf"); f.hidden = !f.hidden; $("gadd").textContent = f.hidden ? "+ Add to guest list" : "Close"; if (!f.hidden) $("gname").focus(); });
+  $("gadd").addEventListener("click", function () { var f = $("gf"); f.hidden = !f.hidden; $("gadd").textContent = f.hidden ? "Add to guest list" : "Close"; if (!f.hidden) $("gname").focus(); });
   // Same checks as checkout: full name, a real email (with a nudge for common typos), a reachable phone.
   var FIX = { "gmial.com": "gmail.com", "gmal.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gmail.co": "gmail.com", "gmail.con": "gmail.com", "yaho.com": "yahoo.com", "yahoo.con": "yahoo.com", "hotmial.com": "hotmail.com", "iclod.com": "icloud.com", "icloud.con": "icloud.com", "outlok.com": "outlook.com" };
   function checkEmail() {
     var v = $("gemail").value.trim().toLowerCase(), h = $("gemailh"), dom = v.split("@")[1] || "";
     if (!v) { h.textContent = ""; return false; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) { h.textContent = "That email doesn't look complete."; h.className = "hint bad"; return false; }
-    if (FIX[dom]) { h.innerHTML = 'Did you mean <button type="button" class="mini" id="gfix">' + esc(v.split("@")[0] + "@" + FIX[dom]) + "</button>?"; h.className = "hint"; return true; }
+    if (FIX[dom]) { h.innerHTML = 'Did you mean <button type="button" class="ui-sm" id="gfix">' + esc(v.split("@")[0] + "@" + FIX[dom]) + "</button>?"; h.className = "hint"; return true; }
     h.textContent = ""; return true;
   }
   function checkPhone() {
@@ -289,7 +427,7 @@
       (p.bio ? '<p class="abio">' + esc(p.bio) + "</p>" : "") +
       (links.length ? '<div class="alinks">' + links.map(function (k) { return '<a href="' + esc(p.links[k]) + '" target="_blank" rel="noopener nofollow">' + esc(k) + " ↗</a>"; }).join("") + "</div>" : "") +
       (p.rider ? '<div class="arider"><b>Their notes for you</b>' + esc(p.rider) + "</div>" : "") +
-      (has && !a.revoked ? '<button type="button" class="mini" data-hide="' + esc(a.id) + '" data-h="' + (p.hidden ? "" : "1") + '">' + (p.hidden ? "Show on lineup" : "Hide from lineup") + "</button>" : "") +
+      (has && !a.revoked ? '<button type="button" class="ui-sm" data-hide="' + esc(a.id) + '" data-h="' + (p.hidden ? "" : "1") + '">' + (p.hidden ? "Show on lineup" : "Hide from lineup") + "</button>" : "") +
       "</div></div>";
   }
   // Fans who downloaded artists' tracks at this show, grouped by artist for the cards below.
@@ -318,9 +456,9 @@
         return '<div class="asell"><b>' + esc(l.label) + "</b> · " + num(l.taps) + (l.taps === 1 ? " scan" : " scans") + " (" + num(l.people) + " people) · <b>" +
           num(l.tickets) + (l.tickets === 1 ? " ticket" : " tickets") + "</b>" + (l.tickets ? " · " + usd(l.revenue_cents) : "") +
           (l.people ? " · " + Math.round(100 * l.orders / l.people) + "% bought" : "") +
-          '<div class="mono asub">' + esc(l.link.replace(/^https?:\/\//, "")) + ' · <button type="button" class="mini" data-copy="' + esc(l.link) + '">Copy link</button> <a class="mini" href="' + esc(l.qr) + '" target="_blank" rel="noopener">QR code ↗</a></div></div>';
+          '<div class="mono asub">' + esc(l.link.replace(/^https?:\/\//, "")) + ' · <button type="button" class="ui-sm" data-copy="' + esc(l.link) + '">Copy link</button> <a class="ui-sm" href="' + esc(l.qr) + '" target="_blank" rel="noopener">QR code ↗</a></div></div>';
       }).join("") +
-      '<form class="msform" data-tlnew><label for="tlname">New link</label><input id="tlname" type="text" maxlength="60" placeholder="e.g. Handbills, Poster at the record store"><button type="submit" class="mini">Make link</button></form></div>';
+      '<form class="msform" data-tlnew><label for="tlname">New link</label><input id="tlname" type="text" maxlength="60" placeholder="e.g. Handbills, Poster at the record store"><button type="submit" class="ui-sm">Make link</button></form></div>';
   }
   document.addEventListener("submit", function (e) {
     var f = e.target.closest && e.target.closest("[data-tlnew]"); if (!f) return;
@@ -342,14 +480,14 @@
     Promise.all([artGet(), dl, sold]).then(function (x) { return x[0]; }).then(function (d) {
       if (SOLDSUM && d.artists.length) d.artists.sort(function (p, q) { return ((SOLD[q.id] || {}).tickets || 0) - ((SOLD[p.id] || {}).tickets || 0); });
       $("artists").innerHTML = trackBox(SOLDSUM) + (SOLDSUM && d.artists.length ? '<div class="mono asub sellsum">Artists sold <b>' + num(SOLDSUM.credited_tickets) + "</b> of " + num(SOLDSUM.all_tickets) + " paid tickets so far</div>" +
-        (SOLDSUM.can_set_milestone ? '<form class="msform" data-ms><label for="msn">Star artists at</label><input id="msn" type="number" min="1" max="9999" inputmode="numeric" value="' + (SOLDSUM.milestone || "") + '" placeholder="e.g. 10"><span>tickets</span><button type="submit" class="mini">Save</button><small>Only you see this. Artists never do.</small></form>' : "") : "") +
+        (SOLDSUM.can_set_milestone ? '<form class="msform" data-ms><label for="msn">Star artists at</label><input id="msn" type="number" min="1" max="9999" inputmode="numeric" value="' + (SOLDSUM.milestone || "") + '" placeholder="e.g. 10"><span>tickets</span><button type="submit" class="ui-sm">Save</button><small>Only you see this. Artists never do.</small></form>' : "") : "") +
         (d.artists.length ? d.artists.map(function (a) {
         var status = a.revoked ? '<span class="chip alt">cancelled</span>' : a.claimed ? '<span class="chip gold">pass sent</span>' : '<span class="chip alt">link not used yet</span>';
         return '<div class="acard2' + (a.revoked ? " off" : "") + '"><div class="ah"><b>' + esc(a.name) + "</b>" + status + "</div>" +
           (a.full_name || a.email || a.phone ? '<div class="mono asub">' + [a.full_name, a.email, a.phone].filter(Boolean).map(esc).join(" · ") + "</div>" : "") +
           ((a.members || []).map(function (m) {
-            return '<div class="mono asub">+ ' + esc(m.full_name) + " · " + esc(m.email) + ' <button type="button" class="mini" data-copy="' + esc(m.link) + '">Copy their link</button>' +
-              (a.revoked ? "" : ' <button type="button" class="mini danger" data-mrm="' + esc(m.id) + '" data-act="' + esc(a.id) + '" data-name="' + esc(m.full_name) + '">Remove</button>') + "</div>";
+            return '<div class="mono asub">+ ' + esc(m.full_name) + " · " + esc(m.email) + ' <button type="button" class="ui-sm" data-copy="' + esc(m.link) + '">Copy their link</button>' +
+              (a.revoked ? "" : ' <button type="button" class="ui-sm danger" data-mrm="' + esc(m.id) + '" data-act="' + esc(a.id) + '" data-name="' + esc(m.full_name) + '">Remove</button>') + "</div>";
           }).join("")) +
           '<div class="mono asub">' + a.guests.length + " of " + a.spots + " guest spots used" + ((a.members || []).length ? " (shared)" : "") + "</div>" +
           (a.guests.length ? '<div class="aguests">' + a.guests.map(function (g) { return "<span>" + esc(g.name) + "</span>"; }).join("") + "</div>" : "") +
@@ -359,13 +497,13 @@
             (SOLD[a.id].tickets ? " · " + usd(SOLD[a.id].revenue_cents) + " · " + SOLD[a.id].by_link + " by link, " + SOLD[a.id].by_code + " by code" : "") +
             '<div class="mono asub">' + num(SOLD[a.id].clicks) + " link taps (" + num(SOLD[a.id].people) + " people)" +
             (SOLD[a.id].people ? " · " + Math.round(100 * SOLD[a.id].orders / SOLD[a.id].people) + "% bought" : "") + "</div>" +
-            '<div class="mono asub">' + esc(SOLD[a.id].link.replace(/^https?:\/\//, "")) + " · code " + esc(SOLD[a.id].code) + ' · <button type="button" class="mini" data-copy="' + esc(SOLD[a.id].link) + '">Copy sell link</button></div></div>' : "") +
-          (DLS[a.id] && DLS[a.id].length ? '<div class="mono asub">' + DLS[a.id].length + " track download" + (DLS[a.id].length === 1 ? "" : "s") + ' · <button type="button" class="mini" data-fans="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Download fan list</button></div>' : "") +
-          (a.revoked ? "" : '<div class="atools"><button type="button" class="mini" data-copy="' + esc(a.link) + '">Copy pass link</button>' +
-            '<a class="mini" href="' + esc(a.link) + '" target="_blank" rel="noopener">Open their page ↗</a>' +
-            '<span class="spin"><button type="button" class="mini" data-spots="' + esc(a.id) + '" data-n="' + Math.max(0, a.spots - 1) + '" aria-label="Fewer spots">−</button><span>' + a.spots + ' spots</span><button type="button" class="mini" data-spots="' + esc(a.id) + '" data-n="' + (a.spots + 1) + '" aria-label="More spots">+</button></span>' +
-            '<button type="button" class="mini" data-madd="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Add a member</button>' +
-            '<button type="button" class="mini danger" data-revoke="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Cancel artist</button></div>') + "</div>";
+            '<div class="mono asub">' + esc(SOLD[a.id].link.replace(/^https?:\/\//, "")) + " · code " + esc(SOLD[a.id].code) + ' · <button type="button" class="ui-sm" data-copy="' + esc(SOLD[a.id].link) + '">Copy sell link</button></div></div>' : "") +
+          (DLS[a.id] && DLS[a.id].length ? '<div class="mono asub">' + DLS[a.id].length + " track download" + (DLS[a.id].length === 1 ? "" : "s") + ' · <button type="button" class="ui-sm" data-fans="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Download fan list</button></div>' : "") +
+          (a.revoked ? "" : '<div class="atools"><button type="button" class="ui-sm" data-copy="' + esc(a.link) + '">Copy pass link</button>' +
+            '<a class="ui-sm" href="' + esc(a.link) + '" target="_blank" rel="noopener">Open their page ↗</a>' +
+            '<span class="spin"><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + Math.max(0, a.spots - 1) + '" aria-label="Fewer spots">−</button><span>' + a.spots + ' spots</span><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + (a.spots + 1) + '" aria-label="More spots">+</button></span>' +
+            '<button type="button" class="ui-sm" data-madd="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Add a member</button>' +
+            '<button type="button" class="ui-sm danger" data-revoke="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Cancel artist</button></div>') + "</div>";
       }).join("") : '<div class="empty">No artists yet. Create one above.</div>');
     }).catch(function (err) { $("artists").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
   }
@@ -374,9 +512,9 @@
   function plKeep() { (pl && pl.tracks || []).forEach(function (t, i) { var a = $("plt" + i), b = $("pla" + i); if (a) t.title = a.value.trim(); if (b) t.artist = b.value.trim(); }); }
   function plDraw() {
     var own = pl.mode === "upload", full = pl.tracks.length >= (pl.max || 20);
-    $("plMode").innerHTML = '<button type="button" class="mini" data-plmode="subduction" aria-pressed="' + !own + '">Subduction tracks</button><button type="button" class="mini" data-plmode="upload" aria-pressed="' + own + '">Our own tracks</button>';
+    $("plMode").innerHTML = '<button type="button" class="ui-sm" data-plmode="subduction" aria-pressed="' + !own + '">Subduction tracks</button><button type="button" class="ui-sm" data-plmode="upload" aria-pressed="' + own + '">Our own tracks</button>';
     $("plOwn").innerHTML = own ? (pl.tracks.length ? pl.tracks.map(function (t, i) {
-        return '<div class="plrow"><input type="text" id="plt' + i + '" maxlength="80" value="' + esc(t.title) + '" aria-label="Track title" placeholder="Title"><input type="text" id="pla' + i + '" maxlength="80" value="' + esc(t.artist || "") + '" aria-label="Artist" placeholder="Artist"><button type="button" class="mini danger" data-plrm="' + i + '">Remove</button></div>';
+        return '<div class="plrow"><input type="text" id="plt' + i + '" maxlength="80" value="' + esc(t.title) + '" aria-label="Track title" placeholder="Title"><input type="text" id="pla' + i + '" maxlength="80" value="' + esc(t.artist || "") + '" aria-label="Artist" placeholder="Artist"><button type="button" class="ui-sm danger" data-plrm="' + i + '">Remove</button></div>';
       }).join("") : '<div class="empty">No tracks yet. Add one below.</div>') +
       (full ? '<p class="fine">That\'s the most a show can have (' + (pl.max || 20) + ').</p>' : '<label class="pladd"><b>+ Add a track</b><span class="mono" id="plSt">MP3, WAV or M4A, up to 50 MB</span><span class="plbar"><i id="plBar"></i></span><input type="file" id="plFile" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4"></label>')
       : '<p class="fine">The page plays a random mix of Subduction tracks, plus anything the artists add. Nothing to upload.</p>';
@@ -388,9 +526,9 @@
         '<div class="plfields"><input type="text" maxlength="80" value="' + esc(t.title) + '" data-pltitle aria-label="Track name" placeholder="Track name">' +
         '<input type="text" maxlength="80" value="' + esc(t.artist || "") + '" data-plartist aria-label="Artist" placeholder="Artist">' +
         '<label class="plchk"><input type="checkbox" data-plfree' + (t.free_download ? " checked" : "") + '> Free download</label>' +
-        '<div class="plbtns"><button type="button" class="mini" data-plsave="' + id + '">Save</button>' +
+        '<div class="plbtns"><button type="button" class="ui-sm" data-plsave="' + id + '">Save</button>' +
         '<label class="mini plrep">Replace file<input type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4" data-plfile="' + id + '"></label>' +
-        '<button type="button" class="mini danger" data-plarm="' + id + '">Remove</button></div>' +
+        '<button type="button" class="ui-sm danger" data-plarm="' + id + '">Remove</button></div>' +
         '<span class="mono plst" data-plst="' + id + '">' + esc((t.ext || "").toUpperCase()) + '</span><span class="plbar"><i data-plbar="' + id + '"></i></span></div></div>';
     }).join("") : '<div class="empty">Artists add their own tracks from their artist link. They show up here.</div>';
     var f = $("plFile"); if (f) f.onchange = plUpload;
@@ -399,7 +537,7 @@
     $("plFans").innerHTML = '<div class="empty">Loading...</div>';
     req(PLF + "?a=downloads&e=" + encodeURIComponent(cur.event.slug)).then(function (d) {
       var rows = d.downloads || [];
-      $("plFans").innerHTML = rows.length ? '<div class="plfan"><b>' + rows.length + " download" + (rows.length === 1 ? "" : "s") + '</b> <button type="button" class="mini" id="plCsv">Download fan list (CSV)</button></div>' +
+      $("plFans").innerHTML = rows.length ? '<div class="plfan"><b>' + rows.length + " download" + (rows.length === 1 ? "" : "s") + '</b> <button type="button" class="ui-sm" id="plCsv">Download fan list (CSV)</button></div>' +
         rows.slice(0, 8).map(function (x) { return '<div class="mono asub">' + esc(x.name) + " · " + esc(x.track_title || "") + " · " + esc(x.zip || "") + "</div>"; }).join("") +
         (rows.length > 8 ? '<div class="mono asub">+ ' + (rows.length - 8) + " more in the CSV</div>" : "")
         : '<div class="empty">No downloads yet. When an artist turns on free download, fans give their name, email, phone and ZIP to get the track.</div>';
@@ -562,8 +700,8 @@
     return '<div class="slot"><div class="sl mono">' + esc(label) + "</div>" +
       (url || fallback ? '<a href="' + esc(url || fallback) + '" target="_blank" rel="noopener"><img src="' + esc(url || fallback) + '" alt=""></a>' : '<div class="noimg">No image yet</div>') +
       (fallback && !url ? '<div class="fine">Using the built-in image</div>' : "") +
-      '<label class="btn ghost up">Upload<input type="file" accept="image/*" data-up="' + kind + '" data-night="' + esc(night || "") + '" hidden></label>' +
-      (url ? '<button type="button" class="mini" data-clear="' + kind + '" data-night="' + esc(night || "") + '">' + (fallback ? "Back to built-in" : "Remove") + "</button>" : "") +
+      '<label class="ui-sm up">Upload<input type="file" accept="image/*" data-up="' + kind + '" data-night="' + esc(night || "") + '" hidden></label>' +
+      (url ? '<button type="button" class="ui-sm" data-clear="' + kind + '" data-night="' + esc(night || "") + '">' + (fallback ? "Back to built-in" : "Remove") + "</button>" : "") +
       '<div class="msg"></div></div>';
   }
   function drawImages() {
@@ -622,17 +760,17 @@
     var secret = cur.event.secret;
     $("detailsForm").innerHTML = '<form class="form" id="df" novalidate>' +
       (secret ? '<div class="banner"><div><b>Secret location.</b> ' + (cur.event.address_live ? "The address is live on tickets now." : "The address goes out automatically " + esc(fmt(cur.event.reveal_at)) + ", by email to every ticket holder.") + "</div></div>" : "") +
-      '<label>Name</label><input type="text" name="name" value="' + v(e.name || cur.event.name) + '">' +
-      '<label>Type</label><select name="kind">' + ["show", "popup", "drop", "other"].map(function (k) { return '<option value="' + k + '"' + ((e.kind || "show") === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select>" +
-      (secret ? "" : '<label>Venue</label><input type="text" name="venue" value="' + v(e.venue) + '"><label>Address</label><input type="text" name="address" value="' + v(e.address) + '">') +
-      '<label>City</label><input type="text" name="city" value="' + v(e.city) + '">' +
-      '<label>Starts</label><input type="datetime-local" name="starts_at" value="' + dt(e.starts_at) + '">' +
-      '<label>Ends</label><input type="datetime-local" name="ends_at" value="' + dt(e.ends_at) + '">' +
-      (cur.ticketed ? "" : '<label>Tickets / info link</label><input type="url" name="ticket_url" value="' + v(e.ticket_url) + '">') +
-      '<label>Stickers printed</label><input type="number" name="stickers" min="0" value="' + (e.stickers || 0) + '">' +
-      '<label>Details</label><input type="text" name="description" value="' + v(e.description) + '">' +
-      '<button type="submit" class="btn">Save details</button><div class="msg" id="dmsg" role="status"></div>' +
-      '<button type="button" class="btn ghost" id="dToggle">' + (e.is_active === false ? "Switch show on" : "Switch show off") + "</button></form>";
+      '<label class="ui-fl">Name</label><input class="ui-field" type="text" name="name" value="' + v(e.name || cur.event.name) + '">' +
+      '<label class="ui-fl">Type</label><select class="ui-field" name="kind">' + ["show", "popup", "drop", "other"].map(function (k) { return '<option value="' + k + '"' + ((e.kind || "show") === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select>" +
+      (secret ? "" : '<label class="ui-fl">Venue</label><input class="ui-field" type="text" name="venue" value="' + v(e.venue) + '"><label class="ui-fl">Address</label><input class="ui-field" type="text" name="address" value="' + v(e.address) + '">') +
+      '<label class="ui-fl">City</label><input class="ui-field" type="text" name="city" value="' + v(e.city) + '">' +
+      '<label class="ui-fl">Starts</label><input class="ui-field" type="datetime-local" name="starts_at" value="' + dt(e.starts_at) + '">' +
+      '<label class="ui-fl">Ends</label><input class="ui-field" type="datetime-local" name="ends_at" value="' + dt(e.ends_at) + '">' +
+      (cur.ticketed ? "" : '<label class="ui-fl">Tickets / info link</label><input class="ui-field" type="url" name="ticket_url" value="' + v(e.ticket_url) + '">') +
+      '<label class="ui-fl">Stickers printed</label><input class="ui-field" type="number" name="stickers" min="0" value="' + (e.stickers || 0) + '">' +
+      '<label class="ui-fl">Details</label><input class="ui-field" type="text" name="description" value="' + v(e.description) + '">' +
+      '<button type="submit" class="ui-go">Save details</button><div class="msg" id="dmsg" role="status"></div>' +
+      '<button type="button" class="ui-sm" id="dToggle">' + (e.is_active === false ? "Switch show on" : "Switch show off") + "</button></form>";
     $("pinf").hidden = !cur.ticketed;
   }
   $("detailsForm").addEventListener("submit", function (ev) {
@@ -664,20 +802,20 @@
     var opts = (events || []).filter(function (e) { return e.is_active; }).map(function (e) { return '<option value="' + esc(e.slug) + '">' + esc(e.name) + "</option>"; }).join("");
     return '<div class="qr"><img alt="QR code" data-svg="' + esc(svg) + '"><div><div class="mono">' + esc(t.qr_url) + "</div>" +
       '<div class="when">' + num(t.scans.view) + " views · " + num(t.scans.unlocked) + " unlocks</div>" +
-      '<a class="btn ghost small" href="' + esc(svg) + '" download="' + esc(t.slug) + '-qr.svg" data-dl>Download QR</a></div></div>' +
-      (opts ? '<div class="showqr"><label>Stickers for a show</label><div class="row2"><select>' + opts + "</select>" +
-        '<button type="button" class="btn ghost small" data-showqr="' + esc(t.qr_code) + '" data-slug="' + esc(t.slug) + '">Download show QR</button></div>' +
+      '<a class="ui-sm" href="' + esc(svg) + '" download="' + esc(t.slug) + '-qr.svg" data-dl>Download QR</a></div></div>' +
+      (opts ? '<div class="showqr"><label class="ui-fl">Stickers for a show</label><div class="row2"><select class="ui-field">' + opts + "</select>" +
+        '<button type="button" class="ui-sm" data-showqr="' + esc(t.qr_code) + '" data-slug="' + esc(t.slug) + '">Download show QR</button></div>' +
         '<div class="fine">Each show gets its own code, so scans and signups count for that show.</div></div>' : "");
   }
   function trackTools(t) {
     return '<div class="tools">' +
-      (t.is_current ? "" : '<button type="button" class="btn ghost small" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"is_current":true}\'>Make welcome track</button>') +
-      '<button type="button" class="btn ghost small" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"qr_active":' + (t.qr_active ? "false" : "true") + '}\'>' + (t.qr_active ? "Switch QR off" : "Switch QR on") + "</button>" +
-      '<details class="add"><summary class="btn ghost small">Edit</summary><form class="form" data-edit-track="' + esc(t.slug) + '">' +
-      '<label>Title</label><input type="text" name="title" value="' + esc(t.title) + '">' +
-      '<label>Artist</label><input type="text" name="artist" value="' + esc(t.artist || "") + '">' +
-      '<label>One line</label><input type="text" name="description" value="' + esc(t.description || "") + '">' +
-      '<button type="submit" class="btn">Save</button><div class="msg" role="status"></div></form></details></div>';
+      (t.is_current ? "" : '<button type="button" class="ui-sm" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"is_current":true}\'>Make welcome track</button>') +
+      '<button type="button" class="ui-sm" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"qr_active":' + (t.qr_active ? "false" : "true") + '}\'>' + (t.qr_active ? "Switch QR off" : "Switch QR on") + "</button>" +
+      '<details class="add"><summary class="ui-sm">Edit</summary><form class="form" data-edit-track="' + esc(t.slug) + '">' +
+      '<label class="ui-fl">Title</label><input class="ui-field" type="text" name="title" value="' + esc(t.title) + '">' +
+      '<label class="ui-fl">Artist</label><input class="ui-field" type="text" name="artist" value="' + esc(t.artist || "") + '">' +
+      '<label class="ui-fl">One line</label><input class="ui-field" type="text" name="description" value="' + esc(t.description || "") + '">' +
+      '<button type="submit" class="ui-go">Save</button><div class="msg" role="status"></div></form></details></div>';
   }
   $("tracks").addEventListener("click", function (e) {
     var b = e.target.closest("[data-showqr]");
@@ -784,8 +922,8 @@
     var box = $("brevo"); box.hidden = false; box.innerHTML = "Loading Brevo lists...";
     call("brevo-lists").then(function (r) {
       if (!r.lists.length) { box.innerHTML = "No Brevo lists found. Make one in Brevo first, or check the API key."; return; }
-      box.innerHTML = '<div class="sub mono">Brevo list that gets every member</div><select id="blist">' + r.lists.map(function (l) { return '<option value="' + l.id + '"' + (l.id === r.list_id ? " selected" : "") + ">" + esc(l.name) + " (" + l.count + ")</option>"; }).join("") + "</select>" +
-        '<div class="row2"><button type="button" class="btn ghost" id="bsave">Use this list</button><button type="button" class="btn" id="bsync">Send everyone now</button></div><div class="msg" id="bmsg"></div>';
+      box.innerHTML = '<div class="sub mono">Brevo list that gets every member</div><select class="ui-field" id="blist">' + r.lists.map(function (l) { return '<option value="' + l.id + '"' + (l.id === r.list_id ? " selected" : "") + ">" + esc(l.name) + " (" + l.count + ")</option>"; }).join("") + "</select>" +
+        '<div class="row2"><button type="button" class="ui-sm" id="bsave">Use this list</button><button type="button" class="ui-go" id="bsync">Send everyone now</button></div><div class="msg" id="bmsg"></div>';
       $("bsave").addEventListener("click", function () { call("brevo-list", { list_id: Number($("blist").value) }).then(function () { say("bmsg", "Saved. New signups go to this list automatically."); }).catch(function (e) { say("bmsg", e.message); }); });
       $("bsync").addEventListener("click", function () {
         say("bmsg", "Sending..."); $("bsync").disabled = true;
@@ -822,7 +960,7 @@
       $("login").hidden = true; $("app").hidden = false; $("signout").hidden = false;
       try { $("who").textContent = localStorage.getItem("stack_admin_email") || ""; } catch (e) {}
       paint(d); loadMembers(); loadStaff();
-      var h = (location.hash || "").slice(1); show(TABS.indexOf(h) >= 0 ? h : "shows");
+      var h = (location.hash || "").slice(1); show(TABS.indexOf(h) >= 0 ? h : "shows"); tonight(); loadNeeds();
     }).catch(function (err) {
       if (err.status === 401) signedOut(); else { $("login").hidden = false; say("lmsg", err.message); }
     });
