@@ -828,5 +828,12 @@
     });
   }
   S.pageview("/admin");
-  if (tok) boot(); else $("login").hidden = false;
+  // One-tap sign in from the code email: #login=<id>.<secret>. Used once, then wiped from the address bar.
+  var tap = /^#login=([0-9a-f-]{36}\.[0-9a-f]{36})$/.exec(location.hash);
+  if (tap) {
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    $("login").hidden = false; say("lmsg", "Signing you in...");
+    call("redeem", { t: tap[1] }).then(function (r) { tok = r.token; try { localStorage.setItem(AKEY, tok); localStorage.setItem("stack_admin_email", r.email || ""); } catch (x) {} boot(); })
+      .catch(function (err) { if (tok) boot(); else say("lmsg", err.message); });
+  } else if (tok) boot(); else $("login").hidden = false;
 })();

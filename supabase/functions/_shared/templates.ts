@@ -147,7 +147,9 @@ ${btn(a, "Option A")}${btn(b, "Option B")}<p>One tap counts your vote. Results g
   signin: (m, extra) => {
     const raw = extra?.code == null ? "" : String(extra.code).trim();
     const code = /^\d{4,8}$/.test(raw) ? raw : "";
-    const u = meUrl(m) + (extra?.rejoin ? "&rejoin=1" : "");
+    // A staff email carries its own one-tap link to the staff page. Only links on this site are used.
+    const link = typeof extra?.link === "string" && extra.link.startsWith(SITE_URL + "/") ? extra.link : "";
+    const u = link || meUrl(m) + (extra?.rejoin ? "&rejoin=1" : "");
     const F = "font-family:Arial,Helvetica,sans-serif";
     // Code first in the subject and first in the body, next to the word "code", so phones show it in the
     // notification and Gmail and Apple Mail can offer "Copy code" or put it above the keyboard.

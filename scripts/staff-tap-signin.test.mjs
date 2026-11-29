@@ -1,0 +1,22 @@
+// Staff one-tap sign in: the button in the staff code email opens /admin signed in, once, for 10 minutes.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const fn = read("supabase/functions/admin/index.ts"), sig = read("supabase/functions/_shared/signin.ts");
+const tpl = read("supabase/functions/_shared/templates.ts"), js = read("site/assets/admin.js");
+const redeem = fn.slice(fn.indexOf('if (a === "redeem")'), fn.indexOf('if (a === "login" || a === "verify")'));
+assert.ok(redeem.length > 0 && fn.indexOf('if (a === "redeem")') < fn.indexOf("const admin = await requireAdmin"), "redeem sits with sign in, before the staff wall");
+assert.match(redeem, /bump_rate_limit/, "redeem is rate limited");
+assert.match(redeem, /c\.used_at \|\| new Date\(c\.expires_at\)\.getTime\(\) < Date\.now\(\)/, "used or expired links fail");
+assert.match(redeem, /linkHash\(c\.subscriber_id, t\[2\]\)/, "the secret is checked against its hash");
+assert.match(redeem, /isAdminEmail\(m\.email\)/, "only allow-listed staff get a session");
+assert.match(redeem, /\.eq\("subscriber_id", m\.id\)\.is\("used_at", null\)/, "the link and code both stop working once used");
+assert.match(fn, /10 \* 60000/, "link lasts 10 minutes");
+assert.match(fn, /admin\.html#login=\$\{row\.id\}\.\$\{secret\}/, "secret rides in the # part, never sent to a server log");
+assert.match(sig, /link:\$\{secret\}/, "link hash has its own prefix, so it can't pass as a typed code");
+const order = sig.slice(sig.indexOf("export async function sendSignin"));
+assert.ok(order.indexOf("opts.link(m.id)") > order.indexOf('.is("used_at", null)') && order.indexOf("opts.link(m.id)") < order.indexOf("code_hash: await codeHash"), "link row is saved after old codes are cancelled and before the code row");
+assert.match(tpl, /extra\.link\.startsWith\(SITE_URL \+ "\/"\)/, "only links on this site go in the button");
+assert.match(js, /history\.replaceState\(null, "", location\.pathname\)/, "the link is wiped from the address bar");
+assert.match(js, /call\("redeem", \{ t: tap\[1\] \}\)/, "staff page redeems the link");
+console.log("staff-tap-signin checks passed");
