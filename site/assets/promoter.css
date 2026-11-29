@@ -165,3 +165,81 @@ body.pro{min-height:100vh;background:#000}
 .pro .tier .fee{display:block;color:var(--mute);font-size:13px;min-height:18px;margin-top:6px}
 .pro .ticket .linkbtn{display:block;margin-top:6px}
 .pro .toggle{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:15px;color:var(--fg);margin-top:18px}.pro .toggle input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--hot)}
+/* Signed-in app, 3D look (DESIGN.md): Geist words, one Anton title per screen, centered, plain #151515 panels with cut corners,
+   #1C1C1C wells for boxes you type in, one solid green button, small actions as plain words. Scoped to .pro.in (signed in only). */
+.pro.in{--ui:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;--text:var(--ui);--mono:var(--ui);--panel:#151515;--well:#1C1C1C;
+  --cut:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);--cs:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);
+  font-family:var(--ui);letter-spacing:-.005em}
+.pro.in .wrap{max-width:560px;margin:0 auto;padding:18px 18px 96px;text-align:center}
+.pro.in .top{font-size:14px;letter-spacing:0;text-transform:none}
+.pro.in .top button,.pro.in .linkbtn{text-decoration:none;color:#CFC9C5;font:400 14px var(--ui)}
+.pro.in .top button:hover,.pro.in .linkbtn:hover{color:var(--fg)}
+.pro.in h1{font-size:clamp(40px,12vw,64px);line-height:.92;margin:26px 0 10px;overflow-wrap:anywhere}
+.pro.in h2,.pro.in h3,.pro.in details.sec>summary{font:500 20px/1.2 var(--ui);letter-spacing:-.015em;text-transform:none;margin:36px 0 10px}
+.pro.in h3{font-size:17px;margin:22px 0 6px}
+.pro.in .lead{color:#CFC9C5;font-size:16px;line-height:1.5;max-width:38ch;margin:0 auto 18px}
+.pro.in .note{font-size:14px;line-height:1.5;max-width:42ch;margin:10px auto 0}
+.pro.in .msg{font-size:14px}
+.pro.in .qnum,.pro.in .progress{font:400 14px var(--ui);letter-spacing:0;text-transform:none;margin-top:14px}
+.pro.in .wiz{gap:4px;margin:14px 0 0}.pro.in .wiz i{height:3px}
+/* boxes you type in */
+.pro.in label{font:400 14px var(--ui);letter-spacing:0;text-transform:none;color:#CFC9C5;text-align:left;margin:16px 0 7px}
+.pro.in input[type=text],.pro.in input[type=email],.pro.in input[type=number],.pro.in input[type=date],.pro.in input[type=time],.pro.in input[type=tel],.pro.in input[type=url],.pro.in input:not([type]),.pro.in select,.pro.in textarea{
+  background:var(--well);border:0;box-shadow:inset 0 -1px 0 var(--line);font:400 17px/1.3 var(--ui);padding:15px 14px}
+.pro.in input:focus,.pro.in select:focus,.pro.in textarea:focus{outline:none;box-shadow:inset 0 -2px 0 var(--hot)}
+/* buttons */
+.pro.in .btn{border:0;font:500 17px/1 var(--ui);letter-spacing:0;text-transform:none;padding:19px 16px;clip-path:var(--cut)}
+.pro.in .btn:hover:not(:disabled){background:var(--fg)}
+.pro.in .ghost{border:0;background:none;color:#CFC9C5;font:500 15px var(--ui);padding:14px;margin-top:8px}
+.pro.in .ghost:hover{color:var(--fg)}
+.pro.in .ghostbtn{border:0;background:var(--well);font:500 14px var(--ui);clip-path:var(--cs)}
+.pro.in .ghostbtn:hover{background:#2A2627}
+.pro.in .card .ghost,.pro.in .card .ghostbtn{background:var(--well);color:var(--fg);clip-path:var(--cs)}
+.pro.in .acts{margin-top:10px}
+/* panels */
+.pro.in .card,.pro.in .ticket,.pro.in .night-row,.pro.in .tier-row,.pro.in details,.pro.in .linkbox{border:0;background:var(--panel);padding:18px 20px;margin-top:10px;clip-path:var(--cut)}
+.pro.in details{padding:0 20px}.pro.in details[open]{padding-bottom:18px}.pro.in summary{padding:16px 0;font-weight:500}
+.pro.in details.sec{margin-top:18px}.pro.in details.sec>summary{margin:0}
+.pro.in .card b{font-weight:500}
+.pro.in .card small,.pro.in .steps li small{font-size:14px;line-height:1.45;margin-top:3px}
+.pro.in .card[data-href]{cursor:pointer}.pro.in .card[data-href]:hover{background:var(--well)}
+.pro.in .card.ptrack.need{box-shadow:inset 0 2px 0 var(--hot)}
+.pro.in .ticket{text-align:left}
+.pro.in .ticket .nights button{border:0;background:var(--well);clip-path:var(--cs);padding:9px 12px}
+.pro.in .ticket .nights button[aria-pressed=true]{background:var(--fg);color:#000}
+/* home summary */
+.pro.in .sumcard{justify-items:center;gap:8px;padding:22px 20px}
+.pro.in .sumcard>b{font:500 22px/1.2 var(--ui);letter-spacing:-.02em}
+.pro.in .pill{justify-self:center;border:0;padding:0;font:400 14px var(--ui);letter-spacing:0;text-transform:none}
+.pro.in .sumcard .lbl,.pro.in .stats .lbl,.pro.in .summary .lbl,.pro.in .linkbox small{font:400 13px var(--ui);letter-spacing:0;text-transform:none}
+.pro.in .stats{width:100%;margin-top:6px}.pro.in .stats b{font:300 34px/1.1 var(--ui);letter-spacing:-.03em}
+.pro.in .stats .lbl{display:block}
+.pro.in .linkrow{width:100%;background:var(--well);padding:6px 6px 6px 14px;text-align:left;clip-path:var(--cs)}
+.pro.in .linkrow .ghostbtn,.pro.in .card .linkrow .ghostbtn{background:#2A2627}
+.pro.in .streetcode,.pro.in .refcode{font:400 14px/1.4 var(--ui)}
+.pro.in .card .refcode{margin-bottom:10px}
+.pro.in .save em{border:0;background:var(--well);padding:2px 8px}
+/* the steps: one panel, a line between rows */
+.pro.in .steps{gap:0;background:var(--panel);text-align:left;clip-path:var(--cut);margin:18px 0}
+.pro.in .steps li{border:0;padding:17px 20px}.pro.in .steps li+li{border-top:1px solid var(--line)}
+.pro.in .steps li .n{border:0;width:22px;height:auto;font:300 22px/1 var(--ui);color:var(--mute)}
+.pro.in .steps li.done .n{color:var(--hot);font-size:18px}
+.pro.in .steps li.next{box-shadow:inset 3px 0 0 var(--hot)}.pro.in .steps li.next .n{color:var(--hot)}
+.pro.in .steps li b{font:500 17px/1.25 var(--ui)}
+.pro.in .steps li[data-href]:hover{background:var(--well)}
+/* uploads and choices */
+.pro.in .drop{border:0;background:var(--panel);padding:18px 20px;text-align:left;clip-path:var(--cut)}
+.pro.in .drop.has{box-shadow:inset 3px 0 0 var(--hot)}
+.pro.in .drop .thumb{border:0;background-color:var(--well)}
+.pro.in .drop b{font-weight:500}.pro.in .drop small{font-size:13px}
+.pro.in .drop .x{border:0;background:var(--well)}
+.pro.in .colors input[type=color]{border:0;background:var(--well)}
+.pro.in .choice button{border:0;background:var(--panel);font:500 17px var(--ui);text-transform:none;padding:18px;clip-path:var(--cut)}
+.pro.in .choice button[aria-pressed=true]{background:var(--fg);color:#000}
+.pro.in .toggle{text-align:left}
+.pro.in .pts{list-style:none;padding:0;color:#CFC9C5}
+.pro.in .summary{text-align:center}.pro.in .summary .lbl{margin-bottom:2px}
+.pro.in .linkbox b{font:500 20px/1.3 var(--ui)}
+.pro.in .top button{text-transform:none;letter-spacing:0}
+.pro.in h1{margin-bottom:18px}.pro.in h1+.lead{margin-top:-6px}
+.pro.in .row3 input,.pro.in .row2 input{padding-left:10px;padding-right:8px;font-size:16px}
