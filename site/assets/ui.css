@@ -115,7 +115,7 @@ select.ui-field{-webkit-appearance:none;appearance:none;background-image:linear-
 textarea.ui-field{resize:vertical;min-height:110px}
 
 /* back link: one plain word with an arrow, top left of a sub screen */
-.ui-back{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:6px 0;color:var(--chrome);font:500 15px var(--ui);text-decoration:none;cursor:pointer}
+.ui-back{position:relative;z-index:3;display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:6px 0;color:var(--chrome);font:500 15px var(--ui);text-decoration:none;cursor:pointer}
 .ui-back::before{content:"\2190";font-weight:300}
 .ui-back:hover{color:var(--hot)}
 .ui-wrap{max-width:var(--ui-col);margin:0 auto;padding:0 var(--ui-gut)}
