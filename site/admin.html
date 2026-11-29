@@ -32,7 +32,7 @@
     <div class="panel" id="p-shows">
       <div id="tonight" class="tn"></div>
       <div id="showList" hidden>
-        <h2 class="disp">Shows</h2>
+        <h1 class="ui-title">Shows</h1>
         <div class="grid" id="shows"></div>
         <details class="add" id="addShow"><summary class="ui-sm">Add a show or pop-up</summary>
           <form id="ef" novalidate class="form">
@@ -58,7 +58,7 @@
         <p class="ui-meta" id="svWhen"></p>
         <nav class="ui-alt" id="svLinks"></nav>
         <p class="ui-lab"></p><nav class="ui-tabs" id="seg" role="tablist"></nav>
-        <p><button type="button" class="ui-back" id="pgback" hidden>The page</button></p>
+        <p><button type="button" class="ui-back" id="pgback" hidden>The Page</button></p>
         <section class="sv" id="sv-page" hidden><div class="ui-glass" id="pageRows"></div></section>
 
         <section class="sv" id="sv-lineup" hidden>
@@ -73,6 +73,7 @@
           <nav class="ui-alt"><span id="salesState"></span><button type="button" id="salesBtn"></button></nav>
           <p class="ui-lab">Ticket types</p><div class="ui-glass" id="stypes"></div>
           <p class="ui-lab">Latest orders</p><div class="ui-glass" id="otable"></div>
+          <p class="ui-lab">Tracking</p><div class="ui-glass"><button type="button" id="toCodes"><span><b>Promo codes</b><small>A code per promoter or post, to see who sells</small></span><i>→</i></button></div>
         </section>
 
         <section class="sv" id="sv-guests" hidden>
@@ -90,15 +91,26 @@
             <button type="submit" class="ui-go" id="ggo">Send guest ticket</button>
             <p class="ui-note" id="gmsg" role="status"></p>
           </form>
-          <p class="ui-lab">Door list</p><nav class="ui-tabs" id="gfilter" role="tablist"></nav>
+          <p class="ui-lab">Door List</p><nav class="ui-tabs" id="gfilter" role="tablist"></nav>
           <input type="search" id="gsearch" class="ui-field" placeholder="Search name, email or code" autocomplete="off">
           <p class="ui-note" id="gcount"></p>
           <div class="ui-glass" id="guests"></div>
+          <details class="add" id="pinBox"><summary class="ui-sm">Door app PIN</summary>
+            <form class="form" id="pinf" novalidate>
+            
+            <label class="ui-fl" for="newpin">New PIN, 4 to 8 digits. Door staff type it to open the door app. Changing it signs out every door phone.</label>
+            <input class="ui-field" type="password" id="newpin" inputmode="numeric" maxlength="8" autocomplete="new-password">
+            <button type="submit" class="ui-sm">Save PIN</button>
+            <p class="msg" id="pinmsg" role="status"></p>
+          </form>
+          </details>
         </section>
 
         <section class="sv" id="sv-artists" hidden>
-          <p class="ui-note">Each artist gets a gold Artist Pass (both nights) and a private link where they add their own guest list. Make the invite, then text them the link. You can open any artist's page to do it for them.</p>
-          <form class="form" id="af" novalidate>
+          <div class="artists" id="artists"></div>
+          <details class="add" id="addArtist"><summary class="ui-go">Add an artist</summary>
+            <p class="ui-note">They get an Artist Pass for both nights and a private link to add their own guest list.</p>
+            <form class="form" id="af" novalidate>
             <label class="ui-fl" for="aname">Artist name</label><input class="ui-field" type="text" id="aname" maxlength="80" placeholder="e.g. Treegaud">
             <label class="ui-fl" for="aspots">Guest spots</label><input class="ui-field" type="number" id="aspots" min="0" max="50" value="2" inputmode="numeric">
             <p class="ui-note">Their real info, for the door list. Fill in all three and their pass gets emailed right now. Leave them blank and the artist adds them from their link. Their ticket always shows the artist name.</p>
@@ -114,57 +126,53 @@
             <button type="submit" class="ui-go">Create artist</button>
             <p class="msg" id="amsg" role="status"></p>
           </form>
-          <div class="artists" id="artists"></div>
+          </details>
+          <div id="artLinks"></div>
         </section>
 
         <section class="sv" id="sv-playlist" hidden>
-          <p class="ui-note">What the music bar plays on this show's page, always shuffled. Artists' own tracks go straight into the mix, and anyone who downloads one lands in the fan list below.</p>
-          <div class="plmode" id="plMode"></div>
+          <p class="ui-note">The music bar on this show's page. Always shuffled. Artists' own tracks go straight into the mix.</p>
+          <p class="ui-lab">What plays</p><div class="ui-choice" id="plMode"></div>
           <div id="plOwn"></div>
           <button type="button" class="ui-go" id="plSave">Save playlist</button>
           <p class="msg" id="plMsg" role="status"></p>
-          <div class="sub mono">From the artists</div>
+          <p class="ui-lab">From the artists</p>
           <div id="plArt"></div>
-          <div class="sub mono">Fans who downloaded</div>
+          <p class="ui-lab">Fans who downloaded</p>
           <div id="plFans"></div>
         </section>
 
         <section class="sv" id="sv-codes" hidden>
-          <p class="ui-note">Give each promoter, artist or post its own code to see who's actually selling. $0 off works for tracking only.</p>
-          <div class="codes" id="ptable"></div>
+          <p class="ui-note">Give a promoter, artist or post its own code to see who is actually selling. Leave it at $0 off to only track.</p>
+          <p class="ui-lab">Codes</p><div class="ui-glass" id="ptable"></div>
+          <details class="add" id="addCode"><summary class="ui-go">Add a code</summary>
           <form class="form" id="promof" novalidate>
-            <label class="ui-fl" for="pcode">New code</label><input class="ui-field" type="text" id="pcode" maxlength="30" placeholder="e.g. HARLEY" autocapitalize="characters">
+            <label class="ui-fl" for="pcode">Code</label><input class="ui-field" type="text" id="pcode" maxlength="30" placeholder="e.g. HARLEY" autocapitalize="characters">
             <label class="ui-fl" for="plabel">Who it's for</label><input class="ui-field" type="text" id="plabel" maxlength="60">
             <label class="ui-fl" for="poff">Dollars off per ticket</label><input class="ui-field" type="number" id="poff" min="0" step="1" value="0" inputmode="numeric">
-            <button type="submit" class="ui-sm">Save code</button>
+            <button type="submit" class="ui-go">Save code</button>
             <p class="msg" id="pmsg" role="status"></p>
-          </form>
+          </form></details>
         </section>
 
         <section class="sv" id="sv-images" hidden>
           <p class="ui-note">Flyers show on the ticket page once the lineup is revealed. Upload from your phone; big images are shrunk automatically.</p>
           <div class="imgs" id="flyers"></div>
-          <div class="sub mono">Link preview image</div>
+          <p class="ui-lab">Link preview image</p>
           <p class="ui-note">What shows when the ticket link is shared in texts, Instagram and Facebook. Best at 1200 × 630. Apps keep old previews for a while, so new ones can take a day to show up.</p>
           <div class="imgs one" id="shareBox"></div>
         </section>
 
         <section class="sv" id="sv-details" hidden>
           <div id="detailsForm"></div>
-          <form class="form" id="pinf" novalidate>
-            <div class="sub mono">Door PIN</div>
-            <label class="ui-fl" for="newpin">4 to 8 digits. Door staff use it to open the door app. A new PIN signs out every door phone.</label>
-            <input class="ui-field" type="password" id="newpin" inputmode="numeric" maxlength="8" autocomplete="new-password">
-            <button type="submit" class="ui-sm">Save PIN</button>
-            <p class="msg" id="pinmsg" role="status"></p>
-          </form>
+          
         </section>
       </div>
     </div>
 
     <!-- ================= TRACKS ================= -->
     <div class="panel" id="p-tracks" hidden>
-      <h2 class="disp">Tracks</h2>
+      <h1 class="ui-title">Tracks</h1>
       <div class="grid" id="tracks"></div>
       <details class="add" id="addTrack"><summary class="ui-sm">Add a track</summary>
         <form id="tf" novalidate class="form">
@@ -186,8 +194,8 @@
 
     <!-- ================= MEMBERS ================= -->
     <div class="panel" id="p-members" hidden>
-      <h2 class="disp">Members</h2>
-      <div class="stats" id="mstats"></div>
+      <h1 class="ui-title">Members</h1>
+      <div class="ui-nums" id="mstats"></div>
       <div class="row2"><button type="button" class="ui-sm" id="csv">Download CSV</button><button type="button" class="ui-sm" id="brevoBtn">Brevo</button></div>
       <div class="card" id="brevo" hidden></div>
       <input type="search" id="mq" class="ui-field search" placeholder="Search members">
@@ -196,15 +204,15 @@
 
     <!-- ================= NUMBERS ================= -->
     <div class="panel" id="p-numbers" hidden>
-      <h2 class="disp">Numbers</h2>
-      <div class="sub mono">Per show (stickers and QR)</div><div class="tablewrap"><table id="etable"><thead><tr><th>Show</th><th class="num">Stickers out</th><th class="num">Views</th><th class="num">Unlocks</th><th class="num">Joined there</th><th class="num">Scan rate</th></tr></thead><tbody></tbody></table></div>
-      <div class="sub mono">Per artist</div><div class="tablewrap"><table id="atable"><thead><tr><th>Artist</th><th class="num">Tracks</th><th class="num">QR views</th><th class="num">Unlocks</th></tr></thead><tbody></tbody></table></div>
-      <div class="sub mono">Per track</div><div class="tablewrap"><table id="ttable"><thead><tr><th>Track</th><th class="num">Views</th><th class="num">Unlocks</th><th class="num">Re-scans</th></tr></thead><tbody></tbody></table></div>
+      <h1 class="ui-title">Numbers</h1>
+      <p class="ui-lab">Per show (stickers and QR)</p><div class="tablewrap"><table id="etable"><thead><tr><th>Show</th><th class="num">Stickers out</th><th class="num">Views</th><th class="num">Unlocks</th><th class="num">Joined there</th><th class="num">Scan rate</th></tr></thead><tbody></tbody></table></div>
+      <p class="ui-lab">Per artist</p><div class="tablewrap"><table id="atable"><thead><tr><th>Artist</th><th class="num">Tracks</th><th class="num">QR views</th><th class="num">Unlocks</th></tr></thead><tbody></tbody></table></div>
+      <p class="ui-lab">Per track</p><div class="tablewrap"><table id="ttable"><thead><tr><th>Track</th><th class="num">Views</th><th class="num">Unlocks</th><th class="num">Re-scans</th></tr></thead><tbody></tbody></table></div>
     </div>
 
     <!-- ================= STAFF ================= -->
     <div class="panel" id="p-staff" hidden>
-      <h2 class="disp">Staff</h2>
+      <h1 class="ui-title">Staff</h1>
       <p class="ui-note">Everyone here can do everything on this page: shows, sales, guest list, tracks and members. They join on the homepage with their email first, then sign in here.</p>
       <ul class="list staff" id="staff"></ul>
       <form id="sf" novalidate><label class="sr" for="s_email">Email</label><div class="unit"><input class="ui-field" type="email" id="s_email" placeholder="partner's email"><button type="submit" class="ui-go">Add</button></div></form>

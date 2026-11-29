@@ -159,9 +159,9 @@
         '<span class="k"><b>' + e.tickets.toLocaleString() + "</b><span" + (e.last7 ? ' class="up"' : "") + ">" + (e.last7 ? "+" + e.last7 + " this week" : "sold") + "</span></span></a>";
     }).join("") : '<p class="clear">No upcoming shows.</p>';
     $("today").innerHTML = hero +
-      '<h2 class="sec">Needs <em>you.</em>' + (list.length ? '<span class="cnt">' + list.length + "</span>" : "") + "</h2>" +
+      '<h2 class="sec">Needs you' + (list.length ? '<span class="cnt">' + list.length + "</span>" : "") + "</h2>" +
       '<div class="needs">' + needs + "</div>" +
-      '<h2 class="sec">On <em>sale.</em></h2><div class="shows">' + up + "</div>" +
+      '<h2 class="sec">On sale</h2><div class="shows">' + up + "</div>" +
       '<p class="fine">Fees are the buyer fee on paid orders. Ticket money goes straight to each promoter\'s own Stripe.</p>';
   }
   $("today").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) { tab = b.getAttribute("data-go"); chip = ""; $("q").value = ""; tabs(); owners(); draw(); scrollTo(0, 0); } });
@@ -177,7 +177,14 @@
     $("count").textContent = list.length === all ? all + noun : list.length + " of " + all;
     $("t").innerHTML = "<thead><tr>" + T.head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
       (list.length ? list.map(function (r, i) { return '<tr data-i="' + i + '" tabindex="0">' + T.row(r) + "</tr>"; }).join("") : '<tr><td class="empty" colspan="' + T.head.length + '">Nobody here yet.</td></tr>') + "</tbody>";
-    // On a phone each row becomes a card. Every cell carries its column name for the label.
+    // On a phone: one glass list, name on top and the rest on one quiet line. Tap opens the same workspace.
+    $("cards").innerHTML = list.length ? list.map(function (r, i) {
+      var tmp = document.createElement("tr"); tmp.innerHTML = T.row(r);
+      var cells = [].slice.call(tmp.children), top = cells[0], b = top.querySelector("b"), sp = top.querySelector("span");
+      var line = cells.slice(1).map(function (c) { return c.textContent.trim(); }).filter(Boolean).slice(0, 4).join(" · ");
+      return '<button type="button" data-i="' + i + '"><span><b>' + esc(b ? b.textContent : top.textContent) + "</b><small>" + esc([sp ? sp.textContent : "", line].filter(Boolean).join(" · ")) + "</small></span><i>→</i></button>";
+    }).join("") : '<div class="ui-row"><span><small>Nobody here yet.</small></span></div>';
+    // Every cell carries its column name for the label.
     Array.prototype.forEach.call($("t").querySelectorAll("tbody tr"), function (tr) {
       Array.prototype.forEach.call(tr.children, function (c, i) { if (T.head[i] && !c.classList.contains("empty")) c.setAttribute("data-l", T.head[i]); });
     });
@@ -199,6 +206,7 @@
   var shown = [];   // the rows on screen, so a tap finds its record
   var _rows = rows; rows = function () { shown = _rows(); return shown; };
   $("t").addEventListener("click", function (e) { if (e.target.closest("a")) return; var tr = e.target.closest("tr[data-i]"); if (tr) open(tab, shown[+tr.getAttribute("data-i")]); });
+  $("cards").addEventListener("click", function (e) { var b = e.target.closest("[data-i]"); if (b) open(tab, shown[+b.getAttribute("data-i")]); });
   $("t").addEventListener("keydown", function (e) { if (e.key === "Enter") { var tr = e.target.closest("tr[data-i]"); if (tr) open(tab, shown[+tr.getAttribute("data-i")]); } });
   var SITE = (C.siteUrl || "https://subduction.art").replace(/\/$/, "");
   var sheet = null, cur = null;
@@ -207,6 +215,15 @@
   var stat = function (v, l) { return "<div><b>" + v + "</b><span>" + esc(l) + "</span></div>"; };
   var btn = function (label, attrs, cls) { return '<button type="button" class="act' + (cls ? " " + cls : "") + '" ' + attrs + ">" + esc(label) + "</button>"; };
   var link = function (label, href, cls) { return '<a class="act' + (cls ? " " + cls : "") + '" href="' + esc(href) + '"' + (/^https?:/.test(href) ? ' target="_blank" rel="noopener"' : "") + ">" + esc(label) + "</a>"; };
+  // Jump to the staff page with the right show and tab open. Details ride in sessionStorage, never the address bar.
+  var staffBtn = function (label, go, cls) { return '<button type="button" class="act' + (cls ? " " + cls : "") + '" data-staff="' + esc(JSON.stringify(go)) + '">' + esc(label) + "</button>"; };
+  function upcomingShows() { var now = new Date(); return (data.shows || []).filter(function (x) { return x.starts_at && new Date(x.ends_at || x.starts_at) > now; }).sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); }); }
+  function guestAdd(r) {
+    var up = upcomingShows(); if (!up.length) return "";
+    return '<h3 class="sh-h">Add to a guest list</h3><form class="gadd" data-gadd><label class="sr" for="gaShow">Show</label><select id="gaShow">' +
+      up.map(function (x) { return '<option value="' + esc(x.slug) + '">' + esc(x.name) + " · " + esc(day(x.starts_at)) + "</option>"; }).join("") +
+      '</select><button type="submit" class="act hot">Add ' + esc(first(r)) + "</button></form>";
+  }
   var telOf = function (p) { return p ? String(p).replace(/[^\d+]/g, "") : ""; };
 
   // Ready-written emails. Short, from Dylan. Edited in the preview before anything sends.
@@ -255,7 +272,7 @@
       var up = s.starts_at && new Date(s.ends_at || s.starts_at) > new Date();
       return head((up ? "Upcoming" : "Past") + " · " + day(s.starts_at), s.name, esc([s.city, s.belongs_to].filter(Boolean).join(" · "))) +
         '<div class="sh-stats">' + stat(s.tickets.toLocaleString(), "Tickets sold") + stat(money(s.gross), "Sold") + stat(money(s.fees), "Your fees") + stat(s.guest_list + s.artist_passes, "Guests and artists") + "</div>" +
-        '<div class="sh-acts">' + link("Ticket page", "https://" + s.link) + link("Open in Staff", "admin.html#shows") + link("Door app", "door.html?e=" + encodeURIComponent(s.slug)) + "</div>" +
+        '<div class="sh-acts">' + link("Ticket page", "https://" + s.link) + staffBtn("Sales", { show: s.slug, tab: "sales" }, "hot") + staffBtn("Door List", { show: s.slug, tab: "guests" }) + staffBtn("Artists", { show: s.slug, tab: "artists" }) + staffBtn("The Page", { show: s.slug, tab: "page" }) + link("Door app", "door.html?e=" + encodeURIComponent(s.slug)) + "</div>" +
         chart(s) +
         (s.types.length ? '<h3 class="sh-h">Ticket types</h3><div class="types">' + s.types.map(function (t) {
           var pct = t.cap ? Math.min(100, Math.round(100 * t.sold / t.cap)) : 0;
@@ -281,12 +298,12 @@
     },
     waitlist: function (r) {
       return head("Artist waitlist · " + day(r.when), r.name || r.full_name, esc(r.full_name || "") + (r.full_name ? " · " : "") + contactLine(r)) +
-        '<div class="sh-acts">' + contactActs(r, "invite") + "</div>" + timeline(r);
+        '<div class="sh-acts">' + contactActs(r, "invite") + "</div>" + guestAdd(r) + timeline(r);
     },
     artists: function (r) {
       return head("Artist · " + (r.show || ""), r.name, esc(r.full_name || "") + (r.full_name ? " · " : "") + contactLine(r)) +
         '<div class="sh-stats">' + stat(esc(r.status), "Pass") + stat(r.guest_spots == null ? "0" : r.guest_spots, "Guest spots") + stat(esc(r.belongs_to), "Booked by") + "</div>" +
-        '<div class="sh-acts">' + contactActs(r, "custom") + "</div>" + timeline(r);
+        '<div class="sh-acts">' + (r.slug ? staffBtn("Manage pass", { show: r.slug, tab: "artists" }, "hot") + staffBtn("Their guests on the Door List", { show: r.slug, tab: "guests", q: r.name }) : "") + contactActs(r, "custom") + "</div>" + timeline(r);
     },
     fans: function (r) { return person("Fan · joined " + day(r.when), r, '<div class="sh-stats">' + stat(esc(r.from || "Homepage"), "Came from") + stat(esc(r.status), "Status") + stat(esc(r.belongs_to), "Whose") + "</div>"); },
     buyers: function (r) { return person(r.kind + " · " + day(r.when), r, '<div class="sh-stats">' + stat(esc(r.show || ""), "Show") + stat(r.tickets, "Tickets") + stat(money(r.paid), "Paid") + stat(esc(r.from || ""), "Came from") + "</div>"); },
@@ -299,7 +316,8 @@
   function person(kick, r, stats) {
     var os = ordersOf(r.email);
     return head(kick, r.name || r.full_name || "(no name)", contactLine(r)) + stats +
-      '<div class="sh-acts">' + contactActs(r, "custom") + "</div>" +
+      '<div class="sh-acts">' + (r.slug && cur && cur.kind === "buyers" ? staffBtn("Open in Door List", { show: r.slug, tab: "guests", q: r.name || r.email }, "hot") : "") + contactActs(r, "custom") + "</div>" +
+      guestAdd(r) +
       '<h3 class="sh-h">Tickets</h3>' + (os.length ? '<div class="mini">' + os.map(function (o) { return "<div><b>" + esc(o.show || "") + "</b><span>" + esc(o.kind) + " · " + o.tickets + (o.paid ? " · " + money(o.paid) : "") + " · " + esc(day(o.when)) + "</span></div>"; }).join("") + "</div>" : '<p class="sh-dim">No tickets yet.</p>') +
       timeline(r);
   }
@@ -313,6 +331,7 @@
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !sheet.hidden) close(); });
     $("shBody").addEventListener("click", function (e) {
       var m = e.target.closest("[data-mail]"); if (m) return compose(m.getAttribute("data-mail"));
+      var st = e.target.closest("[data-staff]"); if (st) { try { sessionStorage.setItem("staff_go", st.getAttribute("data-staff")); } catch (x) {} location.href = "admin.html"; return; }
       var sh = e.target.closest("[data-show]"); if (sh) return openShow(sh.getAttribute("data-show"));
       var lg = e.target.closest("[data-log]");
       if (lg) {
@@ -326,6 +345,12 @@
       if (e.target.closest("[data-note]")) { var f = $("shBody").querySelector(".noteform"); f.hidden = false; f.querySelector("textarea").focus(); }
     });
     $("shBody").addEventListener("submit", function (e) {
+      var ga = e.target.closest("[data-gadd]");
+      if (ga) {
+        e.preventDefault(); var r0 = cur.r;
+        try { sessionStorage.setItem("staff_go", JSON.stringify({ show: ga.querySelector("select").value, tab: "guests", prefill: { name: r0.full_name || r0.name || "", email: r0.email || "", phone: r0.phone || "" } })); } catch (x) {}
+        location.href = "admin.html"; return;
+      }
       var f = e.target.closest(".noteform"); if (!f) return; e.preventDefault();
       var r = cur.r, t = f.querySelector("textarea").value.trim(); if (!t) return;
       act({ a: "log", to: r.email, kind: "note", text: t }).then(function () { remember(r.email, { type: "note", text: t }); open(cur.kind, r); flash("Note saved."); }).catch(function (err) { flash(err.message); });

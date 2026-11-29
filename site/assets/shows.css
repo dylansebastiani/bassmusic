@@ -225,4 +225,20 @@ form[hidden]{display:none}
 .ui .send .btn:hover{background:var(--fg);color:#000}
 .ui .send .hooks{margin-top:18px}
 @media (min-width:800px){.ui .wrap{padding-inline:40px}.ui .feat:has(.flyer.wide){display:flex}}
+
+/* Requests (staff): same 3D look as the rest of staff */
+.rvbody .wrap{padding-top:24px;text-align:center}
+.rvbody .review{background:var(--glass);border:0;text-align:left;padding:22px 22px 24px;margin-top:16px;clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.rvbody .review h2{font:500 24px/1.15 var(--ui);letter-spacing:-.015em;text-transform:none}
+.rvbody .review p{font:400 15px/1.5 var(--ui);color:var(--chrome);margin-top:6px}
+.rvbody .review .fine{font:400 14px/1.5 var(--ui);color:var(--mute);letter-spacing:0;text-transform:none}
+.rvbody .review a{color:var(--fg)}
+.rvbody .review .flyer{display:block;width:100%;max-width:320px;margin:14px 0}
+.rvbody .have{display:flex;flex-wrap:wrap;gap:6px 16px;margin:12px 0 4px}
+.rvbody .have .ok{color:var(--hot)}.rvbody .have .no{color:#ff6b5e}
+.rvbody .review .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.rvbody .review .btn{width:auto;flex:1 1 180px;margin:0;background:var(--hot);color:#000;border:0}
+.rvbody .review .btn.ghost{background:var(--glass-fill);color:var(--chrome)}
+.rvbody .msg{font:400 15px var(--ui);color:var(--mute);margin-top:24px}
+.rvbody .grain{display:none}
 .ui .lineup{font:400 14px/1.45 var(--ui);color:var(--chrome);max-width:34ch;margin:2px auto 0;overflow-wrap:anywhere}

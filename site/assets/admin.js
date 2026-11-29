@@ -70,15 +70,15 @@
   function fmt(s) { return s ? S.fmtDate(s, true) : ""; }
   function paintShows(d) {
     var evs = d.events.slice().sort(function (a, b) { return new Date(b.starts_at || 0) - new Date(a.starts_at || 0); });
-    $("shows").innerHTML = evs.length ? evs.map(function (e) {
-      var up = e.starts_at && new Date(e.ends_at || e.starts_at) > new Date();
-      // Only past shows are dimmed. "Switched off" just keeps a show off the members' page and
-      // stickers (a secret-location show stays off so its venue isn't shown); tickets still sell.
-      return '<button type="button" class="card showcard' + (up ? "" : " off") + '" data-open="' + esc(e.slug) + '">' +
-        '<span class="chips"><span class="chip' + (up ? "" : " alt") + '">' + (up ? "Upcoming" : "Past") + "</span>" + (e.is_active || !up ? "" : '<span class="chip alt">Not on member page</span>') + "</span>" +
-        "<h3>" + esc(e.name) + "</h3>" + (e.starts_at ? '<div class="when">' + esc(fmt(e.starts_at)) + "</div>" : "") +
-        (e.city ? '<div class="where mono">' + esc(e.city) + "</div>" : "") + '<span class="go mono">Open →</span></button>';
-    }).join("") : '<div class="empty">No shows yet. Add one below.</div>';
+    var now = new Date(), up = [], past = [];
+    evs.forEach(function (e) { (e.starts_at && new Date(e.ends_at || e.starts_at) > now ? up : past).push(e); });
+    up.reverse();
+    function r(e) {
+      var line = [e.starts_at ? fmt(e.starts_at) : "", e.city, e.is_active || past.indexOf(e) >= 0 ? "" : "Not on member page"].filter(Boolean).join(" · ");
+      return '<button type="button" data-open="' + esc(e.slug) + '"><span><b>' + esc(e.name) + "</b><small>" + esc(line) + "</small></span><i>→</i></button>";
+    }
+    $("shows").innerHTML = (up.length ? '<p class="ui-lab">Coming up</p><div class="ui-glass">' + up.map(r).join("") + "</div>" : '<p class="ui-note">Nothing coming up. Add one below.</p>') +
+      (past.length ? '<p class="ui-lab">Past</p><div class="ui-glass">' + past.map(r).join("") + "</div>" : "");
   }
   $("shows").addEventListener("click", function (e) { var b = e.target.closest("[data-open]"); if (b) { from = "list"; openShow(b.getAttribute("data-open")); } });
 
@@ -137,19 +137,23 @@
       return;
     }
     var e = up.filter(function (x) { return x.slug === slug; })[0] || up[0]; tn = e.slug;
-    var sw = '<nav class="ui-tabs" role="tablist">' + up.slice(0, 4).map(function (x) {
-      return '<button type="button" role="tab" data-tn="' + esc(x.slug) + '" aria-selected="' + (x.slug === tn) + '">' + esc(x.name) + (x.slug === tn ? "" : " · " + esc(S.fmtDate(x.starts_at))) + "</button>";
-    }).join("") + '<button type="button" data-go="add">Add a show</button></nav>';
-    var meta = [e.venue, e.city].filter(Boolean).join(" · ");
-    el.innerHTML = '<div class="ui-hero short" id="tnArt" style="background-image:url(assets/art/smoke-green-tall.webp)"><div class="ui-over">' + sw +
-      '<p class="ui-k" id="tnKick">' + esc(fmt(e.starts_at)) + " · " + inDays(e.starts_at) + '</p><h1 class="ui-title">' + esc(e.name) + "</h1>" +
-      (meta ? '<p class="ui-meta">' + esc(meta) + "</p>" : "") + '</div></div><div class="tn-body"><p class="ui-note">Loading...</p></div><div id="tnNeeds">' + needsBox() + "</div>" + sections();
+    var opts = up.map(function (x) {
+      return '<option value="' + esc(x.slug) + '"' + (x.slug === tn ? " selected" : "") + ">" + esc(x.name) + " · " + esc(S.fmtDate(x.starts_at)) + "</option>";
+    }).join("") + '<option value="__all">All shows</option><option value="__add">Add a show</option>';
+    var meta = [S.fmtDate(e.starts_at), e.venue, e.city].filter(Boolean).join(" · ");
+    el.innerHTML = '<div style="position:relative;padding-top:18px"><p class="ui-k" id="tnKick">' + esc(inDays(e.starts_at)) + "</p>" +
+      '<h1 class="ui-title" id="tnName" style="overflow-wrap:normal;word-break:normal;hyphens:none;margin-top:6px">' + esc(e.name) + "</h1>" +
+      '<p class="ui-meta">' + esc(meta) + "</p>" +
+      '<p class="ui-k" style="color:var(--hot);margin-top:8px">' + (up.length > 1 ? "Switch show (" + up.length + " coming up) ▾" : "Shows ▾") + "</p>" +
+      '<select id="tnSel" aria-label="Pick a show" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px">' + opts + "</select></div>" +
+      '<div class="tn-body"><p class="ui-note">Loading...</p></div><div id="tnNeeds">' + needsBox() + "</div>" + sections();
+    fitName();
     call("show&e=" + encodeURIComponent(tn)).then(function (d) {
       if (tn !== e.slug) return;
       if (!d.ticketed && (!slug || skip) && (skip || 0) < 3 && up.indexOf(e) < up.length - 1) { tonight(up[up.indexOf(e) + 1].slug, (skip || 0) + 1); return; }
       if (!d.ticketed) {
         el.querySelector(".tn-body").innerHTML = '<p class="ui-note">No tickets on this one. It shows on the members page.</p><p class="ui-lab">This show</p>' +
-          '<div class="ui-glass">' + row("page", "The page", "Details, address and page music") + "</div>";
+          '<div class="ui-glass">' + row("page", "The Page", "Details, address and page music") + "</div>";
         return;
       }
       return Promise.all([doorGet(tn, "sales"), doorGet(tn, "guests").catch(function () { return { guests: [] }; })]).then(function (r) {
@@ -169,8 +173,10 @@
         }).join("");
         $("tnKick").innerHTML = '<span class="ui-live' + (s.sales_open ? "" : " off") + '">' + (s.sales_open ? "On sale" : "Sales off") + "</span> · " + esc(inDays(e.starts_at));
         el.querySelector(".tn-body").innerHTML =
-          '<div class="ui-stat"><b>' + num(sold) + "</b><span>tickets sold</span></div>" +
-          '<div class="ui-nums"><div><b>' + usd(s.gross_cents) + "</b><span>Gross</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + today + "</b><span>Sold today</span></div></div>" +
+          '<div class="ui-nums" style="gap:0;justify-content:space-between;margin-top:18px">' +
+          [[num(sold), "Sold"], [usd(s.gross_cents), "Gross"], [num(comps), "Guest list"], [today, "Today"]].map(function (x) {
+            return '<div style="flex:1;min-width:0"><b style="font-size:clamp(22px,6.4vw,34px)">' + x[0] + "</b><span>" + x[1] + "</span></div>";
+          }).join("") + "</div>" +
           nights +
           '<button type="button" class="ui-go" data-go="guest">Add a guest</button>' +
           '<nav class="ui-alt"><button type="button" data-go="find">Find someone</button>' +
@@ -178,11 +184,30 @@
           (d.event.page_url ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a>' : "") + "</nav>" +
           '<p class="ui-lab">Just sold</p><div class="ui-glass">' + (feed || '<div class="ui-row"><span><small>No orders yet.</small></span></div>') +
           row("sales", "All sales", "Ticket types, tiers, every order") + "</div>" +
-          '<p class="ui-lab">This show</p><div class="ui-glass">' + row("guests", "Door list", num(g.length) + " names. Search, resend, remove.") +
-          row("artists", "Artists", "Passes, their guests and who's selling") + row("page", "The page", "Lineup, flyers, codes, details, music") + "</div>";
+          '<p class="ui-lab">This show</p><div class="ui-glass">' + row("guests", "Door List", num(g.length) + " names. Search, resend, remove.") +
+          row("artists", "Artists", "Passes, their guests and who's selling") + row("page", "The Page", "Lineup, flyers, music, details") + "</div>";
       });
     }).catch(function (err) { if (tn === e.slug) el.querySelector(".tn-body").innerHTML = '<p class="ui-note">' + esc(err.message) + "</p>"; });
   }
+  function fitName(id) {
+    var h = $(id || "tnName"); if (!h || !h.offsetParent) return;
+    var w = h.parentNode.clientWidth || 340, words = h.textContent.split(/\s+/), size = 72;
+    var probe = document.createElement("span"); probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:inherit;text-transform:uppercase";
+    h.appendChild(probe);
+    for (; size > 26; size -= 2) {
+      h.style.fontSize = size + "px";
+      var widest = 0; words.forEach(function (x) { probe.textContent = x; widest = Math.max(widest, probe.offsetWidth); });
+      if (widest <= w && h.offsetHeight <= size * 0.9 * 2 + 6) break;
+    }
+    probe.remove();
+  }
+  addEventListener("resize", function () { fitName(); fitName("svName"); });
+  $("tonight").addEventListener("change", function (ev) {
+    if (ev.target.id !== "tnSel") return;
+    var v = ev.target.value;
+    if (v === "__all" || v === "__add") { ev.target.value = tn; var b = document.createElement("button"); b.setAttribute("data-go", v === "__add" ? "add" : "all"); $("tonight").appendChild(b); b.click(); b.remove(); return; }
+    tonight(v);
+  });
   $("tonight").addEventListener("click", function (ev) {
     var t = ev.target.closest("[data-tn]"); if (t) { tonight(t.getAttribute("data-tn")); return; }
     var b = ev.target.closest("[data-go]"); if (!b) return;
@@ -206,10 +231,10 @@
   });
 
   // ================= SHOWS: one show =================
-  var SEGS = [["sales", "Sales"], ["guests", "Door list"], ["artists", "Artists"], ["lineup", "Lineup"], ["codes", "Codes"], ["images", "Images"], ["playlist", "Playlist"], ["details", "Details"]];
+  var SEGS = [["sales", "Sales"], ["guests", "Door List"], ["artists", "Artists"], ["lineup", "Lineup"], ["codes", "Codes"], ["images", "Images"], ["playlist", "Playlist"], ["details", "Details"]];
   // Four tabs on top. "The page" opens a short list of everything that shapes the public page.
   var PAGE = { lineup: ["Lineup and set times", "Who plays, in what order, secret acts"], images: ["Flyers and link preview", "What people see on the page and in texts"],
-    codes: ["Promo codes", "A code per promoter or post, to see who sells"], details: ["Details and door PIN", "Venue, time, address, members page"], playlist: ["Page music", "What the music bar plays"] };
+    codes: ["Promo codes", "A code per promoter or post, to see who sells"], details: ["Show details", "Name, venue, address, times, members page"], playlist: ["Page music", "What the music bar plays"] };
   var from = "list";
   function openShow(slug, keepTab, want) {
     $("tonight").hidden = true; $("showList").hidden = true; $("home").hidden = true; $("showView").hidden = false; scrollTo(0, 0);
@@ -217,10 +242,10 @@
     SEGS.forEach(function (s) { $("sv-" + s[0]).hidden = true; }); $("sv-page").hidden = true; $("pgback").hidden = true;
     return call("show&e=" + encodeURIComponent(slug)).then(function (d) {
       cur = d; cur.base = (data.events || []).filter(function (x) { return x.slug === slug; })[0] || {};
-      $("svName").textContent = d.event.name;
+      $("svName").textContent = d.event.name; fitName("svName");
       $("svWhen").innerHTML = esc([fmt(d.event.starts_at), d.event.city].filter(Boolean).join(" · ")) + (d.ticketed ? '<br><span class="ui-live' + (d.event.sales_open ? "" : " off") + '">' + (d.event.sales_open ? "On sale" : "Sales off") + "</span> · Lineup " + (d.lineup_public ? "public" : "hidden") : "");
       $("svLinks").innerHTML = d.ticketed ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a><a href="door.html?e=' + esc(slug) + '" target="_blank" rel="noopener">Door app ↗</a>' : "";
-      var top = d.ticketed ? [["sales", "Sales"], ["guests", "Door list"], ["artists", "Artists"], ["page", "The page"]] : [["page", "The page"]];
+      var top = d.ticketed ? [["sales", "Sales"], ["guests", "Door List"], ["artists", "Artists"], ["page", "The Page"]] : [["page", "The Page"]];
       $("seg").innerHTML = top.length > 1 ? top.map(function (s) { return '<button type="button" role="tab" data-seg="' + s[0] + '">' + s[1] + "</button>"; }).join("") : "";
       var pick = want || (keepTab && curTab);
       var ok = pick && (top.some(function (s) { return s[0] === pick; }) || (PAGE[pick] && (d.ticketed || pick === "details" || pick === "playlist")));
@@ -233,15 +258,17 @@
   $("back").addEventListener("click", function () { if (from === "tonight") goHome(); else { closeShow(); scrollTo(0, 0); } });
   $("seg").addEventListener("click", function (e) { var b = e.target.closest("[data-seg]"); if (b) seg(b.getAttribute("data-seg")); });
   $("pageRows").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) seg(b.getAttribute("data-go")); });
-  $("pgback").addEventListener("click", function () { seg("page"); });
+  $("pgback").addEventListener("click", function () { seg(curTab === "codes" ? "sales" : "page"); });
+  $("toCodes").addEventListener("click", function () { seg("codes"); scrollTo(0, 0); });
   function seg(name) {
     curTab = name;
     var inPage = name === "page" || !!PAGE[name];
     SEGS.forEach(function (s) { $("sv-" + s[0]).hidden = s[0] !== name; });
-    $("sv-page").hidden = name !== "page"; $("pgback").hidden = !PAGE[name];
-    [].forEach.call($("seg").children, function (b) { var k = b.getAttribute("data-seg"); b.setAttribute("aria-selected", k === name || (k === "page" && inPage) ? "true" : "false"); });
+    if (name === "codes") inPage = false;
+    $("sv-page").hidden = name !== "page"; $("pgback").hidden = !PAGE[name]; $("pgback").textContent = name === "codes" ? "Sales" : "The Page";
+    [].forEach.call($("seg").children, function (b) { var k = b.getAttribute("data-seg"); b.setAttribute("aria-selected", k === name || (k === "page" && inPage) || (k === "sales" && name === "codes") ? "true" : "false"); });
     if (name === "page") {
-      var keys = cur.ticketed ? ["lineup", "images", "codes", "details", "playlist"] : ["details", "playlist"];
+      var keys = cur.ticketed ? ["lineup", "images", "playlist", "details"] : ["details", "playlist"];
       $("pageRows").innerHTML = keys.map(function (k) { return row(k, PAGE[k][0], PAGE[k][1]); }).join("");
       return;
     }
@@ -450,7 +477,7 @@
   function trackBox(d) {
     if (!d) return "";
     var L = d.links || [];
-    return '<div class="acard2 tlinks2"><div class="ah"><b>Flyer &amp; QR links</b></div>' +
+    return '<div class="acard2 tlinks2">' +
       '<div class="mono asub">Each one counts every scan, then sends people to the show. Sales through it are credited to it.</div>' +
       L.map(function (l) {
         return '<div class="asell"><b>' + esc(l.label) + "</b> · " + num(l.taps) + (l.taps === 1 ? " scan" : " scans") + " (" + num(l.people) + " people) · <b>" +
@@ -479,7 +506,8 @@
     }).catch(function () {});
     Promise.all([artGet(), dl, sold]).then(function (x) { return x[0]; }).then(function (d) {
       if (SOLDSUM && d.artists.length) d.artists.sort(function (p, q) { return ((SOLD[q.id] || {}).tickets || 0) - ((SOLD[p.id] || {}).tickets || 0); });
-      $("artists").innerHTML = trackBox(SOLDSUM) + (SOLDSUM && d.artists.length ? '<div class="mono asub sellsum">Artists sold <b>' + num(SOLDSUM.credited_tickets) + "</b> of " + num(SOLDSUM.all_tickets) + " paid tickets so far</div>" +
+      $("addArtist").open = !d.artists.length && $("addArtist").open;
+      $("artists").innerHTML = (SOLDSUM && d.artists.length ? '<div class="mono asub sellsum">Artists sold <b>' + num(SOLDSUM.credited_tickets) + "</b> of " + num(SOLDSUM.all_tickets) + " paid tickets so far</div>" +
         (SOLDSUM.can_set_milestone ? '<form class="msform" data-ms><label for="msn">Star artists at</label><input id="msn" type="number" min="1" max="9999" inputmode="numeric" value="' + (SOLDSUM.milestone || "") + '" placeholder="e.g. 10"><span>tickets</span><button type="submit" class="ui-sm">Save</button><small>Only you see this. Artists never do.</small></form>' : "") : "") +
         (d.artists.length ? d.artists.map(function (a) {
         var status = a.revoked ? '<span class="chip alt">cancelled</span>' : a.claimed ? '<span class="chip gold">pass sent</span>' : '<span class="chip alt">link not used yet</span>';
@@ -500,11 +528,11 @@
             '<div class="mono asub">' + esc(SOLD[a.id].link.replace(/^https?:\/\//, "")) + " · code " + esc(SOLD[a.id].code) + ' · <button type="button" class="ui-sm" data-copy="' + esc(SOLD[a.id].link) + '">Copy sell link</button></div></div>' : "") +
           (DLS[a.id] && DLS[a.id].length ? '<div class="mono asub">' + DLS[a.id].length + " track download" + (DLS[a.id].length === 1 ? "" : "s") + ' · <button type="button" class="ui-sm" data-fans="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Download fan list</button></div>' : "") +
           (a.revoked ? "" : '<div class="atools"><button type="button" class="ui-sm" data-copy="' + esc(a.link) + '">Copy pass link</button>' +
-            '<a class="ui-sm" href="' + esc(a.link) + '" target="_blank" rel="noopener">Open their page ↗</a>' +
-            '<span class="spin"><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + Math.max(0, a.spots - 1) + '" aria-label="Fewer spots">−</button><span>' + a.spots + ' spots</span><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + (a.spots + 1) + '" aria-label="More spots">+</button></span>' +
+            '<a class="ui-sm" href="' + esc(a.link) + '" target="_blank" rel="noopener">Open their page ↗</a></div>' +
+            '<details class="aedit"><summary>Edit</summary><div class="atools"><span class="spin"><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + Math.max(0, a.spots - 1) + '" aria-label="Fewer spots">−</button><span>' + a.spots + ' spots</span><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + (a.spots + 1) + '" aria-label="More spots">+</button></span>' +
             '<button type="button" class="ui-sm" data-madd="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Add a member</button>' +
-            '<button type="button" class="ui-sm danger" data-revoke="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Cancel artist</button></div>') + "</div>";
-      }).join("") : '<div class="empty">No artists yet. Create one above.</div>');
+            '<button type="button" class="ui-sm danger" data-revoke="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Cancel artist</button></div></details>') + "</div>";
+      }).join("") : '<div class="empty">No artists on this show yet.</div>') + (SOLDSUM ? '<p class="ui-lab">Flyer and QR links</p>' + trackBox(SOLDSUM) : "");
     }).catch(function (err) { $("artists").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
   }
   // ---------- playlist: the music bar on this show's page ----------
@@ -512,12 +540,12 @@
   function plKeep() { (pl && pl.tracks || []).forEach(function (t, i) { var a = $("plt" + i), b = $("pla" + i); if (a) t.title = a.value.trim(); if (b) t.artist = b.value.trim(); }); }
   function plDraw() {
     var own = pl.mode === "upload", full = pl.tracks.length >= (pl.max || 20);
-    $("plMode").innerHTML = '<button type="button" class="ui-sm" data-plmode="subduction" aria-pressed="' + !own + '">Subduction tracks</button><button type="button" class="ui-sm" data-plmode="upload" aria-pressed="' + own + '">Our own tracks</button>';
+    $("plMode").innerHTML = '<button type="button" data-plmode="subduction" aria-pressed="' + !own + '">Subduction tracks</button><button type="button" data-plmode="upload" aria-pressed="' + own + '">Our own tracks</button>';
     $("plOwn").innerHTML = own ? (pl.tracks.length ? pl.tracks.map(function (t, i) {
         return '<div class="plrow"><input type="text" id="plt' + i + '" maxlength="80" value="' + esc(t.title) + '" aria-label="Track title" placeholder="Title"><input type="text" id="pla' + i + '" maxlength="80" value="' + esc(t.artist || "") + '" aria-label="Artist" placeholder="Artist"><button type="button" class="ui-sm danger" data-plrm="' + i + '">Remove</button></div>';
       }).join("") : '<div class="empty">No tracks yet. Add one below.</div>') +
       (full ? '<p class="fine">That\'s the most a show can have (' + (pl.max || 20) + ').</p>' : '<label class="pladd"><b>+ Add a track</b><span class="mono" id="plSt">MP3, WAV or M4A, up to 50 MB</span><span class="plbar"><i id="plBar"></i></span><input type="file" id="plFile" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4"></label>')
-      : '<p class="fine">The page plays a random mix of Subduction tracks, plus anything the artists add. Nothing to upload.</p>';
+      : '<p class="ui-note">A random mix of Subduction tracks plus anything the artists add. Nothing to upload.</p>';
     var at = pl.artist_tracks || [];
     $("plArt").innerHTML = at.length ? at.map(function (t) {
       var id = esc(t.id);
@@ -534,13 +562,13 @@
     var f = $("plFile"); if (f) f.onchange = plUpload;
   }
   function plFans() {
-    $("plFans").innerHTML = '<div class="empty">Loading...</div>';
+    $("plFans").innerHTML = '<p class="ui-note">Loading...</p>';
     req(PLF + "?a=downloads&e=" + encodeURIComponent(cur.event.slug)).then(function (d) {
       var rows = d.downloads || [];
-      $("plFans").innerHTML = rows.length ? '<div class="plfan"><b>' + rows.length + " download" + (rows.length === 1 ? "" : "s") + '</b> <button type="button" class="ui-sm" id="plCsv">Download fan list (CSV)</button></div>' +
-        rows.slice(0, 8).map(function (x) { return '<div class="mono asub">' + esc(x.name) + " · " + esc(x.track_title || "") + " · " + esc(x.zip || "") + "</div>"; }).join("") +
-        (rows.length > 8 ? '<div class="mono asub">+ ' + (rows.length - 8) + " more in the CSV</div>" : "")
-        : '<div class="empty">No downloads yet. When an artist turns on free download, fans give their name, email, phone and ZIP to get the track.</div>';
+      $("plFans").innerHTML = rows.length ? '<div class="ui-glass">' + rows.slice(0, 8).map(function (x) { return '<div class="ui-row"><span><b>' + esc(x.name) + "</b><small>" + esc(x.track_title || "") + (x.zip ? " · " + esc(x.zip) : "") + "</small></span></div>"; }).join("") +
+        (rows.length > 8 ? '<div class="ui-row"><span><small>+ ' + (rows.length - 8) + " more in the list</small></span></div>" : "") + "</div>" +
+        '<nav class="ui-alt"><button type="button" id="plCsv">Download all ' + rows.length + " as a spreadsheet</button></nav>"
+        : '<p class="ui-note">No downloads yet. When an artist turns on free download, fans give their name, email, phone and ZIP to get the track.</p>';
       var b = $("plCsv"); if (b) b.onclick = function () { dlCsv(rows, cur.event.name); };
     }).catch(function (err) { $("plFans").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
   }
@@ -639,6 +667,7 @@
       if (r.member) lead += " " + r.member;
       (navigator.clipboard ? navigator.clipboard.writeText(r.link) : Promise.reject()).then(function () { say("amsg", lead); }).catch(function () { say("amsg", lead.replace(/ ?Link copied[^.]*\./, "") + " Link: " + r.link); });
       artists();
+      setTimeout(function () { $("addArtist").open = false; }, 4000);
     }).catch(function (err) { say("amsg", err.message); });
   });
   $("artists").addEventListener("click", function (e) {
@@ -673,14 +702,14 @@
   // ---------- promo codes ----------
   function codes() {
     var p = lastSales ? Promise.resolve(lastSales) : sales();
-    $("ptable").innerHTML = '<div class="empty">Loading...</div>';
+    $("ptable").innerHTML = '<div class="ui-row"><span><small>Loading...</small></span></div>';
     p.then(function (d) {
       if (!d) return;
       var link = function (c) { return cur.event.page_url + (cur.event.page_url.indexOf("?") < 0 ? "?" : "&") + "code=" + encodeURIComponent(c); };
       $("ptable").innerHTML = d.promos.length ? d.promos.map(function (c) {
-        return '<div class="person' + (c.active ? "" : " off") + '"><div><b>' + esc(c.code) + '</b><span class="mono">' + (c.label ? esc(c.label) + " · " : "") + c.orders + " orders · " + c.tickets + " tickets · " + (c.discount_cents ? usd(c.discount_cents) + " off" : "tracking only") + "</span></div>" +
-          '<span class="pa"><button type="button" data-copy="' + esc(link(c.code)) + '">Copy link</button></span></div>';
-      }).join("") : '<div class="empty">No codes yet.</div>';
+        return '<div class="ui-row"' + (c.active ? "" : ' style="opacity:.5"') + "><span><b>" + esc(c.code) + "</b><small>" + (c.label ? esc(c.label) + " · " : "") + num(c.tickets) + (c.tickets === 1 ? " ticket" : " tickets") + " · " + (c.discount_cents ? usd(c.discount_cents) + " off" : "tracking only") + "</small></span>" +
+          '<button type="button" class="ui-sm" data-copy="' + esc(link(c.code)) + '">Copy link</button></div>';
+      }).join("") : '<div class="ui-row"><span><small>No codes yet.</small></span></div>';
     });
   }
   $("ptable").addEventListener("click", function (e) {
@@ -761,7 +790,7 @@
     $("detailsForm").innerHTML = '<form class="form" id="df" novalidate>' +
       (secret ? '<div class="banner"><div><b>Secret location.</b> ' + (cur.event.address_live ? "The address is live on tickets now." : "The address goes out automatically " + esc(fmt(cur.event.reveal_at)) + ", by email to every ticket holder.") + "</div></div>" : "") +
       '<label class="ui-fl">Name</label><input class="ui-field" type="text" name="name" value="' + v(e.name || cur.event.name) + '">' +
-      '<label class="ui-fl">Type</label><select class="ui-field" name="kind">' + ["show", "popup", "drop", "other"].map(function (k) { return '<option value="' + k + '"' + ((e.kind || "show") === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select>" +
+      '<label class="ui-fl">Type</label><select class="ui-field" name="kind">' + ["show", "popup", "drop", "other"].map(function (k) { return '<option value="' + k + '"' + ((e.kind || "show") === k ? " selected" : "") + ">" + ({ show: "Show", popup: "Pop-up", drop: "Drop", other: "Other" })[k] + "</option>"; }).join("") + "</select>" +
       (secret ? "" : '<label class="ui-fl">Venue</label><input class="ui-field" type="text" name="venue" value="' + v(e.venue) + '"><label class="ui-fl">Address</label><input class="ui-field" type="text" name="address" value="' + v(e.address) + '">') +
       '<label class="ui-fl">City</label><input class="ui-field" type="text" name="city" value="' + v(e.city) + '">' +
       '<label class="ui-fl">Starts</label><input class="ui-field" type="datetime-local" name="starts_at" value="' + dt(e.starts_at) + '">' +
@@ -896,7 +925,7 @@
         var u = URL.createObjectURL(b); img.src = u; var a = img.parentNode.querySelector("[data-dl]"); if (a) a.href = u;
       }).catch(function () {});
     });
-    $("mstats").innerHTML = '<div class="stat"><b>' + num(d.members) + '</b><span>Members</span></div><div class="stat"><b>' + num(d.with_info) + "</b><span>With name, phone, ZIP</span></div>";
+    $("mstats").innerHTML = "<div><b>" + num(d.members) + "</b><span>Members</span></div><div><b>" + num(d.with_info) + "</b><span>With name, phone, ZIP</span></div>";
     $("atable").querySelector("tbody").innerHTML = d.artists.length ? d.artists.map(function (a) { return "<tr><td>" + esc(a.artist) + '</td><td class="num">' + a.tracks + '</td><td class="num">' + num(a.view) + '</td><td class="num">' + num(a.unlocked) + "</td></tr>"; }).join("") : '<tr><td colspan="4">Nothing yet.</td></tr>';
     $("etable").querySelector("tbody").innerHTML = d.events.length ? d.events.map(function (e) {
       var rate = e.stickers ? Math.round(100 * e.scans.view / e.stickers) + "%" : "–";
@@ -953,6 +982,23 @@
   });
 
   // ---------- boot ----------
+  // Handoff from the People page: open a show on the right tab, search for someone, or prefill Add a guest.
+  // Passed in sessionStorage, so no names, emails or phones ever sit in the address bar.
+  function handoff() {
+    var g = null; try { g = JSON.parse(sessionStorage.getItem("staff_go") || "null"); sessionStorage.removeItem("staff_go"); } catch (e) {}
+    if (!g || !g.show) return;
+    from = "tonight";
+    openShow(g.show, false, g.tab || "sales").then(function () {
+      if (g.q && $("gsearch")) { $("gsearch").value = g.q; drawList(); }
+      if (g.prefill && $("gf")) {
+        $("gf").hidden = false; $("gadd").textContent = "Close";
+        if (g.prefill.name) $("gname").value = g.prefill.name;
+        if (g.prefill.email) $("gemail").value = g.prefill.email;
+        if (g.prefill.phone) $("gphone").value = g.prefill.phone;
+        $("gf").scrollIntoView({ block: "start" });
+      }
+    });
+  }
   function boot() {
     // Wake the door and artist services while the overview loads, so the first tab click isn't a cold start.
     fetch(DOOR + "?a=ping").catch(function () {}); fetch(BASE + "artist?a=ping").catch(function () {});
@@ -960,7 +1006,7 @@
       $("login").hidden = true; $("app").hidden = false; $("signout").hidden = false;
       try { $("who").textContent = localStorage.getItem("stack_admin_email") || ""; } catch (e) {}
       paint(d); loadMembers(); loadStaff();
-      var h = (location.hash || "").slice(1); show(TABS.indexOf(h) >= 0 ? h : "shows"); tonight(); loadNeeds();
+      var h = (location.hash || "").slice(1); show(TABS.indexOf(h) >= 0 ? h : "shows"); tonight(); loadNeeds(); handoff();
     }).catch(function (err) {
       if (err.status === 401) signedOut(); else { $("login").hidden = false; say("lmsg", err.message); }
     });

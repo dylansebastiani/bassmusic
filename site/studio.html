@@ -9,22 +9,21 @@
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="assets/studio.css">
-<link rel="stylesheet" href="assets/staffnav.css">
+<link rel="stylesheet" href="assets/ui.css">
 <!--CONFIG-->
 <title>Page studio · Subduction</title>
 </head>
-<body class="studio">
-<nav class="snav" aria-label="Staff pages"><a class="m" href="/" aria-label="Subduction home"><img src="assets/logo-64.webp" alt="" width="20" height="20"></a><a class="l" href="admin.html">Staff</a><a class="l" href="people.html">People</a><a class="l" href="studio.html" aria-current="page">Page studio</a><a class="l" href="shows-review.html">Listings</a></nav>
+<body class="studio ui">
+
 <header class="sbar">
-  <a class="home" href="/" aria-label="Subduction home"><img src="assets/logo.png" alt="" width="26" height="26"></a>
-  <span class="mono brand">Page studio</span>
+  <a class="ui-brand" href="admin.html" aria-label="Staff home"><img src="assets/logo-64.webp" alt="" width="26" height="26"><b>Studio</b></a>
   <label class="sr" for="show">Show</label><select id="show"><option value="">Pick a show…</option></select>
   <span class="status mono" id="status" role="status"></span>
   <span class="grow"></span>
   <div class="seg" role="group" aria-label="Preview size"><button type="button" id="vPhone" aria-pressed="true">Phone</button><button type="button" id="vWide" aria-pressed="false">Wide</button></div>
   <a class="ghostbtn" id="openPreview" target="_blank" rel="noopener" hidden>Open preview</a>
   <button type="button" class="ghostbtn" id="save" disabled>Save draft</button>
-  <button type="button" class="btn small" id="publish" disabled>Publish</button>
+  <button type="button" class="ui-go pub" id="publish" disabled>Publish</button>
 </header>
 
 <div class="signin" id="signin" hidden><p class="lead">Sign in on the <a href="admin.html">staff page</a> first, then come back here. Same sign-in, same device.</p></div>
