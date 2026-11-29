@@ -48,7 +48,7 @@ window.Stack = (function () {
   }
   function pageview(path) {
     try {
-      var b = JSON.stringify({ path: path, source: source(), utm_source: attr.utm_source || null, utm_medium: attr.utm_medium || null, utm_campaign: attr.utm_campaign || null, referrer: attr.referrer || null, event_slug: attr.e || null, variant: variant() });
+      var b = JSON.stringify({ path: path, source: source(), utm_source: attr.utm_source || null, utm_medium: attr.utm_medium || null, utm_campaign: attr.utm_campaign || null, referrer: attr.referrer || null, event_slug: attr.e || null, variant: variant(), tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (x) { return null; } })() });
       if (navigator.sendBeacon) navigator.sendBeacon(FN + "/pageview", new Blob([b], { type: "text/plain" }));
       else api("pageview", JSON.parse(b)).catch(function () {});
     } catch (e) {}

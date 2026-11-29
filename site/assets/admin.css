@@ -282,3 +282,38 @@
 .adminbody .gsheet .ui-sm.hot{background:var(--hot);color:#000}
 .adminbody #aluNote{text-align:left;margin-top:6px}
 .adminbody .panel>.ui-title:first-child{margin-top:30px;margin-bottom:22px}
+
+/* Home: our money, top performers, every show with search. Analytics charts. */
+.adminbody .st-money{text-align:center;margin:8px 0 6px}
+.adminbody .st-money .ui-stat{margin-top:12px}
+.adminbody .st-r{text-align:right;flex:none}
+.adminbody .st-r b{font:500 17px/1.25 var(--ui)}
+.adminbody .st-r small{margin-top:3px}
+.adminbody #tnQ{margin:0 0 10px}
+.adminbody .tn-list>.off{opacity:.5}
+.adminbody .st-chart{background:var(--glass);clip-path:var(--panel-cut);padding:16px 18px 12px;text-align:left}
+.adminbody .st-chart svg{display:block;width:100%;height:160px}
+.adminbody .st-ct{font:400 14px var(--ui);color:var(--mute);margin:0 0 10px}
+.adminbody .st-ct b{font:500 20px var(--ui);color:var(--fg);margin-right:4px}
+.adminbody .st-empty{padding:22px 18px;text-align:center}
+.adminbody .st-why{max-width:520px;margin:18px auto 0}
+.adminbody .st-chart svg{height:142px}
+.adminbody .st-ax{display:flex;justify-content:space-between;font:400 12px var(--ui);color:var(--mute);margin-top:8px}
+.adminbody #tnMoney .st-money{margin-top:0}
+.adminbody #tnMoney{padding-top:30px}
+.adminbody #tnNeeds .ui-lab:first-child{margin-top:34px}
+.adminbody .st-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:22px 0 4px}
+@media (max-width:560px){.adminbody .st-tiles{grid-template-columns:repeat(2,1fr)}}
+.adminbody .st-tile{display:block;background:var(--glass);clip-path:var(--sm-cut);padding:16px 14px 14px;text-align:left;text-decoration:none;color:var(--fg)}
+.adminbody .st-tile b{display:block;font:300 34px/1 var(--ui);letter-spacing:-.03em}
+.adminbody .st-tile span{display:block;font:500 14px var(--ui);margin-top:8px}
+.adminbody .st-tile small{display:block;font:400 12px var(--ui);color:var(--mute);margin-top:2px}
+.adminbody .st-tile:hover span{color:var(--hot)}
+.adminbody .st-jump{position:sticky;top:44px;z-index:5;display:flex;justify-content:center;gap:4px;background:#000;padding:8px 0;margin:0 0 6px;overflow-x:auto;scrollbar-width:none}
+.adminbody .st-jump a{flex:none;font:500 13px var(--ui);color:var(--chrome);text-decoration:none;padding:8px 12px;background:var(--glass-fill)}
+.adminbody .st-jump a:hover{color:var(--hot)}
+.adminbody .st-h{font:400 clamp(30px,7vw,44px)/1 var(--disp);text-transform:uppercase;letter-spacing:.01em;margin:58px 0 8px;text-align:center}
+.adminbody .st-hs{max-width:520px;margin:0 auto 6px}
+.adminbody .st-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
+@media (max-width:560px){.adminbody .st-nums{grid-template-columns:repeat(2,1fr);row-gap:18px}}
+.adminbody section[id^="an-"]{scroll-margin-top:100px}

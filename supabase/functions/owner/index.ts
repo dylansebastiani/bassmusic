@@ -8,6 +8,7 @@ import { CONFIG } from "../_shared/config.ts";
 import { campaigns } from "./campaigns.ts";
 import { buildRecap, eventFromToken, sendRecap } from "./recap.ts";
 import { activity, digest, sameSecret } from "./digest.ts";
+import { staffEmail } from "./mail.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = {
@@ -108,11 +109,7 @@ async function post(req: Request, admin: { id: string; email: string }) {
     const addr = String(CONFIG.mailingAddress || "").trim();
     const from = Deno.env.get("FROM_EMAIL") || String(CONFIG.fromEmail || "");
     const unsub = `mailto:${from}?subject=unsubscribe`;
-    const foot = `Subduction${addr && !/TBD/i.test(addr) ? " · " + addr : ""}`;
-    const paras = body.split(/\n{2,}/).map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
-    const html = `<!doctype html><html><body style="margin:0;padding:24px;font:15px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#111">${paras}` +
-      `<p style="margin:28px 0 0;font-size:12px;color:#777">${esc(foot)}<br><a href="${unsub}" style="color:#777">Unsubscribe</a> or reply "stop".</p></body></html>`;
-    const text = `${body}\n\n--\n${foot}\nUnsubscribe: reply "stop" or email ${from}`;
+    const { html, text } = staffEmail({ kind, subject, body, unsub, addr: addr && !/TBD/i.test(addr) ? addr : "" });
     const res = await brevo.send({
       to: { email: to, name }, subject, html, text, tags: ["staff-" + kind], fromName: String(CONFIG.fromName || "Dylan @ Subduction"),
       headers: { "List-Unsubscribe": `<${unsub}>` },
@@ -277,7 +274,7 @@ Deno.serve(async (req) => {
       const mine = paid.filter((o) => o.event_id === e.id);
       return { name: e.name, slug: e.slug, city: e.city, starts_at: e.starts_at, belongs_to: ownerOf(e.id) || "Subduction",
         tickets: mine.reduce((s, o) => s + (count[o.id] || 0), 0), last7: tixIn(mine, 7),
-        gross: mine.reduce((s, o) => s + (o.total_cents ?? 0), 0) / 100 };
+        gross: mine.reduce((s, o) => s + (o.total_cents ?? 0), 0) / 100, fees: mine.reduce((s, o) => s + (o.platform_fee_cents ?? 0), 0) / 100 };
     });
   const soft = async (q: PromiseLike<{ count: number | null; error: unknown }>) => { try { const r = await q; return r.error ? null : (r.count ?? 0); } catch { return null; } };
   const [listings, failedEmails, stuckEmails] = await Promise.all([
@@ -315,6 +312,63 @@ Deno.serve(async (req) => {
     },
   };
 
+  // Analytics: what Subduction earns (the per-ticket fee), over time and by show, promoter and artist link.
+  const dayKey = (o: { paid_at: string | null; created_at: string }) => (o.paid_at || o.created_at).slice(0, 10);
+  const days: Record<string, { fees: number; tickets: number; gross: number }> = {};
+  for (let i = 89; i >= 0; i--) days[new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)] = { fees: 0, tickets: 0, gross: 0 };
+  for (const o of paid) { const d = days[dayKey(o)]; if (d) { d.fees += (o.platform_fee_cents ?? 0) / 100; d.tickets += count[o.id] || 0; d.gross += (o.total_cents ?? 0) / 100; } }
+  const credit: Record<string, { tickets: number; fees: number }> = {};
+  for (const o of paid) { if (!o.ref) continue; const c = (credit[o.ref] = credit[o.ref] || { tickets: 0, fees: 0 }); c.tickets += count[o.id] || 0; c.fees += (o.platform_fee_cents ?? 0) / 100; }
+  const weeks: Record<string, number> = {};
+  for (let i = 11; i >= 0; i--) weeks[new Date(Date.now() - i * 7 * 864e5).toISOString().slice(0, 10)] = 0;
+  const wk = Object.keys(weeks);
+  for (const f of fans) { const back = Math.floor((Date.now() - new Date(f.when).getTime()) / (7 * 864e5)); if (back >= 0 && back < 12) weeks[wk[11 - back]]++; }
+  const srcCount: Record<string, number> = {};
+  for (const f of fans) { if (new Date(f.when).getTime() < since(90)) continue; const k = String(f.from || "Homepage").split(" · ")[0]; srcCount[k] = (srcCount[k] || 0) + 1; }
+  // Website traffic from our own page-view log (no personal data in it). Staff pages are left out.
+  const trafficDays: Record<string, number> = {};
+  for (let i = 29; i >= 0; i--) trafficDays[new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)] = 0;
+  const pages: Record<string, number> = {}, refs: Record<string, number> = {}, camps: Record<string, number> = {};
+  let views30 = 0, views7 = 0, visitors30 = 0, visitors7 = 0;
+  const seen = new Set<string>(), regions: Record<string, number> = {}, visitorDays: Record<string, number> = {};
+  for (const d of Object.keys(trafficDays)) visitorDays[d] = 0;
+  try {
+    let { data: pv, error: pvErr } = await db.from("page_views").select("path,source,utm_campaign,created_at,visitor,region").gte("created_at", new Date(since(30)).toISOString())
+      .order("created_at", { ascending: false }).limit(50000);
+    // Before the visitor columns exist, read without them.
+    if (pvErr) ({ data: pv } = await db.from("page_views").select("path,source,utm_campaign,created_at").gte("created_at", new Date(since(30)).toISOString())
+      .order("created_at", { ascending: false }).limit(50000) as unknown as { data: typeof pv; error: null });
+    for (const v of (pv ?? []) as { path: string; source: string; utm_campaign: string | null; created_at: string; visitor?: string | null; region?: string | null }[]) {
+      const path = String(v.path || "/");
+      if (/^\/(admin|people|studio|shows-review|door)/.test(path)) continue;
+      views30++; if (new Date(v.created_at).getTime() >= since(7)) views7++;
+      const d = v.created_at.slice(0, 10); if (d in trafficDays) trafficDays[d]++;
+      pages[path] = (pages[path] || 0) + 1;
+      const src = String(v.source || "direct"); refs[src] = (refs[src] || 0) + 1;
+      if (v.utm_campaign) camps[v.utm_campaign] = (camps[v.utm_campaign] || 0) + 1;
+      if (v.visitor) {
+        const key = d + v.visitor;
+        if (!seen.has(key)) { seen.add(key); visitors30++; if (new Date(v.created_at).getTime() >= since(7)) visitors7++; if (d in visitorDays) visitorDays[d]++; if (v.region) regions[v.region] = (regions[v.region] || 0) + 1; }
+      }
+    }
+  } catch (e) { console.error("owner traffic", (e as Error).message); }
+  const topOf = (o: Record<string, number>, n: number) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, n).map(([label, n]) => ({ label, n }));
+  const artistNames = new Set((invites.data ?? []).filter((i) => !i.revoked_at).map((i) => String(i.name || "").trim().toLowerCase()).filter(Boolean));
+  const analytics = {
+    totals: { fees: paid.reduce((t, o) => t + (o.platform_fee_cents ?? 0), 0) / 100, gross: paid.reduce((t, o) => t + (o.total_cents ?? 0), 0) / 100,
+      tickets: paid.reduce((t, o) => t + (count[o.id] || 0), 0), orders: paid.length, members: fans.filter((f) => f.status !== "Unsubscribed").length,
+      promoters: promoters.filter((p) => p.status !== "suspended").length, shows: showList.length,
+      shows_upcoming: (events.data ?? []).filter((e) => e.starts_at && new Date(e.ends_at || e.starts_at).getTime() > Date.now()).length, artists: artistNames.size, waitlist: waitlist.length, leads: leads.length },
+    traffic: { views30, views7, visitors30, visitors7, visitors_by_day: Object.entries(visitorDays).map(([d, n]) => ({ d, n })), regions: topOf(regions, 8), by_day: Object.entries(trafficDays).map(([d, n]) => ({ d, n })), pages: topOf(pages, 8), sources: topOf(refs, 8), campaigns: topOf(camps, 6),
+      joined30: fans.filter((f) => new Date(f.when).getTime() >= since(30)).length },
+    by_day: Object.entries(days).map(([d, v]) => ({ d, ...v })),
+    members_by_week: wk.map((d) => ({ d, n: weeks[d] })),
+    member_sources: Object.entries(srcCount).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([label, n]) => ({ label, n })),
+    top_shows: showList.filter((x) => x.tickets).sort((x, y) => y.fees - x.fees || y.tickets - x.tickets).slice(0, 8).map((x) => ({ name: x.name, slug: x.slug, fees: x.fees, tickets: x.tickets, starts_at: x.starts_at, belongs_to: x.belongs_to })),
+    top_promoters: promoters.filter((p) => p.tickets_sold).sort((x, y) => y.fees - x.fees || y.tickets_sold - x.tickets_sold).slice(0, 6).map((p) => ({ name: p.name, fees: p.fees, tickets: p.tickets_sold, shows: p.shows })),
+    top_links: Object.entries(credit).sort((x, y) => y[1].tickets - x[1].tickets).slice(0, 8).map(([ref, v]) => ({ ref, ...v })),
+  };
+
   // Staff activity per person (emails sent, contacted, notes, stop), newest first.
   const { data: acts } = await db.from("engagement_events").select("type,meta,created_at")
     .in("type", ["staff:email", "staff:contacted", "staff:note", "staff:stop"]).order("created_at", { ascending: false }).limit(3000);
@@ -326,5 +380,5 @@ Deno.serve(async (req) => {
   }
 
   await db.from("engagement_events").insert({ subscriber_id: admin.id, type: "admin:people_view", meta: {} });
-  return json({ today, activity, emails, shows: showList, fans, buyers, promoters, artists, waitlist, leads, referrals });
+  return json({ today, analytics, activity, emails, shows: showList, fans, buyers, promoters, artists, waitlist, leads, referrals });
 });
