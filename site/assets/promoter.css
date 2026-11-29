@@ -135,3 +135,8 @@ body.pro{min-height:100vh;background:#000}
   .pro:not(.in) #app>*{grid-column:1}
   .pro:not(.in) #app>#preview{grid-column:2;grid-row:1/span 12;margin-top:18px}
 }
+/* Show setup: one price row by default, a name box only once there are two or more. */
+.pro .tier{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}.pro .ticket .tier:first-of-type{border-top:0}
+.pro .tier .fee{display:block;color:var(--mute);font-size:13px;min-height:18px;margin-top:6px}
+.pro .ticket .linkbtn{display:block;margin-top:6px}
+.pro .toggle{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:15px;color:var(--fg);margin-top:18px}.pro .toggle input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--hot)}
