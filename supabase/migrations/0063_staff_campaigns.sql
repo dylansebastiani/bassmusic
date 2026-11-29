@@ -41,3 +41,17 @@ $$;
 
 revoke execute on function public.staff_campaign_claim(uuid, uuid, uuid) from public, anon, authenticated;
 revoke execute on function public.staff_campaign_tally(uuid, int, int) from public, anon, authenticated;
+
+-- Staff morning summary: one email to the staff list at 8 AM Central (14:00 UTC; 7 AM during daylight time).
+-- Same pattern as the email runner: pg_cron calls the owner function with the shared runner secret.
+create or replace function public.run_staff_digest() returns void
+language plpgsql as $$
+declare
+  url text := (select value #>> '{}' from public.settings where key = 'functions_url') || '/owner';
+  secret text := (select value #>> '{}' from public.settings where key = 'runner_secret');
+begin
+  if url is null or secret is null then return; end if;
+  perform net.http_post(url := url, headers := jsonb_build_object('x-runner-secret', secret, 'Content-Type', 'application/json'), body := '{"a":"digest"}'::jsonb);
+end $$;
+select cron.unschedule('staff-digest') where exists (select 1 from cron.job where jobname = 'staff-digest');
+select cron.schedule('staff-digest', '0 14 * * *', 'select public.run_staff_digest()');

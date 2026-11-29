@@ -7,6 +7,7 @@ import { brevo } from "../_shared/email/brevo.ts";
 import { CONFIG } from "../_shared/config.ts";
 import { campaigns } from "./campaigns.ts";
 import { buildRecap, eventFromToken, sendRecap } from "./recap.ts";
+import { activity, digest, sameSecret } from "./digest.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = {
@@ -70,6 +71,7 @@ async function stopped(email: string) {
 async function post(req: Request, admin: { id: string; email: string }) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
   if (typeof b.a === "string" && b.a.startsWith("campaign-")) return campaigns(db, b, admin, json);
+  if (b.a === "activity") return json({ rows: await activity(db) });
   if (b.a === "recap-send") { const r = await sendRecap(db, String(b.e || ""), admin); return "error" in r ? json({ error: r.error }, r.status) : json(r); }
   const to = String(b.to || "").trim().toLowerCase();
   if (!EMAIL_RE.test(to) || to.length > 254) return json({ error: "That email doesn't look right." }, 400);
@@ -127,6 +129,11 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "GET" && req.method !== "POST") return json({ error: "GET or POST only" }, 405);
   const u = new URL(req.url);
+  // The morning summary: called by the database timer with the runner secret, never by a browser.
+  if (req.method === "POST" && req.headers.get("x-runner-secret")) {
+    if (!(await sameSecret(db, req.headers.get("x-runner-secret")))) return json({ error: "Not allowed" }, 401);
+    return json(await digest(db));
+  }
   // The promoter's private recap link works without a staff sign-in. Everything else needs one.
   if (req.method === "GET" && u.searchParams.get("a") === "recap" && u.searchParams.get("t")) {
     const id = await eventFromToken(u.searchParams.get("t") || "");
