@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
   ]);
   // Artists' free tracks from a show page land here too, same as the label's own tracks.
   const { data: fromShows } = await db.from("track_downloads")
-    .select("created_at, tr:playlist_tracks(id,title,artist,path,art_path,free_download)")
+    .select("created_at, tr:playlist_tracks(id,title,artist,path,stream_path,stream_of,art_path,free_download)")
     .eq("subscriber_id", m.id).order("created_at", { ascending: false }).limit(200);
 
   type D = { slug: string; title: string; artist: string | null; artist_slug: string | null; description: string | null;
@@ -67,7 +67,9 @@ Deno.serve(async (req) => {
     profileDone ? signDownloads() : none,
   ]);
   // Show-page tracks live in the playlists bucket; signed the same way (play + download only once the wall is done).
-  type P = { id: string; title: string; artist: string | null; path: string; art_path: string | null; free_download: boolean };
+  type P = { id: string; title: string; artist: string | null; path: string; stream_path: string | null; stream_of: string | null; art_path: string | null; free_download: boolean };
+  // Play the small MP3 copy when it was made from this exact file (26-47 MB WAV vs 4-5 MB MP3). Download stays the original.
+  const playOf = (p: P) => (p.stream_path && p.stream_of === p.path ? p.stream_path : p.path);
   const showRows = (fromShows ?? []).map((x) => ({ at: x.created_at as string, p: x.tr as unknown as P | null }))
     .filter((r): r is { at: string; p: P } => !!r.p && !!r.p.free_download);
   const pSign = async (paths: (string | null)[]) => {
@@ -88,13 +90,13 @@ Deno.serve(async (req) => {
     return out;
   };
   const [pAudio, pArt, pDl] = await Promise.all([
-    profileDone ? pSign(showRows.map((r) => r.p.path)) : none,
+    profileDone ? pSign(showRows.map((r) => playOf(r.p))) : none,
     pSign(showRows.map((r) => r.p.art_path)),
     profileDone ? pDownloads() : none,
   ]);
   const showTracks = showRows.map(({ at, p }) => ({
     slug: "show-" + p.id, title: p.title, artist: p.artist, artist_slug: null, description: null, unlocked_at: at,
-    audio_url: pAudio.get(p.path) ?? null,
+    audio_url: pAudio.get(playOf(p)) ?? null,
     artwork_url: p.art_path ? pArt.get(p.art_path) ?? null : null,
     download_url: pDl.get(p.path) ?? null,
     download_label: "Download " + p.path.slice(p.path.lastIndexOf(".") + 1).toUpperCase(),

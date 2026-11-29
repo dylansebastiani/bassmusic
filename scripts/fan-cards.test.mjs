@@ -40,3 +40,15 @@ assert.ok(read("../site/collection.html").includes("assets/vault.css"), "collect
 for (const bit of ['id="vGrid"', 'data-f="free"', "nowCard(", 'class="btn dl v-dl"', "wallForm()"]) assert.ok(colJs.includes(bit), "vault keeps " + bit);
 assert.ok(/open \? player\(k\)/.test(colJs), "no player until the track is unlocked");
 console.log("vault ok");
+
+// Artist free tracks play the small MP3 copy (only when it was made from this exact file); Download stays the original WAV.
+const colFn = read("../supabase/functions/collection/index.ts");
+assert.ok(/stream_path && p\.stream_of === p\.path \? p\.stream_path : p\.path/.test(colFn), "play uses the matching MP3 copy");
+assert.ok(colFn.includes("pSign(showRows.map((r) => playOf(r.p)))") && colFn.includes("audio_url: pAudio.get(playOf(p))"), "audio links come from the MP3");
+assert.ok(colFn.includes('createSignedUrl(p.path, 600, { download: name })') && colFn.includes("download_url: pDl.get(p.path)"), "download stays the original file");
+// Loading states: the track page never waits on two calls, and the player says it's loading.
+const tJs = read("../site/assets/t.js");
+assert.ok(!read("../site/t.html").includes("One sec"), "no 'One sec' on the track page");
+assert.ok(/go\(\);\s*\n\s*S\.get\("playlist"/.test(tJs), "artist track starts before the cover lookup");
+assert.ok(colJs.includes('"waiting"') && colJs.includes('classList.add("loading")'), "player shows a loading state");
+console.log("fast play ok");
