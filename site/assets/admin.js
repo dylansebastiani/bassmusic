@@ -183,7 +183,7 @@
             return '<div style="flex:1;min-width:0"><b style="font-size:clamp(22px,6.4vw,34px)">' + x[0] + "</b><span>" + x[1] + "</span></div>";
           }).join("") + "</div>" +
           nights +
-          '<button type="button" class="ui-go" data-go="guest">Add a guest</button>' +
+          '<div class="pair"><button type="button" class="ui-go" data-go="guest">Add a guest</button><button type="button" class="ui-go alt" data-go="artist-add">Add an artist</button></div>' +
           '<nav class="ui-alt"><button type="button" data-go="find">Find someone</button>' +
           '<button type="button" data-go="sales-toggle" data-open="' + (s.sales_open ? "1" : "0") + '">' + (s.sales_open ? "Turn sales off" : "Turn sales on") + "</button>" +
           (d.event.page_url ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a>' : "") + "</nav>" +
@@ -227,10 +227,11 @@
       return;
     }
     from = "tonight";
-    var want = go === "guest" || go === "find" ? "guests" : go;
+    var want = go === "guest" || go === "find" ? "guests" : go === "artist-add" ? "artists" : go;
     openShow(tn, false, want).then(function () {
       if (!cur) return;
       if (go === "guest") { $("gf").hidden = false; $("gadd").textContent = "Close"; $("gname").focus(); }
+      if (go === "artist-add") openArtistForm();
       if (go === "find") $("gsearch").focus();
     });
   });
@@ -249,6 +250,7 @@
       cur = d; cur.base = (data.events || []).filter(function (x) { return x.slug === slug; })[0] || {};
       $("svName").textContent = d.event.name; fitName("svName");
       $("svWhen").innerHTML = esc([fmt(d.event.starts_at), d.event.city].filter(Boolean).join(" · ")) + (d.ticketed ? '<br><span class="ui-live' + (d.event.sales_open ? "" : " off") + '">' + (d.event.sales_open ? "On sale" : "Sales off") + "</span> · Lineup " + (d.lineup_public ? "public" : "hidden") : "");
+      $("svActs").hidden = !d.ticketed;
       $("svLinks").innerHTML = d.ticketed ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a><a href="door.html?e=' + esc(slug) + '" target="_blank" rel="noopener">Door app ↗</a>' : "";
       var top = d.ticketed ? [["sales", "Sales"], ["guests", "Door List"], ["artists", "Artists"], ["page", "The Page"]] : [["page", "The Page"]];
       $("seg").innerHTML = top.length > 1 ? top.map(function (s) { return '<button type="button" role="tab" data-seg="' + s[0] + '">' + s[1] + "</button>"; }).join("") : "";
@@ -279,6 +281,16 @@
     }
     ({ lineup: drawLineup, sales: sales, guests: guests, artists: artists, playlist: playlist, codes: codes, images: drawImages, details: drawDetails })[name]();
   }
+  // Add an artist from anywhere on a show: jump to Artists with the pass form open and the cursor in the name.
+  function openArtistForm() {
+    if (curTab !== "artists") seg("artists");
+    $("addArtist").open = true; $("aname").focus(); $("addArtist").scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  $("svActs").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-act]"); if (!b) return;
+    if (b.getAttribute("data-act") === "artist") return openArtistForm();
+    seg("guests"); $("gf").hidden = false; $("gadd").textContent = "Close"; $("gname").focus(); $("gf").scrollIntoView({ block: "start", behavior: "smooth" });
+  });
   function refreshShow() { return openShow(cur.event.slug, true); }
 
   // ---------- lineup + set times ----------
@@ -516,7 +528,6 @@
     }).catch(function () {});
     Promise.all([artGet(), dl, sold]).then(function (x) { return x[0]; }).then(function (d) {
       if (SOLDSUM && d.artists.length) d.artists.sort(function (p, q) { return ((SOLD[q.id] || {}).tickets || 0) - ((SOLD[p.id] || {}).tickets || 0); });
-      $("addArtist").open = !d.artists.length && $("addArtist").open;
       $("artists").innerHTML = (SOLDSUM && d.artists.length ? '<div class="mono asub sellsum">Artists sold <b>' + num(SOLDSUM.credited_tickets) + "</b> of " + num(SOLDSUM.all_tickets) + " paid tickets so far</div>" +
         (SOLDSUM.can_set_milestone ? '<form class="msform" data-ms><label for="msn">Star artists at</label><input id="msn" type="number" min="1" max="9999" inputmode="numeric" value="' + (SOLDSUM.milestone || "") + '" placeholder="e.g. 10"><span>tickets</span><button type="submit" class="ui-sm">Save</button><small>Only you see this. Artists never do.</small></form>' : "") : "") +
         (d.artists.length ? d.artists.map(function (a) {

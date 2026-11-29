@@ -56,6 +56,7 @@
         <button type="button" class="ui-back" id="back">Back</button>
         <h1 class="ui-title" id="svName"></h1>
         <p class="ui-meta" id="svWhen"></p>
+        <div class="pair" id="svActs" hidden><button type="button" class="ui-go" data-act="guest">Add a guest</button><button type="button" class="ui-go alt" data-act="artist">Add an artist</button></div>
         <nav class="ui-alt" id="svLinks"></nav>
         <p class="ui-lab"></p><nav class="ui-tabs" id="seg" role="tablist"></nav>
         <p><button type="button" class="ui-back" id="pgback" hidden>The Page</button></p>
@@ -108,7 +109,6 @@
         </section>
 
         <section class="sv" id="sv-artists" hidden>
-          <div class="artists" id="artists"></div>
           <details class="add" id="addArtist"><summary class="ui-go">Add an artist</summary>
             <p class="ui-note">They get an Artist Pass for every night of the show and a private link to add their own guest list.</p>
             <form class="form" id="af" novalidate>
@@ -124,6 +124,8 @@
               <label class="ui-fl" for="art2email">Email</label><input class="ui-field" type="email" id="art2email" maxlength="254" autocomplete="off" inputmode="email" placeholder="Where their pass goes">
               <label class="ui-fl" for="art2phone">Phone</label><input class="ui-field" type="tel" id="art2phone" maxlength="20" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123">
             </details>
+          <div class="artists" id="artists"></div>
+          
             <button type="submit" class="ui-go">Create artist</button>
             <p class="msg" id="amsg" role="status"></p>
           </form>

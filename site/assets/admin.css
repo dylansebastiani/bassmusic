@@ -218,3 +218,8 @@
 .adminbody .te-on{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:var(--fg)}
 .adminbody .te .ui-sm{justify-self:start;margin-top:4px}
 .adminbody .te>.ui-go{width:100%}
+/* two big actions side by side: Add a guest (green) and Add an artist (bone outline-free panel) */
+.adminbody .pair{display:flex;gap:10px;margin-top:26px}
+.adminbody .pair .ui-go{flex:1;margin-top:0;padding:18px 10px}
+.adminbody .pair .ui-go.alt{background:var(--fg);color:#000}
+.adminbody .pair .ui-go.alt:hover{background:var(--hot)}
