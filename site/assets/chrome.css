@@ -49,6 +49,8 @@
 .sx-foot .fsocial:empty{display:none}
 .sx-legal a,.sx-foot .fsocial a{color:#9A9490;text-decoration:none;font:400 13px/1 "Geist",system-ui,sans-serif;display:inline-flex;align-items:center;min-height:40px;padding:10px 0}
 .sx-copy{margin:0;flex-basis:100%;font:400 13px/1.4 "Geist",system-ui,sans-serif;color:#6C6567}
+.sx-foot a,.sx-foot p{text-transform:none;letter-spacing:0}
+.sx-foot .sx-big{text-transform:uppercase;letter-spacing:.005em}
 /* Giant wordmark that bleeds off the bottom edge. Decorative, quiet, still a link home. */
 .sx-giant{display:flex;align-items:center;justify-content:center;margin:10px 0 calc(-0.2em + env(safe-area-inset-bottom,0px));font-size:clamp(48px,19vw,250px);line-height:1;text-decoration:none;white-space:nowrap}
 .sx-giant img{display:none}
