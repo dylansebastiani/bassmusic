@@ -9,7 +9,7 @@
   --disp:"Anton","Arial Narrow",Impact,sans-serif;--ui:"Geist",system-ui,sans-serif;
   --ui-gut:max(18px,env(safe-area-inset-left,0px));--ui-col:560px;
   --cut:14px;--cut-lg:18px;--cut-sm:8px;
-  --glass:linear-gradient(135deg,rgba(255,120,60,.16),rgba(120,60,200,.12));--glass-line:rgba(244,241,238,.07);--glass-fill:rgba(244,241,238,.06)}
+  --glass:#151515;--glass-line:#2A2627;--glass-fill:#1C1C1C}
 .ui{font-family:var(--ui);color:var(--fg);text-align:center;-webkit-font-smoothing:antialiased}
 body.ui{background:radial-gradient(120% 50% at 85% 30%,rgba(255,90,40,.12),transparent 60%),radial-gradient(90% 40% at 0% 80%,rgba(120,60,220,.11),transparent 60%),#000;background-attachment:fixed}
 
