@@ -138,6 +138,24 @@ try {
   if (at < 0) throw new Error("tickets.js tag not found");
   writeFileSync(ugPath, ugHtml.slice(0, at) + tag + "\n" + ugHtml.slice(at));
 } catch (e) { console.warn("build: /underground/ ships without inlined tickets:", e.message); }
+// Search: the T.O.F.T.U. page lives at two addresses (/underground/ and /tickets.html), so both built copies
+// name /underground/ as the one to index. Its Event block (issue #68) gets the "@context" Google needs to read
+// it, plus the organizer. Built copies only. The source page and its script are never edited.
+const TOFTU_URL = "https://subduction.art/underground/";
+for (const p of [join(out, "underground", "index.html"), join(out, "tickets.html")]) writeFileSync(p, underSeo(readFileSync(p, "utf8")));
+function underSeo(html) {
+  const canon = `<link rel="canonical" href="${TOFTU_URL}">`;
+  if (!html.includes('rel="canonical"')) html = html.replace("<title>", canon + "\n<title>");
+  return html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (m, body) => {
+    let nights;
+    try { nights = JSON.parse(body); } catch { console.warn("build: T.O.F.T.U. Event block unreadable, left as is"); return m; }
+    const list = (Array.isArray(nights) ? nights : [nights]).map((n) => ({
+      "@context": "https://schema.org", ...n,
+      organizer: n.organizer || { "@type": "Organization", name: "T.O.F.T.U.", url: TOFTU_URL },
+    }));
+    return `<script type="application/ld+json">${JSON.stringify(list).replace(/</g, "\\u003c")}</script>`;
+  });
+}
 // Any address that isn't a file falls back to the show page, which reads the show from the address:
 // subduction.art/<slug> works the moment a show is published, before the next rebuild gives it its own page below.
 // An artist page made since the last build (/a/<name>) hands off to the artist page, which puts the address back.

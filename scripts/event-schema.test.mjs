@@ -108,6 +108,10 @@ const build = readFileSync(new URL("scripts/build.mjs", root), "utf8");
 assert.match(build, /join\(out, "underground", "index.html"\)[\s\S]{0,220}tickets\.html/);
 assert.match(build, /63b511f3-d838-404f-9c2e-5d4b98fbf013/);
 assert.match(build, /2027-01-10T00:00:00-06:00/);
+// Search: both built copies point Google at /underground/ and give the Event block its "@context".
+assert.match(build, /rel="canonical" href="\$\{TOFTU_URL\}"/);
+assert.match(build, /"@context": "https:\/\/schema.org"/);
+assert.match(build, /join\(out, "underground", "index.html"\), join\(out, "tickets.html"\)\]\) writeFileSync\(p, underSeo/);
 const show = readFileSync(new URL("site/assets/show.js", root), "utf8");
 assert.match(show, /slug === "underground"\) \{ location\.replace\("tickets\.html/);
 assert.match(show, /2027-01-10T00:00:00-06:00/);
