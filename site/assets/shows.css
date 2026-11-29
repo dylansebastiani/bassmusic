@@ -241,3 +241,4 @@ form[hidden]{display:none}
 .rvbody .review .btn.ghost{background:var(--glass-fill);color:var(--chrome)}
 .rvbody .msg{font:400 15px var(--ui);color:var(--mute);margin-top:24px}
 .rvbody .grain{display:none}
+.ui .lineup{font:400 14px/1.45 var(--ui);color:var(--chrome);max-width:34ch;margin:2px auto 0;overflow-wrap:anywhere}

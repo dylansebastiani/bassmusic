@@ -104,7 +104,8 @@
       '<div class="tools"><button type="button" class="tool" data-cal="' + i + '">Add to calendar</button>' +
       '<button type="button" class="tool" data-share="' + i + '">Share</button></div>';
     return '<article class="cell">' + flyer(s, false) + '<div class="meta"><p class="when">' + esc(s.when || "") + "</p>" +
-      "<h3>" + esc(s.name) + '</h3><p class="city">' + esc(place(s)) + "</p>" +
+      "<h3>" + esc(s.name) + '</h3><p class="city">' + esc([s.venue, place(s)].filter(Boolean).join(" · ")) + "</p>" +
+      (s.lineup ? '<p class="lineup">' + esc(s.lineup) + "</p>" : "") +
       '<ul class="tags">' + tags(s) + "</ul>" +
       '<a class="tix" ' + link(s) + ">Tickets</a>" + fee(s) + sell(s) + "</div>" + tools + "</article>";
   }
