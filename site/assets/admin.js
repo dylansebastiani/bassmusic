@@ -263,8 +263,8 @@
     var pub = cur.lineup_public;
     $("luState").className = "banner " + (pub ? "on" : "");
     $("luState").innerHTML = pub
-      ? "<div><b>Lineup is public.</b> The ticket page and flyers show it. Saving changes here updates the page right away.</div><button type=\"button\" class=\"btn ghost\" id=\"luToggle\">Hide lineup</button>"
-      : "<div><b>Lineup is hidden.</b> The ticket page says \"Lineup coming soon\". Edit it here, then reveal it when you're ready.</div><button type=\"button\" class=\"btn\" id=\"luToggle\">Reveal lineup</button>";
+      ? "<div><b>Lineup is public.</b> The ticket page and flyers show it. Saving changes here updates the page right away.</div><button type=\"button\" class=\"ui-sm\" id=\"luToggle\">Hide lineup</button>"
+      : "<div><b>Lineup is hidden.</b> The ticket page says \"Lineup coming soon\". Edit it here, then reveal it when you're ready.</div><button type=\"button\" class=\"ui-go\" id=\"luToggle\">Reveal lineup</button>";
     var secretAny = cur.nights.some(function (n) { return n.acts.some(function (a) { return a.secret; }); });
     $("luOpts").innerHTML = '<label class="luopt"><input type="checkbox" id="luHideTimes"' + (cur.hide_set_times ? " checked" : "") + '> Hide set times on the public page</label>' +
       '<p class="mono luhint">Tick <b>Secret</b> on an act to keep it off the public page. One "Headliner TBA" line shows in its place, and the flyers stay hidden until nothing is secret.' + (secretAny ? " " + "Secret now: " + cur.nights.map(function (n) { return n.acts.filter(function (a) { return a.secret; }).map(function (a) { return esc(a.name); }).join(", "); }).filter(Boolean).join(" · ") + "." : "") + "</p>";
@@ -385,7 +385,7 @@
     var v = $("gemail").value.trim().toLowerCase(), h = $("gemailh"), dom = v.split("@")[1] || "";
     if (!v) { h.textContent = ""; return false; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v)) { h.textContent = "That email doesn't look complete."; h.className = "hint bad"; return false; }
-    if (FIX[dom]) { h.innerHTML = 'Did you mean <button type="button" class="mini" id="gfix">' + esc(v.split("@")[0] + "@" + FIX[dom]) + "</button>?"; h.className = "hint"; return true; }
+    if (FIX[dom]) { h.innerHTML = 'Did you mean <button type="button" class="ui-sm" id="gfix">' + esc(v.split("@")[0] + "@" + FIX[dom]) + "</button>?"; h.className = "hint"; return true; }
     h.textContent = ""; return true;
   }
   function checkPhone() {
@@ -428,7 +428,7 @@
       (p.bio ? '<p class="abio">' + esc(p.bio) + "</p>" : "") +
       (links.length ? '<div class="alinks">' + links.map(function (k) { return '<a href="' + esc(p.links[k]) + '" target="_blank" rel="noopener nofollow">' + esc(k) + " ↗</a>"; }).join("") + "</div>" : "") +
       (p.rider ? '<div class="arider"><b>Their notes for you</b>' + esc(p.rider) + "</div>" : "") +
-      (has && !a.revoked ? '<button type="button" class="mini" data-hide="' + esc(a.id) + '" data-h="' + (p.hidden ? "" : "1") + '">' + (p.hidden ? "Show on lineup" : "Hide from lineup") + "</button>" : "") +
+      (has && !a.revoked ? '<button type="button" class="ui-sm" data-hide="' + esc(a.id) + '" data-h="' + (p.hidden ? "" : "1") + '">' + (p.hidden ? "Show on lineup" : "Hide from lineup") + "</button>" : "") +
       "</div></div>";
   }
   // Fans who downloaded artists' tracks at this show, grouped by artist for the cards below.
@@ -457,9 +457,9 @@
         return '<div class="asell"><b>' + esc(l.label) + "</b> · " + num(l.taps) + (l.taps === 1 ? " scan" : " scans") + " (" + num(l.people) + " people) · <b>" +
           num(l.tickets) + (l.tickets === 1 ? " ticket" : " tickets") + "</b>" + (l.tickets ? " · " + usd(l.revenue_cents) : "") +
           (l.people ? " · " + Math.round(100 * l.orders / l.people) + "% bought" : "") +
-          '<div class="mono asub">' + esc(l.link.replace(/^https?:\/\//, "")) + ' · <button type="button" class="mini" data-copy="' + esc(l.link) + '">Copy link</button> <a class="mini" href="' + esc(l.qr) + '" target="_blank" rel="noopener">QR code ↗</a></div></div>';
+          '<div class="mono asub">' + esc(l.link.replace(/^https?:\/\//, "")) + ' · <button type="button" class="ui-sm" data-copy="' + esc(l.link) + '">Copy link</button> <a class="ui-sm" href="' + esc(l.qr) + '" target="_blank" rel="noopener">QR code ↗</a></div></div>';
       }).join("") +
-      '<form class="msform" data-tlnew><label for="tlname">New link</label><input id="tlname" type="text" maxlength="60" placeholder="e.g. Handbills, Poster at the record store"><button type="submit" class="mini">Make link</button></form></div>';
+      '<form class="msform" data-tlnew><label for="tlname">New link</label><input id="tlname" type="text" maxlength="60" placeholder="e.g. Handbills, Poster at the record store"><button type="submit" class="ui-sm">Make link</button></form></div>';
   }
   document.addEventListener("submit", function (e) {
     var f = e.target.closest && e.target.closest("[data-tlnew]"); if (!f) return;
@@ -481,14 +481,14 @@
     Promise.all([artGet(), dl, sold]).then(function (x) { return x[0]; }).then(function (d) {
       if (SOLDSUM && d.artists.length) d.artists.sort(function (p, q) { return ((SOLD[q.id] || {}).tickets || 0) - ((SOLD[p.id] || {}).tickets || 0); });
       $("artists").innerHTML = trackBox(SOLDSUM) + (SOLDSUM && d.artists.length ? '<div class="mono asub sellsum">Artists sold <b>' + num(SOLDSUM.credited_tickets) + "</b> of " + num(SOLDSUM.all_tickets) + " paid tickets so far</div>" +
-        (SOLDSUM.can_set_milestone ? '<form class="msform" data-ms><label for="msn">Star artists at</label><input id="msn" type="number" min="1" max="9999" inputmode="numeric" value="' + (SOLDSUM.milestone || "") + '" placeholder="e.g. 10"><span>tickets</span><button type="submit" class="mini">Save</button><small>Only you see this. Artists never do.</small></form>' : "") : "") +
+        (SOLDSUM.can_set_milestone ? '<form class="msform" data-ms><label for="msn">Star artists at</label><input id="msn" type="number" min="1" max="9999" inputmode="numeric" value="' + (SOLDSUM.milestone || "") + '" placeholder="e.g. 10"><span>tickets</span><button type="submit" class="ui-sm">Save</button><small>Only you see this. Artists never do.</small></form>' : "") : "") +
         (d.artists.length ? d.artists.map(function (a) {
         var status = a.revoked ? '<span class="chip alt">cancelled</span>' : a.claimed ? '<span class="chip gold">pass sent</span>' : '<span class="chip alt">link not used yet</span>';
         return '<div class="acard2' + (a.revoked ? " off" : "") + '"><div class="ah"><b>' + esc(a.name) + "</b>" + status + "</div>" +
           (a.full_name || a.email || a.phone ? '<div class="mono asub">' + [a.full_name, a.email, a.phone].filter(Boolean).map(esc).join(" · ") + "</div>" : "") +
           ((a.members || []).map(function (m) {
-            return '<div class="mono asub">+ ' + esc(m.full_name) + " · " + esc(m.email) + ' <button type="button" class="mini" data-copy="' + esc(m.link) + '">Copy their link</button>' +
-              (a.revoked ? "" : ' <button type="button" class="mini danger" data-mrm="' + esc(m.id) + '" data-act="' + esc(a.id) + '" data-name="' + esc(m.full_name) + '">Remove</button>') + "</div>";
+            return '<div class="mono asub">+ ' + esc(m.full_name) + " · " + esc(m.email) + ' <button type="button" class="ui-sm" data-copy="' + esc(m.link) + '">Copy their link</button>' +
+              (a.revoked ? "" : ' <button type="button" class="ui-sm danger" data-mrm="' + esc(m.id) + '" data-act="' + esc(a.id) + '" data-name="' + esc(m.full_name) + '">Remove</button>') + "</div>";
           }).join("")) +
           '<div class="mono asub">' + a.guests.length + " of " + a.spots + " guest spots used" + ((a.members || []).length ? " (shared)" : "") + "</div>" +
           (a.guests.length ? '<div class="aguests">' + a.guests.map(function (g) { return "<span>" + esc(g.name) + "</span>"; }).join("") + "</div>" : "") +
@@ -498,13 +498,13 @@
             (SOLD[a.id].tickets ? " · " + usd(SOLD[a.id].revenue_cents) + " · " + SOLD[a.id].by_link + " by link, " + SOLD[a.id].by_code + " by code" : "") +
             '<div class="mono asub">' + num(SOLD[a.id].clicks) + " link taps (" + num(SOLD[a.id].people) + " people)" +
             (SOLD[a.id].people ? " · " + Math.round(100 * SOLD[a.id].orders / SOLD[a.id].people) + "% bought" : "") + "</div>" +
-            '<div class="mono asub">' + esc(SOLD[a.id].link.replace(/^https?:\/\//, "")) + " · code " + esc(SOLD[a.id].code) + ' · <button type="button" class="mini" data-copy="' + esc(SOLD[a.id].link) + '">Copy sell link</button></div></div>' : "") +
-          (DLS[a.id] && DLS[a.id].length ? '<div class="mono asub">' + DLS[a.id].length + " track download" + (DLS[a.id].length === 1 ? "" : "s") + ' · <button type="button" class="mini" data-fans="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Download fan list</button></div>' : "") +
-          (a.revoked ? "" : '<div class="atools"><button type="button" class="mini" data-copy="' + esc(a.link) + '">Copy pass link</button>' +
-            '<a class="mini" href="' + esc(a.link) + '" target="_blank" rel="noopener">Open their page ↗</a>' +
-            '<span class="spin"><button type="button" class="mini" data-spots="' + esc(a.id) + '" data-n="' + Math.max(0, a.spots - 1) + '" aria-label="Fewer spots">−</button><span>' + a.spots + ' spots</span><button type="button" class="mini" data-spots="' + esc(a.id) + '" data-n="' + (a.spots + 1) + '" aria-label="More spots">+</button></span>' +
-            '<button type="button" class="mini" data-madd="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Add a member</button>' +
-            '<button type="button" class="mini danger" data-revoke="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Cancel artist</button></div>') + "</div>";
+            '<div class="mono asub">' + esc(SOLD[a.id].link.replace(/^https?:\/\//, "")) + " · code " + esc(SOLD[a.id].code) + ' · <button type="button" class="ui-sm" data-copy="' + esc(SOLD[a.id].link) + '">Copy sell link</button></div></div>' : "") +
+          (DLS[a.id] && DLS[a.id].length ? '<div class="mono asub">' + DLS[a.id].length + " track download" + (DLS[a.id].length === 1 ? "" : "s") + ' · <button type="button" class="ui-sm" data-fans="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Download fan list</button></div>' : "") +
+          (a.revoked ? "" : '<div class="atools"><button type="button" class="ui-sm" data-copy="' + esc(a.link) + '">Copy pass link</button>' +
+            '<a class="ui-sm" href="' + esc(a.link) + '" target="_blank" rel="noopener">Open their page ↗</a>' +
+            '<span class="spin"><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + Math.max(0, a.spots - 1) + '" aria-label="Fewer spots">−</button><span>' + a.spots + ' spots</span><button type="button" class="ui-sm" data-spots="' + esc(a.id) + '" data-n="' + (a.spots + 1) + '" aria-label="More spots">+</button></span>' +
+            '<button type="button" class="ui-sm" data-madd="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Add a member</button>' +
+            '<button type="button" class="ui-sm danger" data-revoke="' + esc(a.id) + '" data-name="' + esc(a.name) + '">Cancel artist</button></div>') + "</div>";
       }).join("") : '<div class="empty">No artists yet. Create one above.</div>');
     }).catch(function (err) { $("artists").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
   }
@@ -513,9 +513,9 @@
   function plKeep() { (pl && pl.tracks || []).forEach(function (t, i) { var a = $("plt" + i), b = $("pla" + i); if (a) t.title = a.value.trim(); if (b) t.artist = b.value.trim(); }); }
   function plDraw() {
     var own = pl.mode === "upload", full = pl.tracks.length >= (pl.max || 20);
-    $("plMode").innerHTML = '<button type="button" class="mini" data-plmode="subduction" aria-pressed="' + !own + '">Subduction tracks</button><button type="button" class="mini" data-plmode="upload" aria-pressed="' + own + '">Our own tracks</button>';
+    $("plMode").innerHTML = '<button type="button" class="ui-sm" data-plmode="subduction" aria-pressed="' + !own + '">Subduction tracks</button><button type="button" class="ui-sm" data-plmode="upload" aria-pressed="' + own + '">Our own tracks</button>';
     $("plOwn").innerHTML = own ? (pl.tracks.length ? pl.tracks.map(function (t, i) {
-        return '<div class="plrow"><input type="text" id="plt' + i + '" maxlength="80" value="' + esc(t.title) + '" aria-label="Track title" placeholder="Title"><input type="text" id="pla' + i + '" maxlength="80" value="' + esc(t.artist || "") + '" aria-label="Artist" placeholder="Artist"><button type="button" class="mini danger" data-plrm="' + i + '">Remove</button></div>';
+        return '<div class="plrow"><input type="text" id="plt' + i + '" maxlength="80" value="' + esc(t.title) + '" aria-label="Track title" placeholder="Title"><input type="text" id="pla' + i + '" maxlength="80" value="' + esc(t.artist || "") + '" aria-label="Artist" placeholder="Artist"><button type="button" class="ui-sm danger" data-plrm="' + i + '">Remove</button></div>';
       }).join("") : '<div class="empty">No tracks yet. Add one below.</div>') +
       (full ? '<p class="fine">That\'s the most a show can have (' + (pl.max || 20) + ').</p>' : '<label class="pladd"><b>+ Add a track</b><span class="mono" id="plSt">MP3, WAV or M4A, up to 50 MB</span><span class="plbar"><i id="plBar"></i></span><input type="file" id="plFile" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4"></label>')
       : '<p class="fine">The page plays a random mix of Subduction tracks, plus anything the artists add. Nothing to upload.</p>';
@@ -527,9 +527,9 @@
         '<div class="plfields"><input type="text" maxlength="80" value="' + esc(t.title) + '" data-pltitle aria-label="Track name" placeholder="Track name">' +
         '<input type="text" maxlength="80" value="' + esc(t.artist || "") + '" data-plartist aria-label="Artist" placeholder="Artist">' +
         '<label class="plchk"><input type="checkbox" data-plfree' + (t.free_download ? " checked" : "") + '> Free download</label>' +
-        '<div class="plbtns"><button type="button" class="mini" data-plsave="' + id + '">Save</button>' +
+        '<div class="plbtns"><button type="button" class="ui-sm" data-plsave="' + id + '">Save</button>' +
         '<label class="mini plrep">Replace file<input type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4" data-plfile="' + id + '"></label>' +
-        '<button type="button" class="mini danger" data-plarm="' + id + '">Remove</button></div>' +
+        '<button type="button" class="ui-sm danger" data-plarm="' + id + '">Remove</button></div>' +
         '<span class="mono plst" data-plst="' + id + '">' + esc((t.ext || "").toUpperCase()) + '</span><span class="plbar"><i data-plbar="' + id + '"></i></span></div></div>';
     }).join("") : '<div class="empty">Artists add their own tracks from their artist link. They show up here.</div>';
     var f = $("plFile"); if (f) f.onchange = plUpload;
@@ -538,7 +538,7 @@
     $("plFans").innerHTML = '<div class="empty">Loading...</div>';
     req(PLF + "?a=downloads&e=" + encodeURIComponent(cur.event.slug)).then(function (d) {
       var rows = d.downloads || [];
-      $("plFans").innerHTML = rows.length ? '<div class="plfan"><b>' + rows.length + " download" + (rows.length === 1 ? "" : "s") + '</b> <button type="button" class="mini" id="plCsv">Download fan list (CSV)</button></div>' +
+      $("plFans").innerHTML = rows.length ? '<div class="plfan"><b>' + rows.length + " download" + (rows.length === 1 ? "" : "s") + '</b> <button type="button" class="ui-sm" id="plCsv">Download fan list (CSV)</button></div>' +
         rows.slice(0, 8).map(function (x) { return '<div class="mono asub">' + esc(x.name) + " · " + esc(x.track_title || "") + " · " + esc(x.zip || "") + "</div>"; }).join("") +
         (rows.length > 8 ? '<div class="mono asub">+ ' + (rows.length - 8) + " more in the CSV</div>" : "")
         : '<div class="empty">No downloads yet. When an artist turns on free download, fans give their name, email, phone and ZIP to get the track.</div>';
@@ -701,8 +701,8 @@
     return '<div class="slot"><div class="sl mono">' + esc(label) + "</div>" +
       (url || fallback ? '<a href="' + esc(url || fallback) + '" target="_blank" rel="noopener"><img src="' + esc(url || fallback) + '" alt=""></a>' : '<div class="noimg">No image yet</div>') +
       (fallback && !url ? '<div class="fine">Using the built-in image</div>' : "") +
-      '<label class="btn ghost up">Upload<input type="file" accept="image/*" data-up="' + kind + '" data-night="' + esc(night || "") + '" hidden></label>' +
-      (url ? '<button type="button" class="mini" data-clear="' + kind + '" data-night="' + esc(night || "") + '">' + (fallback ? "Back to built-in" : "Remove") + "</button>" : "") +
+      '<label class="ui-sm up">Upload<input type="file" accept="image/*" data-up="' + kind + '" data-night="' + esc(night || "") + '" hidden></label>' +
+      (url ? '<button type="button" class="ui-sm" data-clear="' + kind + '" data-night="' + esc(night || "") + '">' + (fallback ? "Back to built-in" : "Remove") + "</button>" : "") +
       '<div class="msg"></div></div>';
   }
   function drawImages() {
@@ -761,17 +761,17 @@
     var secret = cur.event.secret;
     $("detailsForm").innerHTML = '<form class="form" id="df" novalidate>' +
       (secret ? '<div class="banner"><div><b>Secret location.</b> ' + (cur.event.address_live ? "The address is live on tickets now." : "The address goes out automatically " + esc(fmt(cur.event.reveal_at)) + ", by email to every ticket holder.") + "</div></div>" : "") +
-      '<label>Name</label><input type="text" name="name" value="' + v(e.name || cur.event.name) + '">' +
-      '<label>Type</label><select name="kind">' + ["show", "popup", "drop", "other"].map(function (k) { return '<option value="' + k + '"' + ((e.kind || "show") === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select>" +
-      (secret ? "" : '<label>Venue</label><input type="text" name="venue" value="' + v(e.venue) + '"><label>Address</label><input type="text" name="address" value="' + v(e.address) + '">') +
-      '<label>City</label><input type="text" name="city" value="' + v(e.city) + '">' +
-      '<label>Starts</label><input type="datetime-local" name="starts_at" value="' + dt(e.starts_at) + '">' +
-      '<label>Ends</label><input type="datetime-local" name="ends_at" value="' + dt(e.ends_at) + '">' +
-      (cur.ticketed ? "" : '<label>Tickets / info link</label><input type="url" name="ticket_url" value="' + v(e.ticket_url) + '">') +
-      '<label>Stickers printed</label><input type="number" name="stickers" min="0" value="' + (e.stickers || 0) + '">' +
-      '<label>Details</label><input type="text" name="description" value="' + v(e.description) + '">' +
-      '<button type="submit" class="btn">Save details</button><div class="msg" id="dmsg" role="status"></div>' +
-      '<button type="button" class="btn ghost" id="dToggle">' + (e.is_active === false ? "Switch show on" : "Switch show off") + "</button></form>";
+      '<label class="ui-fl">Name</label><input class="ui-field" type="text" name="name" value="' + v(e.name || cur.event.name) + '">' +
+      '<label class="ui-fl">Type</label><select class="ui-field" name="kind">' + ["show", "popup", "drop", "other"].map(function (k) { return '<option value="' + k + '"' + ((e.kind || "show") === k ? " selected" : "") + ">" + k + "</option>"; }).join("") + "</select>" +
+      (secret ? "" : '<label class="ui-fl">Venue</label><input class="ui-field" type="text" name="venue" value="' + v(e.venue) + '"><label class="ui-fl">Address</label><input class="ui-field" type="text" name="address" value="' + v(e.address) + '">') +
+      '<label class="ui-fl">City</label><input class="ui-field" type="text" name="city" value="' + v(e.city) + '">' +
+      '<label class="ui-fl">Starts</label><input class="ui-field" type="datetime-local" name="starts_at" value="' + dt(e.starts_at) + '">' +
+      '<label class="ui-fl">Ends</label><input class="ui-field" type="datetime-local" name="ends_at" value="' + dt(e.ends_at) + '">' +
+      (cur.ticketed ? "" : '<label class="ui-fl">Tickets / info link</label><input class="ui-field" type="url" name="ticket_url" value="' + v(e.ticket_url) + '">') +
+      '<label class="ui-fl">Stickers printed</label><input class="ui-field" type="number" name="stickers" min="0" value="' + (e.stickers || 0) + '">' +
+      '<label class="ui-fl">Details</label><input class="ui-field" type="text" name="description" value="' + v(e.description) + '">' +
+      '<button type="submit" class="ui-go">Save details</button><div class="msg" id="dmsg" role="status"></div>' +
+      '<button type="button" class="ui-sm" id="dToggle">' + (e.is_active === false ? "Switch show on" : "Switch show off") + "</button></form>";
     $("pinf").hidden = !cur.ticketed;
   }
   $("detailsForm").addEventListener("submit", function (ev) {
@@ -803,20 +803,20 @@
     var opts = (events || []).filter(function (e) { return e.is_active; }).map(function (e) { return '<option value="' + esc(e.slug) + '">' + esc(e.name) + "</option>"; }).join("");
     return '<div class="qr"><img alt="QR code" data-svg="' + esc(svg) + '"><div><div class="mono">' + esc(t.qr_url) + "</div>" +
       '<div class="when">' + num(t.scans.view) + " views · " + num(t.scans.unlocked) + " unlocks</div>" +
-      '<a class="btn ghost small" href="' + esc(svg) + '" download="' + esc(t.slug) + '-qr.svg" data-dl>Download QR</a></div></div>' +
-      (opts ? '<div class="showqr"><label>Stickers for a show</label><div class="row2"><select>' + opts + "</select>" +
-        '<button type="button" class="btn ghost small" data-showqr="' + esc(t.qr_code) + '" data-slug="' + esc(t.slug) + '">Download show QR</button></div>' +
+      '<a class="ui-sm" href="' + esc(svg) + '" download="' + esc(t.slug) + '-qr.svg" data-dl>Download QR</a></div></div>' +
+      (opts ? '<div class="showqr"><label class="ui-fl">Stickers for a show</label><div class="row2"><select class="ui-field">' + opts + "</select>" +
+        '<button type="button" class="ui-sm" data-showqr="' + esc(t.qr_code) + '" data-slug="' + esc(t.slug) + '">Download show QR</button></div>' +
         '<div class="fine">Each show gets its own code, so scans and signups count for that show.</div></div>' : "");
   }
   function trackTools(t) {
     return '<div class="tools">' +
-      (t.is_current ? "" : '<button type="button" class="btn ghost small" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"is_current":true}\'>Make welcome track</button>') +
-      '<button type="button" class="btn ghost small" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"qr_active":' + (t.qr_active ? "false" : "true") + '}\'>' + (t.qr_active ? "Switch QR off" : "Switch QR on") + "</button>" +
-      '<details class="add"><summary class="btn ghost small">Edit</summary><form class="form" data-edit-track="' + esc(t.slug) + '">' +
-      '<label>Title</label><input type="text" name="title" value="' + esc(t.title) + '">' +
-      '<label>Artist</label><input type="text" name="artist" value="' + esc(t.artist || "") + '">' +
-      '<label>One line</label><input type="text" name="description" value="' + esc(t.description || "") + '">' +
-      '<button type="submit" class="btn">Save</button><div class="msg" role="status"></div></form></details></div>';
+      (t.is_current ? "" : '<button type="button" class="ui-sm" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"is_current":true}\'>Make welcome track</button>') +
+      '<button type="button" class="ui-sm" data-act="track-update" data-slug="' + esc(t.slug) + '" data-set=\'{"qr_active":' + (t.qr_active ? "false" : "true") + '}\'>' + (t.qr_active ? "Switch QR off" : "Switch QR on") + "</button>" +
+      '<details class="add"><summary class="ui-sm">Edit</summary><form class="form" data-edit-track="' + esc(t.slug) + '">' +
+      '<label class="ui-fl">Title</label><input class="ui-field" type="text" name="title" value="' + esc(t.title) + '">' +
+      '<label class="ui-fl">Artist</label><input class="ui-field" type="text" name="artist" value="' + esc(t.artist || "") + '">' +
+      '<label class="ui-fl">One line</label><input class="ui-field" type="text" name="description" value="' + esc(t.description || "") + '">' +
+      '<button type="submit" class="ui-go">Save</button><div class="msg" role="status"></div></form></details></div>';
   }
   $("tracks").addEventListener("click", function (e) {
     var b = e.target.closest("[data-showqr]");
@@ -923,8 +923,8 @@
     var box = $("brevo"); box.hidden = false; box.innerHTML = "Loading Brevo lists...";
     call("brevo-lists").then(function (r) {
       if (!r.lists.length) { box.innerHTML = "No Brevo lists found. Make one in Brevo first, or check the API key."; return; }
-      box.innerHTML = '<div class="sub mono">Brevo list that gets every member</div><select id="blist">' + r.lists.map(function (l) { return '<option value="' + l.id + '"' + (l.id === r.list_id ? " selected" : "") + ">" + esc(l.name) + " (" + l.count + ")</option>"; }).join("") + "</select>" +
-        '<div class="row2"><button type="button" class="btn ghost" id="bsave">Use this list</button><button type="button" class="btn" id="bsync">Send everyone now</button></div><div class="msg" id="bmsg"></div>';
+      box.innerHTML = '<div class="sub mono">Brevo list that gets every member</div><select class="ui-field" id="blist">' + r.lists.map(function (l) { return '<option value="' + l.id + '"' + (l.id === r.list_id ? " selected" : "") + ">" + esc(l.name) + " (" + l.count + ")</option>"; }).join("") + "</select>" +
+        '<div class="row2"><button type="button" class="ui-sm" id="bsave">Use this list</button><button type="button" class="ui-go" id="bsync">Send everyone now</button></div><div class="msg" id="bmsg"></div>';
       $("bsave").addEventListener("click", function () { call("brevo-list", { list_id: Number($("blist").value) }).then(function () { say("bmsg", "Saved. New signups go to this list automatically."); }).catch(function (e) { say("bmsg", e.message); }); });
       $("bsync").addEventListener("click", function () {
         say("bmsg", "Sending..."); $("bsync").disabled = true;

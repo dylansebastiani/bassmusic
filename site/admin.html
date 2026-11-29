@@ -9,27 +9,24 @@
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="assets/admin.css">
-<link rel="stylesheet" href="assets/staffnav.css">
+<link rel="stylesheet" href="assets/ui.css">
 <!--CONFIG-->
 <title>Staff</title>
 </head>
-<body class="adminbody">
-<nav class="snav" aria-label="Staff pages"><a class="m" href="/" aria-label="Subduction home"><img src="assets/logo-64.webp" alt="" width="20" height="20"></a><a class="l" href="admin.html" aria-current="page">Staff</a><a class="l" href="people.html">People</a><a class="l" href="studio.html">Page studio</a><a class="l" href="shows-review.html">Listings</a></nav>
-<main class="wrap admin">
-  <div class="top"><span class="who mono" id="who"></span><button type="button" id="signout" hidden>Sign out</button></div>
+<body class="adminbody ui">
+<main class="wrap admin ui-wrap">
+  <div class="ui-bar"><a class="ui-brand" href="/" aria-label="Subduction home"><img src="assets/logo-64.webp" width="26" height="26" alt=""><b>Staff</b></a><div class="ui-bar-r"><span class="ui-k" id="who" hidden></span><button type="button" id="signout" hidden>Sign out</button></div></div>
 
   <section id="login">
-    <h1 class="disp">Staff <em>sign in</em></h1>
-    <p class="lead">Your email, then the 6-digit code we send it. Only emails on the staff list get in. You stay signed in on this device for 30 days.</p>
-    <form id="lf" novalidate><label class="sr" for="aemail">Email</label>
-      <div class="unit"><input type="email" id="aemail" placeholder="email" autocomplete="email" inputmode="email"><button type="submit" class="btn">Send code</button></div></form>
-    <form id="cf" novalidate hidden><label class="sr" for="acode">Code</label>
-      <div class="unit"><input type="text" id="acode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button type="submit" class="btn">Sign in</button></div></form>
-    <p class="msg" id="lmsg" role="status"></p>
+    <h1 class="ui-title">Staff</h1>
+    <p class="ui-note">Your email, then the 6-digit code we send it. Only emails on the staff list get in. You stay signed in on this device for 30 days.</p>
+    <form id="lf" novalidate><label class="ui-fl" for="aemail">Email</label><input class="ui-field ui-field" type="email" id="aemail" placeholder="you@email.com" autocomplete="email" inputmode="email"><button type="submit" class="ui-go">Send code</button></form>
+    <form id="cf" novalidate hidden><label class="ui-fl" for="acode">Code</label><input class="ui-field ui-field" type="text" id="acode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code"><button type="submit" class="ui-go">Sign in</button></form>
+    <p class="ui-note" id="lmsg" role="status"></p>
   </section>
 
   <section class="app" id="app" hidden>
-    <button type="button" class="back" id="home" hidden>← Home</button>
+    <button type="button" class="ui-back" id="home" hidden>Home</button>
 
     <!-- ================= SHOWS ================= -->
     <div class="panel" id="p-shows">
@@ -37,43 +34,43 @@
       <div id="showList" hidden>
         <h2 class="disp">Shows</h2>
         <div class="grid" id="shows"></div>
-        <details class="add" id="addShow"><summary class="btn ghost">Add a show or pop-up</summary>
+        <details class="add" id="addShow"><summary class="ui-sm">Add a show or pop-up</summary>
           <form id="ef" novalidate class="form">
-            <label for="e_name">Name</label><input type="text" id="e_name" required>
-            <label for="e_kind">Type</label><select id="e_kind"><option value="show">Show</option><option value="popup">Pop-up</option><option value="drop">Drop</option><option value="other">Other</option></select>
-            <label for="e_venue">Venue</label><input type="text" id="e_venue">
-            <label for="e_city">City</label><input type="text" id="e_city">
-            <label for="e_address">Address</label><input type="text" id="e_address">
-            <label for="e_start">Starts</label><input type="datetime-local" id="e_start">
-            <label for="e_end">Ends</label><input type="datetime-local" id="e_end">
-            <label for="e_ticket">Tickets / info link</label><input type="url" id="e_ticket" placeholder="https://">
-            <label for="e_stickers">Stickers printed for this show</label><input type="number" id="e_stickers" inputmode="numeric" min="0" placeholder="0">
-            <label for="e_desc">Details</label><input type="text" id="e_desc">
-            <button type="submit" class="btn">Save show</button>
+            <label class="ui-fl" for="e_name">Name</label><input class="ui-field" type="text" id="e_name" required>
+            <label class="ui-fl" for="e_kind">Type</label><select class="ui-field" id="e_kind"><option value="show">Show</option><option value="popup">Pop-up</option><option value="drop">Drop</option><option value="other">Other</option></select>
+            <label class="ui-fl" for="e_venue">Venue</label><input class="ui-field" type="text" id="e_venue">
+            <label class="ui-fl" for="e_city">City</label><input class="ui-field" type="text" id="e_city">
+            <label class="ui-fl" for="e_address">Address</label><input class="ui-field" type="text" id="e_address">
+            <label class="ui-fl" for="e_start">Starts</label><input class="ui-field" type="datetime-local" id="e_start">
+            <label class="ui-fl" for="e_end">Ends</label><input class="ui-field" type="datetime-local" id="e_end">
+            <label class="ui-fl" for="e_ticket">Tickets / info link</label><input class="ui-field" type="url" id="e_ticket" placeholder="https://">
+            <label class="ui-fl" for="e_stickers">Stickers printed for this show</label><input class="ui-field" type="number" id="e_stickers" inputmode="numeric" min="0" placeholder="0">
+            <label class="ui-fl" for="e_desc">Details</label><input class="ui-field" type="text" id="e_desc">
+            <button type="submit" class="ui-go">Save show</button>
             <div class="msg" id="emsg" role="status"></div>
           </form></details>
-        <p class="fine">Ticketed shows with their own page (like T.O.F.T.U.) are set up with Claude. Once one exists, you run everything for it from here.</p>
+        <p class="ui-note">Ticketed shows with their own page (like T.O.F.T.U.) are set up with Claude. Once one exists, you run everything for it from here.</p>
       </div>
 
       <div id="showView" hidden>
-        <button type="button" class="back" id="back">← Back</button>
-        <h2 class="disp" id="svName"></h2>
-        <div class="when" id="svWhen"></div>
-        <div class="links" id="svLinks"></div>
-        <nav class="seg" id="seg"></nav>
-        <button type="button" class="back pgback" id="pgback" hidden>← The page</button>
-        <section class="sv" id="sv-page" hidden><div class="glass rows" id="pageRows"></div></section>
+        <button type="button" class="ui-back" id="back">Back</button>
+        <h1 class="ui-title" id="svName"></h1>
+        <p class="ui-meta" id="svWhen"></p>
+        <nav class="ui-alt" id="svLinks"></nav>
+        <p class="ui-lab"></p><nav class="ui-tabs" id="seg" role="tablist"></nav>
+        <p><button type="button" class="ui-back" id="pgback" hidden>The page</button></p>
+        <section class="sv" id="sv-page" hidden><div class="ui-glass" id="pageRows"></div></section>
 
         <section class="sv" id="sv-lineup" hidden>
           <div class="banner" id="luState"></div>
           <div id="luOpts" class="luopts"></div>
           <div id="luNights"></div>
-          <div class="savebar"><button type="button" class="btn" id="luSave">Save lineup</button><div class="msg" id="luMsg" role="status"></div></div>
+          <div class="savebar"><button type="button" class="ui-go" id="luSave">Save lineup</button><div class="msg" id="luMsg" role="status"></div></div>
         </section>
 
         <section class="sv" id="sv-sales" hidden>
           <div class="stats four" id="sstats"></div>
-          <div class="switch"><span id="salesState"></span><button type="button" class="btn ghost" id="salesBtn"></button></div>
+          <div class="switch"><span id="salesState"></span><button type="button" class="ui-sm" id="salesBtn"></button></div>
           <div id="stypes"></div>
           <div class="sub mono">Latest orders</div>
           <div class="tablewrap"><table id="otable"><thead><tr><th>Name</th><th class="num">Tix</th><th class="num">Paid</th><th>Code</th><th>When</th></tr></thead><tbody></tbody></table></div>
@@ -82,52 +79,52 @@
         <section class="sv" id="sv-guests" hidden>
           <div class="dlhead">
             <div class="dltotal"><b id="gtotal">0</b><span>coming</span></div>
-            <button type="button" class="btn ghost" id="gadd">+ Add to guest list</button>
+            <button type="button" class="ui-sm" id="gadd">+ Add to guest list</button>
           </div>
           <form class="form" id="gf" novalidate hidden>
-            <p class="lead">A free, real ticket, emailed with its QR code. It scans at the door like any other.</p>
-            <label for="gtype">Ticket</label><select id="gtype"></select>
-            <label for="gname">Full name</label><input type="text" id="gname" autocomplete="off" placeholder="First and last name" maxlength="80">
-            <label for="gemail">Email</label><input type="email" id="gemail" autocomplete="off" inputmode="email" placeholder="Where their ticket goes" maxlength="254">
+            <p class="ui-note">A free, real ticket, emailed with its QR code. It scans at the door like any other.</p>
+            <label class="ui-fl" for="gtype">Ticket</label><select class="ui-field" id="gtype"></select>
+            <label class="ui-fl" for="gname">Full name</label><input class="ui-field" type="text" id="gname" autocomplete="off" placeholder="First and last name" maxlength="80">
+            <label class="ui-fl" for="gemail">Email</label><input class="ui-field" type="email" id="gemail" autocomplete="off" inputmode="email" placeholder="Where their ticket goes" maxlength="254">
             <div class="hint" id="gemailh"></div>
-            <label for="gphone">Phone</label><input type="tel" id="gphone" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123" maxlength="20">
+            <label class="ui-fl" for="gphone">Phone</label><input class="ui-field" type="tel" id="gphone" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123" maxlength="20">
             <div class="hint" id="gphoneh"></div>
-            <label for="glist">Whose list</label><input type="text" id="glist" placeholder="Dylan, Mook, artist name..." maxlength="40">
-            <button type="submit" class="btn" id="ggo">Send guest ticket</button>
+            <label class="ui-fl" for="glist">Whose list</label><input class="ui-field" type="text" id="glist" placeholder="Dylan, Mook, artist name..." maxlength="40">
+            <button type="submit" class="ui-go" id="ggo">Send guest ticket</button>
             <p class="msg" id="gmsg" role="status"></p>
           </form>
           <div class="chips" id="gfilter"></div>
-          <input type="search" id="gsearch" class="search gsearch" placeholder="Search name, email or code" autocomplete="off">
+          <input type="search" id="gsearch" class="ui-field search gsearch" placeholder="Search name, email or code" autocomplete="off">
           <div class="sub mono" id="gcount"></div>
           <div class="people" id="guests"></div>
         </section>
 
         <section class="sv" id="sv-artists" hidden>
-          <p class="lead">Each artist gets a gold Artist Pass (both nights) and a private link where they add their own guest list. Make the invite, then text them the link. You can open any artist's page to do it for them.</p>
+          <p class="ui-note">Each artist gets a gold Artist Pass (both nights) and a private link where they add their own guest list. Make the invite, then text them the link. You can open any artist's page to do it for them.</p>
           <form class="form" id="af" novalidate>
-            <label for="aname">Artist name</label><input type="text" id="aname" maxlength="80" placeholder="e.g. Treegaud">
-            <label for="aspots">Guest spots</label><input type="number" id="aspots" min="0" max="50" value="2" inputmode="numeric">
-            <p class="fnote">Their real info, for the door list. Fill in all three and their pass gets emailed right now. Leave them blank and the artist adds them from their link. Their ticket always shows the artist name.</p>
-            <label for="artfull">Full name</label><input type="text" id="artfull" maxlength="80" autocomplete="off" placeholder="First and last (as on their ID)">
-            <label for="artemail">Email</label><input type="email" id="artemail" maxlength="254" autocomplete="off" inputmode="email" placeholder="Where their pass goes">
-            <label for="artphone">Phone</label><input type="tel" id="artphone" maxlength="20" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123">
+            <label class="ui-fl" for="aname">Artist name</label><input class="ui-field" type="text" id="aname" maxlength="80" placeholder="e.g. Treegaud">
+            <label class="ui-fl" for="aspots">Guest spots</label><input class="ui-field" type="number" id="aspots" min="0" max="50" value="2" inputmode="numeric">
+            <p class="ui-note">Their real info, for the door list. Fill in all three and their pass gets emailed right now. Leave them blank and the artist adds them from their link. Their ticket always shows the artist name.</p>
+            <label class="ui-fl" for="artfull">Full name</label><input class="ui-field" type="text" id="artfull" maxlength="80" autocomplete="off" placeholder="First and last (as on their ID)">
+            <label class="ui-fl" for="artemail">Email</label><input class="ui-field" type="email" id="artemail" maxlength="254" autocomplete="off" inputmode="email" placeholder="Where their pass goes">
+            <label class="ui-fl" for="artphone">Phone</label><input class="ui-field" type="tel" id="artphone" maxlength="20" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123">
             <details class="aduo"><summary>Duo or group? Add the second person</summary>
-              <p class="fnote">They get their own pass and their own link to the same artist page: one profile, one guest list (the spots above are shared), one set of tracks. Add more people later with Add a member.</p>
-              <label for="art2full">Their full name</label><input type="text" id="art2full" maxlength="80" autocomplete="off" placeholder="First and last (as on their ID)">
-              <label for="art2email">Email</label><input type="email" id="art2email" maxlength="254" autocomplete="off" inputmode="email" placeholder="Where their pass goes">
-              <label for="art2phone">Phone</label><input type="tel" id="art2phone" maxlength="20" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123">
+              <p class="ui-note">They get their own pass and their own link to the same artist page: one profile, one guest list (the spots above are shared), one set of tracks. Add more people later with Add a member.</p>
+              <label class="ui-fl" for="art2full">Their full name</label><input class="ui-field" type="text" id="art2full" maxlength="80" autocomplete="off" placeholder="First and last (as on their ID)">
+              <label class="ui-fl" for="art2email">Email</label><input class="ui-field" type="email" id="art2email" maxlength="254" autocomplete="off" inputmode="email" placeholder="Where their pass goes">
+              <label class="ui-fl" for="art2phone">Phone</label><input class="ui-field" type="tel" id="art2phone" maxlength="20" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123">
             </details>
-            <button type="submit" class="btn">Create artist</button>
+            <button type="submit" class="ui-go">Create artist</button>
             <p class="msg" id="amsg" role="status"></p>
           </form>
           <div class="artists" id="artists"></div>
         </section>
 
         <section class="sv" id="sv-playlist" hidden>
-          <p class="lead">What the music bar plays on this show's page, always shuffled. Artists' own tracks go straight into the mix, and anyone who downloads one lands in the fan list below.</p>
+          <p class="ui-note">What the music bar plays on this show's page, always shuffled. Artists' own tracks go straight into the mix, and anyone who downloads one lands in the fan list below.</p>
           <div class="plmode" id="plMode"></div>
           <div id="plOwn"></div>
-          <button type="button" class="btn" id="plSave">Save playlist</button>
+          <button type="button" class="ui-go" id="plSave">Save playlist</button>
           <p class="msg" id="plMsg" role="status"></p>
           <div class="sub mono">From the artists</div>
           <div id="plArt"></div>
@@ -136,22 +133,22 @@
         </section>
 
         <section class="sv" id="sv-codes" hidden>
-          <p class="lead">Give each promoter, artist or post its own code to see who's actually selling. $0 off works for tracking only.</p>
+          <p class="ui-note">Give each promoter, artist or post its own code to see who's actually selling. $0 off works for tracking only.</p>
           <div class="codes" id="ptable"></div>
           <form class="form" id="promof" novalidate>
-            <label for="pcode">New code</label><input type="text" id="pcode" maxlength="30" placeholder="e.g. HARLEY" autocapitalize="characters">
-            <label for="plabel">Who it's for</label><input type="text" id="plabel" maxlength="60">
-            <label for="poff">Dollars off per ticket</label><input type="number" id="poff" min="0" step="1" value="0" inputmode="numeric">
-            <button type="submit" class="btn ghost">Save code</button>
+            <label class="ui-fl" for="pcode">New code</label><input class="ui-field" type="text" id="pcode" maxlength="30" placeholder="e.g. HARLEY" autocapitalize="characters">
+            <label class="ui-fl" for="plabel">Who it's for</label><input class="ui-field" type="text" id="plabel" maxlength="60">
+            <label class="ui-fl" for="poff">Dollars off per ticket</label><input class="ui-field" type="number" id="poff" min="0" step="1" value="0" inputmode="numeric">
+            <button type="submit" class="ui-sm">Save code</button>
             <p class="msg" id="pmsg" role="status"></p>
           </form>
         </section>
 
         <section class="sv" id="sv-images" hidden>
-          <p class="lead">Flyers show on the ticket page once the lineup is revealed. Upload from your phone; big images are shrunk automatically.</p>
+          <p class="ui-note">Flyers show on the ticket page once the lineup is revealed. Upload from your phone; big images are shrunk automatically.</p>
           <div class="imgs" id="flyers"></div>
           <div class="sub mono">Link preview image</div>
-          <p class="fine">What shows when the ticket link is shared in texts, Instagram and Facebook. Best at 1200 × 630. Apps keep old previews for a while, so new ones can take a day to show up.</p>
+          <p class="ui-note">What shows when the ticket link is shared in texts, Instagram and Facebook. Best at 1200 × 630. Apps keep old previews for a while, so new ones can take a day to show up.</p>
           <div class="imgs one" id="shareBox"></div>
         </section>
 
@@ -159,9 +156,9 @@
           <div id="detailsForm"></div>
           <form class="form" id="pinf" novalidate>
             <div class="sub mono">Door PIN</div>
-            <label for="newpin">4 to 8 digits. Door staff use it to open the door app. A new PIN signs out every door phone.</label>
-            <input type="password" id="newpin" inputmode="numeric" maxlength="8" autocomplete="new-password">
-            <button type="submit" class="btn ghost">Save PIN</button>
+            <label class="ui-fl" for="newpin">4 to 8 digits. Door staff use it to open the door app. A new PIN signs out every door phone.</label>
+            <input class="ui-field" type="password" id="newpin" inputmode="numeric" maxlength="8" autocomplete="new-password">
+            <button type="submit" class="ui-sm">Save PIN</button>
             <p class="msg" id="pinmsg" role="status"></p>
           </form>
         </section>
@@ -172,20 +169,20 @@
     <div class="panel" id="p-tracks" hidden>
       <h2 class="disp">Tracks</h2>
       <div class="grid" id="tracks"></div>
-      <details class="add" id="addTrack"><summary class="btn ghost">Add a track</summary>
+      <details class="add" id="addTrack"><summary class="ui-sm">Add a track</summary>
         <form id="tf" novalidate class="form">
-          <label for="t_title">Title</label><input type="text" id="t_title" required>
-          <label for="t_artist">Artist</label><input type="text" id="t_artist">
-          <label for="t_desc">One line (optional)</label><input type="text" id="t_desc">
+          <label class="ui-fl" for="t_title">Title</label><input class="ui-field" type="text" id="t_title" required>
+          <label class="ui-fl" for="t_artist">Artist</label><input class="ui-field" type="text" id="t_artist">
+          <label class="ui-fl" for="t_desc">One line (optional)</label><input class="ui-field" type="text" id="t_desc">
           <fieldset class="src"><legend>Streaming file · mp3 or m4a, under 20 MB · required</legend>
-            <input type="file" id="t_audio" accept="audio/*"><span class="or">or paste a link</span><input type="url" id="t_audio_link" placeholder="Google Drive or Dropbox link"></fieldset>
+            <input type="file" id="t_audio" accept="audio/*"><span class="or">or paste a link</span><input class="ui-field" type="url" id="t_audio_link" placeholder="Google Drive or Dropbox link"></fieldset>
           <fieldset class="src"><legend>WAV download · up to 50 MB · optional</legend>
-            <input type="file" id="t_wav" accept=".wav,audio/wav,audio/x-wav"><span class="or">or paste a link</span><input type="url" id="t_wav_link" placeholder="Google Drive or Dropbox link"></fieldset>
+            <input type="file" id="t_wav" accept=".wav,audio/wav,audio/x-wav"><span class="or">or paste a link</span><input class="ui-field" type="url" id="t_wav_link" placeholder="Google Drive or Dropbox link"></fieldset>
           <fieldset class="src"><legend>Cover · square JPG or PNG, under 3 MB · optional</legend>
-            <input type="file" id="t_cover" accept="image/*"><span class="or">or paste a link</span><input type="url" id="t_cover_link" placeholder="Google Drive or Dropbox link"></fieldset>
-          <p class="fine">Links: set sharing to "Anyone with the link". SoundCloud links can't be pulled in (SoundCloud blocks downloads).</p>
+            <input type="file" id="t_cover" accept="image/*"><span class="or">or paste a link</span><input class="ui-field" type="url" id="t_cover_link" placeholder="Google Drive or Dropbox link"></fieldset>
+          <p class="ui-note">Links: set sharing to "Anyone with the link". SoundCloud links can't be pulled in (SoundCloud blocks downloads).</p>
           <label class="check"><input type="checkbox" id="t_current"><span>Make this the welcome track everyone gets on signup</span></label>
-          <button type="submit" class="btn" id="t_go">Add track</button>
+          <button type="submit" class="ui-go" id="t_go">Add track</button>
           <div class="msg" id="tmsg" role="status"></div>
         </form></details>
     </div>
@@ -194,9 +191,9 @@
     <div class="panel" id="p-members" hidden>
       <h2 class="disp">Members</h2>
       <div class="stats" id="mstats"></div>
-      <div class="row2"><button type="button" class="btn ghost" id="csv">Download CSV</button><button type="button" class="btn ghost" id="brevoBtn">Brevo</button></div>
+      <div class="row2"><button type="button" class="ui-sm" id="csv">Download CSV</button><button type="button" class="ui-sm" id="brevoBtn">Brevo</button></div>
       <div class="card" id="brevo" hidden></div>
-      <input type="search" id="mq" class="search" placeholder="Search members">
+      <input type="search" id="mq" class="ui-field search" placeholder="Search members">
       <div class="tablewrap"><table id="mtable"><thead><tr><th>Email</th><th>Name</th><th>Phone</th><th>ZIP</th><th>From</th><th class="num">Tracks</th><th>Joined</th></tr></thead><tbody></tbody></table></div>
     </div>
 
@@ -211,9 +208,9 @@
     <!-- ================= STAFF ================= -->
     <div class="panel" id="p-staff" hidden>
       <h2 class="disp">Staff</h2>
-      <p class="lead">Everyone here can do everything on this page: shows, sales, guest list, tracks and members. They join on the homepage with their email first, then sign in here.</p>
+      <p class="ui-note">Everyone here can do everything on this page: shows, sales, guest list, tracks and members. They join on the homepage with their email first, then sign in here.</p>
       <ul class="list staff" id="staff"></ul>
-      <form id="sf" novalidate><label class="sr" for="s_email">Email</label><div class="unit"><input type="email" id="s_email" placeholder="partner's email"><button type="submit" class="btn">Add</button></div></form>
+      <form id="sf" novalidate><label class="sr" for="s_email">Email</label><div class="unit"><input class="ui-field" type="email" id="s_email" placeholder="partner's email"><button type="submit" class="ui-go">Add</button></div></form>
       <div class="msg" id="smsg" role="status"></div>
     </div>
   </section>
