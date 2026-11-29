@@ -1,0 +1,119 @@
+/* Subduction UI: the one shared look for every screen (fan, artist, promoter, staff). See DESIGN.md "3D look".
+   Anton only for the brand wordmark and one hero title per screen. Geist for everything else, mixed case.
+   Centered. One solid green button per view with cut corners. Related links in one glass panel. No pills, no rounded corners.
+   Opt in by linking this file and putting class="ui" on <body> (or on a wrapper). Every class is ui- prefixed. */
+@font-face{font-family:"Geist";font-style:normal;font-weight:300;font-display:swap;src:url(fonts/geist-latin-300-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/geist-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/geist-latin-500-normal.woff2) format("woff2")}
+:root{--bg:#000;--fg:#f4f1ee;--chrome:#cfc9c5;--mute:#9a9490;--hot:#b6ff00;
+  --disp:"Anton","Arial Narrow",Impact,sans-serif;--ui:"Geist",system-ui,sans-serif;
+  --ui-gut:max(18px,env(safe-area-inset-left,0px));--ui-col:560px;
+  --cut:14px;--cut-lg:18px;--cut-sm:8px;
+  --glass:linear-gradient(135deg,rgba(255,120,60,.16),rgba(120,60,200,.12));--glass-line:rgba(244,241,238,.07);--glass-fill:rgba(244,241,238,.06)}
+.ui{font-family:var(--ui);color:var(--fg);text-align:center;-webkit-font-smoothing:antialiased}
+body.ui{background:radial-gradient(120% 50% at 85% 30%,rgba(255,90,40,.12),transparent 60%),radial-gradient(90% 40% at 0% 80%,rgba(120,60,220,.11),transparent 60%),#000;background-attachment:fixed}
+
+/* cut corners, three sizes */
+.ui-cut{clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+
+/* top bar: brand mark + wordmark on the left, plain words on the right. Sits on the art when there is a hero. */
+.ui-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;text-align:left}
+.ui-bar.on-art{position:absolute;top:0;left:0;right:0;z-index:6;padding-left:var(--ui-gut);padding-right:var(--ui-gut)}
+.ui-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--fg)}
+.ui-brand img{width:26px;height:26px;display:block}
+.ui-brand b{font:400 20px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase}
+.ui-bar-r{display:flex;align-items:center;gap:18px}
+.ui-bar a,.ui-bar button{background:none;border:0;padding:6px 0;color:var(--fg);font:500 14px var(--ui);text-decoration:none;text-transform:none;letter-spacing:0;cursor:pointer}
+.ui-bar a:hover,.ui-bar button:hover{color:var(--hot)}
+
+/* tabs and filters: plain words, the chosen one bright with a line under it. Same pattern everywhere. */
+.ui-tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 24px;margin:6px 0 0}
+.ui-tabs[hidden]{display:none}
+.ui-tabs>*{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:6px 0 5px;color:var(--mute);font:500 15px/1 var(--ui);text-transform:none;letter-spacing:0;text-decoration:none;cursor:pointer}
+.ui-tabs>[aria-selected=true],.ui-tabs>.on{color:var(--fg);border-bottom-color:var(--fg)}
+.ui-tabs>*:hover{color:var(--fg)}
+.ui-tabs.on-art{position:absolute;top:58px;left:0;right:0;z-index:6}
+
+/* hero: art edge to edge, melting into black, words centered at the bottom */
+.ui-hero{position:relative;width:100vw;margin-left:calc(50% - 50vw);height:max(520px,min(74svh,700px));overflow:hidden;background:#000 center 30%/cover no-repeat}
+.ui-hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 42%,rgba(0,0,0,.82) 76%,#000 100%)}
+.ui-hero.short{height:max(420px,min(58svh,560px))}
+.ui-over{position:absolute;left:0;right:0;bottom:4px;z-index:2;padding:0 var(--ui-gut)}
+.ui-over>*{max-width:var(--ui-col);margin-left:auto;margin-right:auto}
+
+/* type: kicker, the one Anton title, meta line, live dot */
+.ui-k{font:500 15px/1.4 var(--ui);color:#e6e1dd}
+.ui-title{font:400 clamp(56px,21vw,110px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.005em;margin:10px auto 0;overflow-wrap:anywhere;color:var(--fg)}
+.ui-title .hot{color:var(--hot)}
+.ui-h{font:500 26px/1.15 var(--ui);letter-spacing:-.015em;margin:0}
+.ui-meta{font:500 15px/1.4 var(--ui);color:var(--chrome);margin-top:12px}
+.ui-live{display:inline-flex;align-items:center;gap:7px;color:var(--hot)}
+.ui-live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--hot)}
+.ui-live.off{color:var(--mute)}.ui-live.off::before{background:var(--mute)}
+.ui-note{font:400 15px/1.5 var(--ui);color:var(--mute);margin:8px auto 0;max-width:36ch}
+.ui-note a{color:var(--chrome)}
+
+/* numbers: one big, a row of small ones */
+.ui-stat{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin-top:34px}
+.ui-stat b{font:300 76px/.86 var(--ui);letter-spacing:-.045em;color:var(--fg)}
+.ui-stat span{font:400 16px/1.3 var(--ui);color:var(--chrome);padding-bottom:8px}
+.ui-nums{display:flex;justify-content:center;gap:30px;margin-top:22px}
+.ui-nums b{display:block;font:300 36px/1 var(--ui);letter-spacing:-.03em;color:var(--fg)}
+.ui-nums span{font:400 13px var(--ui);color:var(--mute)}
+
+/* the one green button, and plain words for everything else */
+.ui-go{display:block;width:100%;margin-top:32px;background:var(--hot);color:#000;border:0;border-radius:0;font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;text-align:center;text-decoration:none;padding:19px 16px;cursor:pointer;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.ui-go:hover,.ui-go:focus-visible{background:#fff;outline:none}
+.ui-go:disabled{opacity:.5;cursor:default}
+.ui-alt{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 28px;margin-top:18px}
+.ui-alt a,.ui-alt button{background:none;border:0;padding:0;font:500 15px var(--ui);color:var(--chrome);text-decoration:none;text-transform:none;letter-spacing:0;cursor:pointer}
+.ui-alt a:hover,.ui-alt button:hover{color:var(--hot)}
+
+/* section label, then a glass panel of rows */
+.ui-lab{display:block;font:500 13px var(--ui);color:var(--mute);margin:52px 0 12px;text-align:center}
+.ui-glass{background:var(--glass);text-align:left;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.ui-glass>a,.ui-glass>button,.ui-glass>.ui-row{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px;background:none;border:0;border-radius:0;text-align:left;text-decoration:none;color:var(--fg);font:inherit;cursor:pointer}
+.ui-glass>.ui-row{cursor:default}
+.ui-glass>*+*{border-top:1px solid var(--glass-line)!important}
+.ui-glass b{display:block;font:500 17px/1.25 var(--ui)}
+.ui-glass small{display:block;font:400 14px/1.4 var(--ui);color:var(--mute);margin-top:3px}
+.ui-glass i{font:300 22px var(--ui);font-style:normal;color:var(--chrome);flex:none}
+.ui-glass>a:hover b,.ui-glass>button:hover b{color:var(--hot)}
+.ui-glass .warn b{color:var(--hot)}
+.ui-glass .ui-sm{flex:none;background:var(--glass-fill);border:0;color:var(--chrome);font:500 13px var(--ui);padding:9px 12px;cursor:pointer;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui-glass .ui-sm:hover{color:var(--fg)}
+
+/* choices (pick one): small cut blocks, the chosen one bright */
+.ui-choice{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.ui-choice>*{background:var(--glass-fill);border:0;color:var(--chrome);font:500 15px/1 var(--ui);padding:12px 16px;cursor:pointer;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui-choice>[aria-pressed=true],.ui-choice>.on{background:var(--fg);color:#000}
+
+/* fields: a glass well with cut corners, big readable text */
+.ui-field{display:block;width:100%;margin-top:10px;background:var(--glass-fill);border:0;border-radius:0;color:var(--fg);font:400 17px/1.3 var(--ui);padding:17px 18px;outline:none;text-align:left;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui-field::placeholder{color:#7d7773}
+.ui-field:focus{background:rgba(244,241,238,.1)}
+label.ui-fl{display:block;margin-top:22px;font:500 13px var(--ui);color:var(--mute);text-align:left}
+
+/* a thin meter */
+.ui-meter{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;font:400 13px var(--ui);color:var(--mute);margin-top:10px;text-align:left}
+.ui-meter>span{height:3px;background:var(--glass-fill);position:relative}
+.ui-meter>span>i{position:absolute;left:0;top:0;bottom:0;background:var(--hot)}
+
+/* footer: plain words, the wordmark big and dim */
+.ui-foot{display:block;padding:64px 0 40px;text-align:center;overflow:hidden}
+.ui-foot .ui-alt a{color:var(--mute);font:500 14px var(--ui);letter-spacing:0;text-transform:none}
+.ui-foot .ui-wm{font:400 19vw/.8 var(--disp);text-transform:uppercase;color:#161616;margin-top:30px;white-space:nowrap;width:100vw;margin-left:calc(50% - 50vw)}
+@media (min-width:700px){.ui-foot .ui-wm{font-size:120px}}
+select.ui-field{-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--chrome) 50%),linear-gradient(135deg,var(--chrome) 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px;background-repeat:no-repeat;background-color:var(--glass-fill);padding-right:44px}
+textarea.ui-field{resize:vertical;min-height:110px}
+
+/* back link: one plain word with an arrow, top left of a sub screen */
+.ui-back{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:6px 0;color:var(--chrome);font:500 15px var(--ui);text-decoration:none;cursor:pointer}
+.ui-back::before{content:"\2190";font-weight:300}
+.ui-back:hover{color:var(--hot)}
+.ui-wrap{max-width:var(--ui-col);margin:0 auto;padding:0 var(--ui-gut)}

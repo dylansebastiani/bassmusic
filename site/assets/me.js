@@ -261,24 +261,24 @@
     groups.forEach(function (g) { g.shows.forEach(function (sh) { all.push({ sh: sh, g: g }); }); });
     var promo = groups.filter(function (g) { return g.promo; })[0], h = "";
     if (!all.length && !d.staff) {
-      if (promo) return '<div class="pz3 ph-empty"><p class="pz3-k">' + esc(promo.name) + '</p><h2 class="pz3-title">No shows <span class="hot">yet</span></h2>' +
-        '<p class="pz3-note">Answer five questions. Your page is ready to sell.</p><a class="pz3-go" href="promoter.html#show/new/1">Add a show</a></div>';
-      return '<div class="pz3 ph-empty"><p class="pz3-k">Throw a show?</p><h2 class="pz3-title">Sell your <span class="hot">tickets</span></h2>' +
-        '<p class="pz3-note">Your own Stripe and a custom page for every show. Your buyers pay the fee, so you keep your full ticket price.</p>' +
-        '<a class="pz3-go" href="promoter.html">Open a promoter account</a><div class="pz3-alt"><a href="' + esc(d.demo) + '">Try a test ticket first</a></div></div>';
+      if (promo) return '<div class="ui-sec ph-empty"><p class="ui-k">' + esc(promo.name) + '</p><h2 class="ui-title">No shows <span class="hot">yet</span></h2>' +
+        '<p class="ui-note">Answer five questions. Your page is ready to sell.</p><a class="ui-go" href="promoter.html#show/new/1">Add a show</a></div>';
+      return '<div class="ui-sec ph-empty"><p class="ui-k">Throw a show?</p><h2 class="ui-title">Sell your <span class="hot">tickets</span></h2>' +
+        '<p class="ui-note">Your own Stripe and a custom page for every show. Your buyers pay the fee, so you keep your full ticket price.</p>' +
+        '<a class="ui-go" href="promoter.html">Open a promoter account</a><div class="ui-alt"><a href="' + esc(d.demo) + '">Try a test ticket first</a></div></div>';
     }
     // Next show: the newest one on sale, else the newest one.
     var next = all.filter(function (x) { return x.sh.on_sale; })[0] || all[0];
     if (next) {
       var sh = next.sh, g = next.g;
-      h += '<div class="pz3"><div class="pz-bleed ph-hero"' + bgUrl(sh.image) + '><div class="pz-over"><div>' +
-        '<p class="pz3-k">' + esc(g.name) + "</p><h2 class=\"pz3-title\">" + esc(sh.name) + "</h2>" +
-        '<p class="pz3-meta">' + esc(sh.nights.join(" + ")) + '</p><p class="pz3-meta" style="margin-top:6px"><span class="pz3-live' + (sh.on_sale ? '">On sale' : ' off">Not on sale yet') + "</span></p></div></div></div>" +
-        '<div class="pz3-stat"><b>' + (sh.sold || 0) + "</b><span>" + (sh.sold === 1 ? "ticket sold" : "tickets sold") + "</span></div>" +
-        (sh.cap ? '<p class="pz3-note">' + sh.cap + " spots a night</p>" : "") +
-        (sh.sales && sh.sales.count ? '<p class="pz3-note ph-save">' + StackSavings.line(sh.sales) + "</p>" : "") +
-        '<button type="button" class="pz3-go" data-hub="' + esc(sh.slug) + '">Open my show</button>' +
-        '<div class="pz3-alt"><button type="button" data-copy="' + esc(sh.link) + '">Copy ticket link</button><a href="' + esc(sh.link) + '" target="_blank" rel="noopener">View my page</a></div></div>';
+      h += '<div class="ui-sec"><div class="ui-hero ph-hero"' + bgUrl(sh.image) + '><div class="ui-over"><div>' +
+        '<p class="ui-k">' + esc(g.name) + "</p><h2 class=\"ui-title\">" + esc(sh.name) + "</h2>" +
+        '<p class="ui-meta">' + esc(sh.nights.join(" + ")) + '</p><p class="ui-meta" style="margin-top:6px"><span class="ui-live' + (sh.on_sale ? '">On sale' : ' off">Not on sale yet') + "</span></p></div></div></div>" +
+        '<div class="ui-stat"><b>' + (sh.sold || 0) + "</b><span>" + (sh.sold === 1 ? "ticket sold" : "tickets sold") + "</span></div>" +
+        (sh.cap ? '<p class="ui-note">' + sh.cap + " spots a night</p>" : "") +
+        (sh.sales && sh.sales.count ? '<p class="ui-note ph-save">' + StackSavings.line(sh.sales) + "</p>" : "") +
+        '<button type="button" class="ui-go" data-hub="' + esc(sh.slug) + '">Open my show</button>' +
+        '<div class="ui-alt"><button type="button" data-copy="' + esc(sh.link) + '">Copy ticket link</button><a href="' + esc(sh.link) + '" target="_blank" rel="noopener">View my page</a></div></div>';
     }
     var rows = "";
     all.forEach(function (x) {
@@ -294,8 +294,8 @@
       rows += '<a href="promoter.html"><span><b>Promoter app</b><small>Brand, music, pixel, payouts and every tool.</small></span><i>&rarr;</i></a>';
     });
     if (d.staff) rows += '<a href="admin.html"><span><b>Staff app</b><small>Every show, every crew.</small></span><i>&rarr;</i></a>' + (promo ? "" : '<a href="promoter.html"><span><b>Promoter app</b></span><i>&rarr;</i></a>');
-    if (rows) h += '<div class="pz3"><span class="pz3-lab">' + (all.length > 1 ? "Your other shows and tools" : "More") + '</span><div class="pz3-glass">' + rows + "</div></div>";
-    if (promo && promo.promo.stripe_ready) h += '<p class="pz3 pz3-note ph-stripe">' + StackSavings.stripeNote() + "</p>";
+    if (rows) h += '<div class="ui-sec"><span class="ui-lab">' + (all.length > 1 ? "Your other shows and tools" : "More") + '</span><div class="ui-glass">' + rows + "</div></div>";
+    if (promo && promo.promo.stripe_ready) h += '<p class="ui-sec ui-note ph-stripe">' + StackSavings.stripeNote() + "</p>";
     return h;
   }
   function draw() {
@@ -303,13 +303,13 @@
     if (tab === "fan") {
       // Next show up top (flyer, countdown, tickets), then other upcoming shows, then stubs from past shows (assets/fan.js).
       var soon = d.tickets.filter(function (s) { return !s.past; }).length;
-      if (!soon) h += '<div class="mcard fx-none"><h3>No upcoming shows</h3><div class="sub">Tickets you buy with this email land here with a countdown.</div><a class="mbtn" href="/shows">Find a show</a></div>';
-      h += d.tickets.length && window.Fan ? '<div id="fanShows"></div>' : "";
-      h += '<div class="mcard"><h3>Your music</h3><div class="sub">Every track you\'ve unlocked, to play or download.</div><a class="mbtn" href="' + esc(d.music) + '">Open my collection</a></div>';
+      if (!soon) h += '<div class="ui-sec fan-none"><h2 class="ui-h">No upcoming shows</h2><p class="ui-note">Tickets you buy with this email land here with a countdown.</p><a class="ui-go" href="/shows">Find a show</a></div>';
+      h += d.tickets.length && window.Fan ? '<div id="fanShows" class="ui-sec"></div>' : "";
+      h += '<div class="ui-sec"><span class="ui-lab">Your music</span><div class="ui-glass"><a href="' + esc(d.music) + '"><span><b>My collection</b><small>Every track you\'ve unlocked, to play or download.</small></span><i>&rarr;</i></a></div></div>';
       var inv = "";
       if (!d.profile && !d.artist.length) inv += '<button type="button" data-gotab="artist"><span><b>Play shows?</b><small>' + (d.artist_preview ? "Make a free artist profile." : "Artist profiles are coming soon. Join the list.") + "</small></span><i>&rarr;</i></button>";
       if (!d.crews.length && !d.staff) inv += '<button type="button" data-gotab="crew"><span><b>Throw a show?</b><small>Sell tickets with your own Stripe. Your buyers pay the fee.</small></span><i>&rarr;</i></button>';
-      if (inv) h += '<div class="pz3"><span class="pz3-lab">Not yet</span><div class="pz3-glass">' + inv + "</div></div>";
+      if (inv) h += '<div class="ui-sec"><span class="ui-lab">Not yet</span><div class="ui-glass">' + inv + "</div></div>";
     }
     if (tab === "artist") {
       // Their art and name, then each show as a poster, shows nearby, their music, fans, and one line to edit the profile.
