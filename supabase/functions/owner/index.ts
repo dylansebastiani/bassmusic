@@ -329,11 +329,16 @@ Deno.serve(async (req) => {
   const trafficDays: Record<string, number> = {};
   for (let i = 29; i >= 0; i--) trafficDays[new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)] = 0;
   const pages: Record<string, number> = {}, refs: Record<string, number> = {}, camps: Record<string, number> = {};
-  let views30 = 0, views7 = 0;
+  let views30 = 0, views7 = 0, visitors30 = 0, visitors7 = 0;
+  const seen = new Set<string>(), regions: Record<string, number> = {}, visitorDays: Record<string, number> = {};
+  for (const d of Object.keys(trafficDays)) visitorDays[d] = 0;
   try {
-    const { data: pv } = await db.from("page_views").select("path,source,utm_campaign,created_at").gte("created_at", new Date(since(30)).toISOString())
+    let { data: pv, error: pvErr } = await db.from("page_views").select("path,source,utm_campaign,created_at,visitor,region").gte("created_at", new Date(since(30)).toISOString())
       .order("created_at", { ascending: false }).limit(50000);
-    for (const v of pv ?? []) {
+    // Before the visitor columns exist, read without them.
+    if (pvErr) ({ data: pv } = await db.from("page_views").select("path,source,utm_campaign,created_at").gte("created_at", new Date(since(30)).toISOString())
+      .order("created_at", { ascending: false }).limit(50000) as unknown as { data: typeof pv; error: null });
+    for (const v of (pv ?? []) as { path: string; source: string; utm_campaign: string | null; created_at: string; visitor?: string | null; region?: string | null }[]) {
       const path = String(v.path || "/");
       if (/^\/(admin|people|studio|shows-review|door)/.test(path)) continue;
       views30++; if (new Date(v.created_at).getTime() >= since(7)) views7++;
@@ -341,6 +346,10 @@ Deno.serve(async (req) => {
       pages[path] = (pages[path] || 0) + 1;
       const src = String(v.source || "direct"); refs[src] = (refs[src] || 0) + 1;
       if (v.utm_campaign) camps[v.utm_campaign] = (camps[v.utm_campaign] || 0) + 1;
+      if (v.visitor) {
+        const key = d + v.visitor;
+        if (!seen.has(key)) { seen.add(key); visitors30++; if (new Date(v.created_at).getTime() >= since(7)) visitors7++; if (d in visitorDays) visitorDays[d]++; if (v.region) regions[v.region] = (regions[v.region] || 0) + 1; }
+      }
     }
   } catch (e) { console.error("owner traffic", (e as Error).message); }
   const topOf = (o: Record<string, number>, n: number) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, n).map(([label, n]) => ({ label, n }));
@@ -350,7 +359,7 @@ Deno.serve(async (req) => {
       tickets: paid.reduce((t, o) => t + (count[o.id] || 0), 0), orders: paid.length, members: fans.filter((f) => f.status !== "Unsubscribed").length,
       promoters: promoters.filter((p) => p.status !== "suspended").length, shows: showList.length,
       shows_upcoming: (events.data ?? []).filter((e) => e.starts_at && new Date(e.ends_at || e.starts_at).getTime() > Date.now()).length, artists: artistNames.size, waitlist: waitlist.length, leads: leads.length },
-    traffic: { views30, views7, by_day: Object.entries(trafficDays).map(([d, n]) => ({ d, n })), pages: topOf(pages, 8), sources: topOf(refs, 8), campaigns: topOf(camps, 6),
+    traffic: { views30, views7, visitors30, visitors7, visitors_by_day: Object.entries(visitorDays).map(([d, n]) => ({ d, n })), regions: topOf(regions, 8), by_day: Object.entries(trafficDays).map(([d, n]) => ({ d, n })), pages: topOf(pages, 8), sources: topOf(refs, 8), campaigns: topOf(camps, 6),
       joined30: fans.filter((f) => new Date(f.when).getTime() >= since(30)).length },
     by_day: Object.entries(days).map(([d, v]) => ({ d, ...v })),
     members_by_week: wk.map((d) => ({ d, n: weeks[d] })),

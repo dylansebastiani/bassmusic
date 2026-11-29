@@ -73,8 +73,11 @@
       '<p class="ui-lab">Tickets per day</p>' + bars(a.by_day, "tickets", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + (v === 1 ? " ticket" : " tickets"); }, "tickets in the last 90 days") + "</section>" +
       // Website
       '<section id="an-web">' + section("Website", "Every page view on subduction.art and the show pages. Staff pages are left out.") +
-      '<div class="ui-nums st-nums"><div><b>' + num(tr.views7) + "</b><span>Views, 7 days</span></div><div><b>" + num(tr.views30) + "</b><span>Views, 30 days</span></div><div><b>" + num(tr.joined30) + "</b><span>Joined, 30 days</span></div><div><b>" + (share(tr.joined30, tr.views30) || "0%") + "</b><span>Views that joined</span></div></div>" +
+      '<div class="ui-nums st-nums"><div><b>' + num(tr.visitors7 || 0) + "</b><span>Visitors, 7 days</span></div><div><b>" + num(tr.visitors30 || 0) + "</b><span>Visitors, 30 days</span></div><div><b>" + num(tr.views30) + "</b><span>Page views, 30 days</span></div><div><b>" + num(tr.joined30) + "</b><span>Joined, 30 days</span></div></div>" +
+      (tr.visitors30 ? '<p class="ui-lab">Visitors per day</p>' + bars(tr.visitors_by_day, "n", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + (v === 1 ? " visitor" : " visitors"); }, "visitors in the last 30 days") :
+        '<p class="ui-note st-hs">Visitor counting started November 29, so visitors and regions fill in from there. Page views go back further.</p>') +
       '<p class="ui-lab">Page views per day</p>' + bars(tr.by_day, "n", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + (v === 1 ? " view" : " views"); }, "views in the last 30 days") +
+      (tr.regions && tr.regions.length ? list("Where visitors are", tr.regions.map(function (p) { return row(p.label, share(p.n, tr.visitors30) + " of visitors", [num(p.n)]); }), "") : "") +
       list("Top pages", tr.pages.map(function (p) { return row(p.label === "/" ? "Homepage" : p.label, share(p.n, tr.views30) + " of views", [num(p.n)]); }), "No views logged yet.") +
       list("Where visitors come from", tr.sources.map(function (p) { return row(p.label === "direct" ? "Typed it in or a saved link" : p.label, share(p.n, tr.views30) + " of views", [num(p.n)]); }), "No views logged yet.") +
       (tr.campaigns.length ? list("Campaign links", tr.campaigns.map(function (p) { return row(p.label, "Views from links tagged with this campaign", [num(p.n)]); }), "") : "") + "</section>" +
