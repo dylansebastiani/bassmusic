@@ -89,10 +89,10 @@ const TAG_CONNECT = "https://www.facebook.com https://connect.facebook.net https
 // member-typed content carry the same policy as a <meta> tag instead. Pages with ad tags are left as they are for now,
 // and T.O.F.T.U.'s pages (tickets, ticket, door, pass) already carry their own policy and are never changed here.
 const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://js.stripe.com ${TAG_SCRIPT}; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co ${TAG_IMG}; media-src 'self' blob: https://*.supabase.co; connect-src 'self' ${pub.supabaseUrl || "https://*.supabase.co"} https://api.stripe.com ${TAG_CONNECT}; frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://*.stripe.com; form-action 'self'; object-src 'none'`;
-const META_CSP_PAGES = /^(a|admin|bonus|collection|in|link|me|people|promoter|shows|shows-review|shows-send|studio)\.html$/;
+const META_CSP_PAGES = /^(a|admin|bonus|collection|in|link|me|people|promoter|recap|shows|shows-review|shows-send|studio)\.html$/;
 // Staff and account pages refuse to show inside another site's frame (clickjacking). A real header would do this,
 // but GitHub Pages can't send one, and a <meta> policy can't set frame-ancestors.
-const NO_FRAME_PAGES = /^(admin|me|people|promoter|shows-review|studio)\.html$/;
+const NO_FRAME_PAGES = /^(admin|me|people|promoter|recap|shows-review|studio)\.html$/;
 const NO_FRAME = '<script>if(window.top!==window.self){document.documentElement.style.display="none";try{window.top.location.replace(location.href)}catch(e){}}</script>';
 function securityTags(f, html) {
   if (!META_CSP_PAGES.test(f) || /http-equiv="Content-Security-Policy"/i.test(html)) return html;

@@ -5,6 +5,8 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { referralAdminRows } from "../_shared/referrals.ts";
 import { brevo } from "../_shared/email/brevo.ts";
 import { CONFIG } from "../_shared/config.ts";
+import { campaigns } from "./campaigns.ts";
+import { buildRecap, eventFromToken, sendRecap } from "./recap.ts";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = {
@@ -67,6 +69,8 @@ async function stopped(email: string) {
 
 async function post(req: Request, admin: { id: string; email: string }) {
   const b = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (typeof b.a === "string" && b.a.startsWith("campaign-")) return campaigns(db, b, admin, json);
+  if (b.a === "recap-send") { const r = await sendRecap(db, String(b.e || ""), admin); return "error" in r ? json({ error: r.error }, r.status) : json(r); }
   const to = String(b.to || "").trim().toLowerCase();
   if (!EMAIL_RE.test(to) || to.length > 254) return json({ error: "That email doesn't look right." }, 400);
 
@@ -122,9 +126,24 @@ async function post(req: Request, admin: { id: string; email: string }) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "GET" && req.method !== "POST") return json({ error: "GET or POST only" }, 405);
+  const u = new URL(req.url);
+  // The promoter's private recap link works without a staff sign-in. Everything else needs one.
+  if (req.method === "GET" && u.searchParams.get("a") === "recap" && u.searchParams.get("t")) {
+    const id = await eventFromToken(u.searchParams.get("t") || "");
+    if (!id) return json({ error: "That link doesn't work. Ask for a new one." }, 404);
+    const r = await buildRecap(db, id).catch((e) => { console.error("owner recap", (e as Error).message); return null; });
+    if (!r) return json({ error: "Couldn't load the recap." }, 500);
+    return json({ ...r, can_mail: false });
+  }
   const admin = await requireAdmin(req);
   if (!admin) return json({ error: "Sign in again." }, 401);
   if (req.method === "POST") return post(req, admin);
+  if (u.searchParams.get("a") === "recap") {
+    const { data: ev } = await db.from("events").select("id").eq("slug", u.searchParams.get("e") || "").maybeSingle();
+    if (!ev) return json({ error: "That show isn't here." }, 404);
+    const r = await buildRecap(db, ev.id).catch((e) => { console.error("owner recap", (e as Error).message); return null; });
+    return r ? json(r) : json({ error: "Couldn't load the recap." }, 500);
+  }
 
   const [subs, orders, tix, invites, cos, staff, events, wait, demo, types, promos] = await Promise.all([
     db.from("subscribers").select("id,email,first_name,phone,zip,source,event_id,referred_by,utm_source,utm_campaign,status,email_confirmed_at,created_at").neq("status", "deleted").order("created_at", { ascending: false }).limit(10000),

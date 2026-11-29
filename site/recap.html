@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/ui.css">
+<link rel="stylesheet" href="assets/recap.css">
+<!--CONFIG-->
+<title>Show recap</title>
+</head>
+<body class="ui recapbody">
+<div class="rc-tools" id="tools" hidden>
+  <a class="ui-back" href="admin.html" id="toolsBack">Staff</a>
+  <div class="rc-acts"><button type="button" class="ui-go" id="pdf">Save as PDF</button><button type="button" class="ui-sm" id="mail" hidden>Email it to the promoter</button></div>
+  <p class="ui-note" id="toolsMsg" role="status">In the print window, pick "Save as PDF" and turn on background graphics.</p>
+</div>
+<main id="recap"><p class="ui-note rc-load">Loading the recap...</p></main>
+<script src="assets/stack.js"></script>
+<script src="assets/recap.js"></script>
+</body>
+</html>
