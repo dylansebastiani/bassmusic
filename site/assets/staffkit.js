@@ -12,7 +12,7 @@
     if (/^shows-review/.test(here)) return "requests";
     if (/^studio/.test(here)) return "shows";
     var h = (location.hash || "").slice(1);
-    if (!h) return "home";
+    if (!h || h === "analytics") return "home";
     if (h === "shows" || /^show\//.test(h)) return "shows";
     if (h === "requests") return "requests";
     return "more";

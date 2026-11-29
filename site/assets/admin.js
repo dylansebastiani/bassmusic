@@ -7,7 +7,7 @@
   var FN = BASE + "admin", DOOR = BASE + "door";
   var AKEY = "stack_admin", tok = null;
   try { tok = localStorage.getItem(AKEY); } catch (e) {}
-  var TABS = ["shows", "requests", "more", "email", "activity", "tracks", "numbers", "staff"], data = null, cur = null, curTab = "lineup", members = [];
+  var TABS = ["shows", "analytics", "requests", "more", "email", "activity", "tracks", "numbers", "staff"], data = null, cur = null, curTab = "lineup", members = [];
   var usd = function (c) { c = c || 0; return "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
   var num = function (n) { return (n || 0).toLocaleString(); };
 
@@ -48,6 +48,7 @@
     TABS.forEach(function (n) { $("p-" + n).hidden = n !== name; });
     if (name === "requests") { fitName("rqTitle"); window.StaffShows.list($("rqList")).then(loadNeeds); }
     if (name === "email") window.StaffMore.email($("emailBox"));
+    if (name === "analytics") window.StaffStats.analytics($("anBox"), owner());
     if (name === "activity") window.StaffMore.activity();
     if (name === "staff") loadStaff();
     scrollTo(0, 0);
@@ -153,70 +154,41 @@
     return out.length ? '<p class="ui-lab">Needs you</p><div class="ui-glass nd">' + out.join("") + "</div>" : "";
   }
   function loadNeeds() {
-    var paint = function () { var b = $("tnNeeds"); if (b) b.innerHTML = needsBox(); };
+    var paint = function () {
+      var b = $("tnNeeds"); if (b) b.innerHTML = needsBox();
+      var o = owner();
+      if ($("tnMoney")) { $("tnMoney").innerHTML = window.StaffStats.money(o); $("tnTop").innerHTML = window.StaffStats.top(o); homeList(); }
+      if (!$("p-analytics").hidden) window.StaffStats.analytics($("anBox"), o);
+    };
     req(BASE + "owner").then(function (d) { needs = (d.today && d.today.counts) || null; window.StaffMore.setOwner(d); paint(); }).catch(function () {});
     window.StaffShows.count().then(function (n) { promoWaiting = n; if (!needs) needs = {}; paint(); }).catch(function () {});
   }
-  function tonight(slug, skip) {
-    var el = $("tonight"), up = soon();
-    if (!up.length) {
-      tn = null;
-      el.innerHTML = '<div id="tnNeeds">' + needsBox() + '</div><p class="ui-k">No shows coming up</p><h1 class="ui-title">Staff</h1>' +
-        '<button type="button" class="ui-go" data-go="add">Add a show</button>';
-      return;
-    }
-    var e = up.filter(function (x) { return x.slug === slug; })[0] || up[0]; tn = e.slug;
-    var opts = up.map(function (x) {
-      return '<option value="' + esc(x.slug) + '"' + (x.slug === tn ? " selected" : "") + ">" + esc(x.name) + " · " + esc(S.fmtDate(x.starts_at)) + "</option>";
-    }).join("") + '<option value="__all">All shows</option><option value="__add">Add a show</option>';
-    var meta = [S.fmtDate(e.starts_at), e.venue, e.city].filter(Boolean).join(" · ");
-    el.innerHTML = '<div id="tnNeeds">' + needsBox() + '</div><div style="position:relative;padding-top:18px"><p class="ui-k" id="tnKick">' + esc(inDays(e.starts_at)) + "</p>" +
-      '<h1 class="ui-title" id="tnName" style="overflow-wrap:normal;word-break:normal;hyphens:none;margin-top:6px">' + esc(e.name) + "</h1>" +
-      '<p class="ui-meta">' + esc(meta) + "</p>" +
-      '<p class="ui-k" style="color:var(--hot);margin-top:8px">' + (up.length > 1 ? "Switch show (" + up.length + " coming up) ▾" : "Shows ▾") + "</p>" +
-      '<select id="tnSel" aria-label="Pick a show" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px">' + opts + "</select></div>" +
-      '<div class="tn-body"><p class="ui-note">Loading...</p></div>';
-    fitName();
-    call("show&e=" + encodeURIComponent(tn)).then(function (d) {
-      if (tn !== e.slug) return;
-      if (!d.ticketed && (!slug || skip) && (skip || 0) < 3 && up.indexOf(e) < up.length - 1) { tonight(up[up.indexOf(e) + 1].slug, (skip || 0) + 1); return; }
-      if (!d.ticketed) {
-        el.querySelector(".tn-body").innerHTML = '<p class="ui-note">No tickets on this one. It shows on the members page.</p><p class="ui-lab">This show</p>' +
-          '<div class="ui-glass">' + row("page", "The Page", "Details, address and page music") + "</div>";
-        return;
-      }
-      return Promise.all([doorGet(tn, "sales"), doorGet(tn, "guests").catch(function () { return { guests: [] }; })]).then(function (r) {
-        if (tn !== e.slug) return;
-        var s = r[0], g = r[1].guests || [];
-        var sold = s.by_type.reduce(function (a, t) { return a + t.sold; }, 0), comps = s.by_type.reduce(function (a, t) { return a + t.comps; }, 0);
-        var mid = new Date(); mid.setHours(0, 0, 0, 0);
-        var todayRows = s.recent.filter(function (o) { return new Date(o.paid_at) >= mid; });
-        var today = todayRows.reduce(function (a, o) { return a + (o.qty || 1); }, 0) + (todayRows.length === s.recent.length && s.recent.length >= 50 ? "+" : "");
-        var nights = (d.nights || []).map(function (n) {
-          var have = g.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label; }); });
-          var inn = have.filter(function (x) { return x.nights.some(function (y) { return y.label === n.label && y.in; }); }).length;
-          return '<div class="ui-meter"><b>' + esc(String(n.label).split(" ")[0].slice(0, 3)) + '</b><span><i style="width:' + (have.length ? Math.round(100 * inn / have.length) : 0) + '%"></i></span><em>' + inn + " of " + have.length + " in</em></div>";
-        }).join("");
-        var feed = s.recent.slice(0, 3).map(function (o) {
-          return '<div class="ui-row"><span><b>' + esc(o.name || "Someone") + "</b><small>" + o.qty + (o.qty === 1 ? " ticket" : " tickets") + (o.promo ? " · code " + esc(o.promo) : "") + "</small></span><span><b>" + usd(o.total_cents) + "</b><small>" + esc(ago(o.paid_at)) + "</small></span></div>";
-        }).join("");
-        $("tnKick").innerHTML = '<span class="ui-live' + (s.sales_open ? "" : " off") + '">' + (s.sales_open ? "On sale" : "Sales off") + "</span> · " + esc(inDays(e.starts_at));
-        el.querySelector(".tn-body").innerHTML =
-          '<div class="ui-nums" style="gap:0;justify-content:space-between;margin-top:18px">' +
-          [[num(sold), "Sold"], [usd(s.gross_cents), "Gross"], [num(comps), "Guest list"], [today, "Today"]].map(function (x) {
-            return '<div style="flex:1;min-width:0"><b style="font-size:clamp(22px,6.4vw,34px)">' + x[0] + "</b><span>" + x[1] + "</span></div>";
-          }).join("") + "</div>" +
-          nights +
-          '<div class="pair"><button type="button" class="ui-go" data-go="guest">Add a guest</button><button type="button" class="ui-go alt" data-go="artist-add">Add an artist</button></div>' +
-          '<nav class="ui-alt"><button type="button" data-go="find">Find someone</button>' +
-          '<button type="button" data-go="sales-toggle" data-open="' + (s.sales_open ? "1" : "0") + '">' + (s.sales_open ? "Turn sales off" : "Turn sales on") + "</button>" +
-          (d.event.page_url ? '<a href="' + esc(d.event.page_url) + '" target="_blank" rel="noopener">Ticket page ↗</a>' : "") + "</nav>" +
-          '<p class="ui-lab">Just sold</p><div class="ui-glass">' + (feed || '<div class="ui-row"><span><small>No orders yet.</small></span></div>') +
-          row("sales", "All sales", "Ticket types, tiers, every order") + "</div>" +
-          '<p class="ui-lab">This show</p><div class="ui-glass">' + row("guests", "Door List", num(g.length) + " names. Search, resend, remove.") +
-          row("artists", "Artists", "Passes, their guests and who's selling") + row("page", "The Page", "Lineup, flyers, music, details") + "</div>";
-      });
-    }).catch(function (err) { if (tn === e.slug) el.querySelector(".tn-body").innerHTML = '<p class="ui-note">' + esc(err.message) + "</p>"; });
+  // Home: what needs a person, our money, the top shows, then every show with a search. Nothing opens until you pick a show.
+  function owner() { return window.StaffMore.owner ? window.StaffMore.owner() : null; }
+  function tonight() {
+    var el = $("tonight"), o = owner(); tn = null;
+    el.innerHTML = '<div id="tnNeeds">' + needsBox() + '</div><div id="tnMoney">' + window.StaffStats.money(o) + "</div>" +
+      '<nav class="ui-alt"><a href="#analytics">All analytics</a><button type="button" data-go="add">Add a show</button></nav>' +
+      '<div id="tnTop">' + window.StaffStats.top(o) + "</div>" +
+      '<p class="ui-lab">All shows</p><input type="search" id="tnQ" class="ui-field" placeholder="Search shows by name or city" autocomplete="off" aria-label="Search shows">' +
+      '<div class="ui-glass tn-list" id="tnList"></div>';
+    homeList();
+  }
+  function homeList() {
+    var box = $("tnList"); if (!box) return;
+    var q = ($("tnQ").value || "").trim().toLowerCase(), now = Date.now(), o = owner(), by = {};
+    ((o && o.shows) || []).forEach(function (x) { by[x.slug] = x; });
+    var ends = function (e) { return new Date(e.ends_at || e.starts_at || 0).getTime(); };
+    var all = (data.events || []).filter(function (e) { return !q || [e.name, e.city, e.venue, e.slug].join(" ").toLowerCase().indexOf(q) >= 0; });
+    var up = all.filter(function (e) { return e.starts_at && ends(e) > now; }).sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); });
+    var past = all.filter(function (e) { return up.indexOf(e) < 0; }).sort(function (a, b) { return ends(b) - ends(a); });
+    var line = function (e, soonOne) {
+      var x = by[e.slug], when = e.starts_at ? (soonOne ? "Coming up " + inDays(e.starts_at) : S.fmtDate(e.starts_at)) : "No date";
+      return '<button type="button" data-open="' + esc(e.slug) + '"' + (e.is_active === false ? ' class="off"' : "") + "><span><b>" + esc(e.name) + "</b><small>" + esc([when, e.city].filter(Boolean).join(" · ")) + "</small></span>" +
+        (x && (x.tickets || x.fees) ? '<span class="st-r"><b>' + window.StaffStats.usd(x.fees) + "</b><small>" + num(x.tickets) + (x.tickets === 1 ? " ticket" : " tickets") + "</small></span>" : '<i aria-hidden="true">→</i>') + "</button>";
+    };
+    box.innerHTML = up.map(function (e) { return line(e, true); }).join("") + past.map(function (e) { return line(e, false); }).join("") ||
+      '<div class="ui-row"><span><small>' + (q ? "No show matches that." : "No shows yet.") + "</small></span></div>";
   }
   function fitName(id) {
     var h = $(id || "tnName"); if (!h || !h.offsetParent) return;
@@ -231,14 +203,10 @@
     probe.remove();
   }
   addEventListener("resize", function () { fitName(); fitName("rqTitle"); });
-  $("tonight").addEventListener("change", function (ev) {
-    if (ev.target.id !== "tnSel") return;
-    var v = ev.target.value;
-    if (v === "__all" || v === "__add") { ev.target.value = tn; var b = document.createElement("button"); b.setAttribute("data-go", v === "__add" ? "add" : "all"); $("tonight").appendChild(b); b.click(); b.remove(); return; }
-    tonight(v);
-  });
+  $("anBox").addEventListener("click", function (ev) { var op = ev.target.closest("[data-open]"); if (op) { from = "tonight"; nav("#show/" + op.getAttribute("data-open")); } });
+  $("tonight").addEventListener("input", function (ev) { if (ev.target.id === "tnQ") homeList(); });
   $("tonight").addEventListener("click", function (ev) {
-    var t = ev.target.closest("[data-tn]"); if (t) { tonight(t.getAttribute("data-tn")); return; }
+    var op = ev.target.closest("[data-open]"); if (op) { from = "tonight"; nav("#show/" + op.getAttribute("data-open")); return; }
     var nd = ev.target.closest("[data-need]");
     if (nd) {
       var box = nd.nextElementSibling; box.hidden = !box.hidden; nd.querySelector("i").textContent = box.hidden ? "▾" : "▴";
@@ -427,8 +395,11 @@
     return door("sales").then(function (d) {
       lastSales = d;
       var sold = d.by_type.reduce(function (s, t) { return s + t.sold; }, 0), comps = d.by_type.reduce(function (s, t) { return s + t.comps; }, 0);
-      $("sstats").innerHTML = '<div class="ui-stat"><b>' + usd(d.gross_cents) + "</b><span>gross</span></div>" +
-        '<div class="ui-nums"><div><b>' + num(sold) + "</b><span>Tickets sold</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + num(d.orders) + "</b><span>Orders</span></div></div>" +
+      // Lead with what Subduction earns on this show. The show's own gross sits underneath.
+      var ox = ((owner() || {}).shows || []).filter(function (x) { return x.slug === cur.event.slug; })[0];
+      $("sstats").innerHTML = (ox ? '<div class="ui-stat"><b>' + window.StaffStats.usd(ox.fees) + "</b><span>our fees</span></div>" : '<div class="ui-stat"><b>' + num(sold) + "</b><span>sold</span></div>") +
+        '<div class="ui-nums"><div><b>' + num(sold) + "</b><span>Tickets sold</span></div><div><b>" + num(comps) + "</b><span>Guest list</span></div><div><b>" + usd(d.gross_cents) + "</b><span>Show gross</span></div></div>" +
+        (ox && !ox.fees && sold ? '<p class="ui-note">No Subduction fee on this show. It sells through its original Stripe account.</p>' : "") +
         (d.refunded ? '<p class="ui-note">' + num(d.refunded) + (d.refunded === 1 ? " order was refunded. It isn't counted above." : " orders were refunded. They aren't counted above.") + "</p>" : "");
       wrapUp(sold, comps);
       $("stypes").innerHTML = d.by_type.filter(function (t) { return t.tiers.length && (!/test/i.test(t.name) || t.sold); }).map(function (t) {

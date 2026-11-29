@@ -17,8 +17,8 @@
 
   // ================= Needs you: the items behind each count, with what you'd do about them =================
   var DRAFTS = {
-    pitch: function (r) { return { subject: "Your next show on Subduction", body: "Hey " + first(r) + ",\n\nThanks for trying the test ticket. If you have a show coming up, I'll set up the page with you.\n\nBuyers pay a flat $1.50 per ticket and the money goes straight to your Stripe.\n\nReply with a date and I'll get it moving." }; },
-    nudge_stripe: function (r) { return { subject: "Connect Stripe so ticket money comes to you", body: "Hey " + first(r) + ",\n\nYour Subduction account is set up. One step left: connect your Stripe so ticket money goes straight to you. It takes about five minutes.\n\nOpen your dashboard here: " + SITE + "/promoter.html\n\nAny trouble, reply to this email." }; },
+    pitch: function (r) { return { subject: "Your next show on Subduction", body: "Hey " + first(r) + ",\n\nThanks for trying the test ticket. If you have a show coming up, I'll set up the page with you.\n\nBuyers pay a flat $1.50 per ticket and the money goes straight to your Stripe.\n\nReply with a date and I'll get it moving, or tap below to see how it works." }; },
+    nudge_stripe: function (r) { return { subject: "Connect Stripe so ticket money comes to you", body: "Hey " + first(r) + ",\n\nYour Subduction account is set up. One step left: connect your Stripe so ticket money goes straight to you. It takes about five minutes.\n\nTap Connect Stripe below to open your dashboard. Any trouble, reply to this email." }; },
     invite: function (r) { return { subject: "You're off the Subduction waitlist", body: "Hey " + first(r) + ",\n\nThanks for joining the artist waitlist. I'd like to get you set up.\n\nReply with your best links (SoundCloud, Instagram, upcoming shows) and I'll take it from there." }; },
     custom: function (r) { return { subject: "", body: "Hey " + first(r) + ",\n\n" }; }
   };
@@ -212,5 +212,5 @@
   document.addEventListener("input", function (e) { if (e.target.id === "actq") drawAct(); });
 
   window.StaffMore = { need: need, email: email, activity: activity,
-    setShows: function (list) { shows = list || []; }, preset: function (slug) { preset = slug; }, setOwner: function (d) { ownerData = d; }, onPass: function (fn) { onPass = fn; } };
+    setShows: function (list) { shows = list || []; }, preset: function (slug) { preset = slug; }, setOwner: function (d) { ownerData = d; }, owner: function () { return ownerData; }, onPass: function (fn) { onPass = fn; } };
 })();
