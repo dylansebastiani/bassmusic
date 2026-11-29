@@ -371,3 +371,60 @@ body.ui.ah .ah-edit .pz-fit{font:500 17px/1.25 var(--ui)!important;text-transfor
 body.ui.ah .ah-edit .pz-fit{text-align:left}
 body.ah #tabs>*,body.ph #tabs>*{text-shadow:0 1px 10px rgba(0,0,0,.8)}
 body.ah #tabs>*:not([aria-selected=true]),body.ph #tabs>*:not([aria-selected=true]){color:#d9d3cf}
+/* ---------- Fan tab, 3D look: laser art behind the flyer, the whole flyer in a cut frame, big countdown, wide on desktop ---------- */
+body.fn #hi{margin-top:18px}
+/* no show coming up: art across the top, fading to black, words under it */
+.fn-hero{position:relative;width:100vw;margin:18px 0 0 calc(50% - 50vw);height:clamp(200px,34vh,360px);overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,#000 0,#000 55%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0,#000 55%,transparent 100%)}
+.fn-hero img{display:block;width:100%;height:100%;object-fit:cover}
+body.fn .fan-none{padding-top:0;margin-top:-34px;position:relative}
+body.fn .fan-none .ui-title{font-size:clamp(52px,17vw,96px)}
+body.fn .fan-none .ui-go{margin-top:22px}
+/* next show: the art sits behind, the flyer is shown whole */
+body.ui #fanShows .fx-next{position:relative;padding-top:6px}
+body.ui #fanShows .fx-next::before{content:"";position:absolute;z-index:0;top:-30px;left:calc(50% - 50vw);width:100vw;height:min(460px,70vw + 120px);
+  background:url(/assets/art/fans-burst-2x.webp) center/cover no-repeat;opacity:.5;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 55%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 22%,#000 55%,transparent 100%)}
+body.ui #fanShows .fx-art{position:relative;z-index:1;width:min(76vw,340px);margin:0 auto;background:#151515;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+body.ui #fanShows .fx-art::after{display:none}
+body.ui #fanShows .fx-art img{max-height:none;width:100%;height:auto;object-fit:contain}
+body.ui #fanShows .fx-art.fx-blank{aspect-ratio:4/5;background:#151515 url(/assets/art/fans-burst.webp) center/cover no-repeat}
+body.ui #fanShows .fx-body{margin-top:26px;z-index:1}
+body.ui #fanShows .fx-kick{color:var(--hot)}
+body.ui #fanShows .fx-name{font-size:clamp(48px,16vw,92px);overflow-wrap:anywhere}
+body.ui #fanShows .fx-count{margin:22px 0 6px}
+body.ui #fanShows .fx-count b{font-size:92px}
+body.ui #fanShows .fx-later img,body.ui #fanShows .fx-stub img,body.ui #fanShows .fx-later .fx-blank,body.ui #fanShows .fx-stub .fx-blank{width:72px;height:90px;object-fit:cover;background-size:cover;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+body.ui #fanShows .fx-later,body.ui #fanShows .fx-stub{grid-template-columns:72px 1fr}
+body.ui #fanShows.past-only{margin-top:0}body.ui #fanShows.past-only .fx-h:first-child{margin-top:44px}
+/* your music: one wide panel with the art across it */
+.fn-music{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;min-height:150px;padding:18px 20px;overflow:hidden;text-align:left;text-decoration:none;color:var(--fg);background:#151515;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.fn-music img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.75;transition:opacity .2s}
+.fn-music::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1) 0,rgba(0,0,0,.82) 78%)}
+.fn-music:hover img{opacity:1}
+.fn-music span,.fn-music i{position:relative;z-index:1}
+.fn-music b{display:block;font:500 22px/1.2 var(--ui);letter-spacing:-.015em}
+.fn-music small{display:block;font:400 14px/1.4 var(--ui);color:#cfc9c5;margin-top:3px}
+.fn-music i{font:500 15px var(--ui);font-style:normal;color:var(--hot);white-space:nowrap}
+/* desktop: a wide page. Flyer on the left, countdown and tickets on the right, lists in two columns */
+@media (min-width:900px){
+  body.fn .wrap.me{max-width:1040px}
+  body.fn #panes>.ui-sec:not(#fanShows){max-width:560px;margin-left:auto;margin-right:auto}
+  .fn-hero{height:clamp(300px,46vh,460px)}
+  body.fn .fan-none{margin-top:-70px}
+  body.fn .fan-none .ui-title{font-size:110px}
+  body.fn .fan-none .ui-go{max-width:400px;margin-left:auto;margin-right:auto}
+  body.ui #fanShows .fx-next{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:64px;align-items:center;padding-top:20px}
+  body.ui #fanShows .fx-next::before{height:560px;top:-60px;background-image:url(/assets/art/fans-burst-2x.webp)}
+  body.ui #fanShows .fx-art{width:100%}
+  body.ui #fanShows .fx-body{margin-top:0}
+  body.ui #fanShows .fx-name{font-size:clamp(72px,7.4vw,112px)}
+  body.ui #fanShows .fx-count b{font-size:120px}
+  body.ui #fanShows .fx-tix,body.ui #fanShows .fx-next .fx-tools{max-width:440px;margin-left:auto;margin-right:auto}
+  body.ui #fanShows .fx-later{max-width:560px;margin-left:auto;margin-right:auto}
+  body.ui #fanShows .fx-stubs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  body.ui #fanShows .fx-stubs .fx-stub{margin:0}
+}

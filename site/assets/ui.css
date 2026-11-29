@@ -11,7 +11,7 @@
   --cut:14px;--cut-lg:18px;--cut-sm:8px;
   --glass:#151515;--glass-line:#2A2627;--glass-fill:#1C1C1C}
 .ui{font-family:var(--ui);color:var(--fg);text-align:center;-webkit-font-smoothing:antialiased}
-body.ui{background:radial-gradient(120% 50% at 85% 30%,rgba(255,90,40,.12),transparent 60%),radial-gradient(90% 40% at 0% 80%,rgba(120,60,220,.11),transparent 60%),#000;background-attachment:fixed}
+body.ui{background:#000}
 
 /* cut corners, three sizes */
 .ui-cut{clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
