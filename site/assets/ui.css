@@ -82,9 +82,11 @@ body.ui{background:radial-gradient(120% 50% at 85% 30%,rgba(255,90,40,.12),trans
 .ui-glass i{font:300 22px var(--ui);font-style:normal;color:var(--chrome);flex:none}
 .ui-glass>a:hover b,.ui-glass>button:hover b{color:var(--hot)}
 .ui-glass .warn b{color:var(--hot)}
-.ui-glass .ui-sm{flex:none;background:var(--glass-fill);border:0;color:var(--chrome);font:500 13px var(--ui);padding:9px 12px;cursor:pointer;
+.ui .ui-sm{flex:none;display:inline-block;text-decoration:none;text-transform:none;letter-spacing:0;background:var(--glass-fill);border:0;color:var(--chrome);font:500 13px var(--ui);padding:9px 12px;cursor:pointer;
   clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
-.ui-glass .ui-sm:hover{color:var(--fg)}
+.ui .ui-sm:hover{color:var(--fg)}
+.ui .ui-sm.danger{color:#ff6b5e}.ui .ui-sm.danger:hover{color:#ff8f85}
+.ui .ui-sm:disabled{opacity:.5;cursor:default}
 
 /* choices (pick one): small cut blocks, the chosen one bright */
 .ui-choice{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
