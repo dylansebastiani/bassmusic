@@ -105,7 +105,7 @@
   // ---------- sign in ----------
   function signin() {
     app.innerHTML = top() + '<div class=start><div class=sart aria-hidden=true><picture><source media="(max-width:799px)" srcset="assets/art-pricing-m.webp"><img src="assets/art-pricing.webp" width="1600" height="893" alt="" decoding="async"></picture></div>' +
-      "<div class=shead><p class=skick>Ticketing for bass shows</p><h1>Sell <em>out.</em></h1>" +
+      "<div class=shead><h1>Sell <em>out.</em></h1>" +
       "<p class=pitch>Send your flyer and prices. We build your ticket page. Usually live within a day.</p></div>" +
       "<p class=feeline id=feeline><b>$1.50 a ticket, paid by the buyer</b><span>You keep your full ticket price. Plus card processing. <a href=fees.html>See every fee</a></span></p>" +
       '<form id=f1 novalidate><label for=em class=sr>Email</label><input type=email id=em placeholder="you@email.com" autocomplete=email inputmode=email autocapitalize=off>' +
