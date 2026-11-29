@@ -49,6 +49,7 @@
       (s.note && s.status === "rejected" ? '<p class="sh-note">Your note: ' + esc(s.note) + "</p>" : "") +
       '<div class="sh-haves">' + have(s.nights.length, s.nights.length > 1 ? s.nights.length + " nights" : "Date and time") + have(s.tickets.length, "Tickets") +
       have(s.kit.flyer, "Flyer") + have(s.published, "Page published") + have(s.promoter.paid_ready, "Stripe connected") + "</div>" +
+      ((s.kit.music_links || []).length ? '<p class="ui-meta">Track links to load: ' + s.kit.music_links.map(function (u) { return /^https:\/\//.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(u.replace(/^https:\/\/(www\.)?/, "").slice(0, 40)) + "</a>" : ""; }).join(" · ") + "</p>" : "") +
       '<div class="sh-tix">' + tix + "</div>" + acts +
       '<form class="sh-back" hidden><label class="ui-fl">What needs to change. The promoter gets this by email.<textarea class="ui-field" maxlength="1000" rows="3" placeholder="The flyer is low quality. Send a bigger one."></textarea></label>' +
       '<button type="submit" class="ui-go">Send it back</button></form>' +

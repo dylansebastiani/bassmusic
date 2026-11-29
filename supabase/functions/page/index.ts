@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
         promoter: { name: co.name, email: co.contact_email || "", paid_ready: !!co.stripe_charges_enabled },
         nights: (nights || []).filter((n) => n.event_id === e.id).map((n) => n.label),
         tickets: ts.map((t) => ({ name: t.name, on_sale: t.on_sale, tiers: (t.tiers || []).map((r: any) => ({ name: r.name, price_cents: r.price_cents, qty: r.qty })) })),
-        kit: { flyer: !!(kit.flyers || []).some(Boolean) || !!kit.hero, links: !!kit.links } };
+        kit: { flyer: !!(kit.flyers || []).some(Boolean) || !!kit.hero, links: !!kit.links, music_links: Array.isArray(kit.music_links) ? kit.music_links.slice(0, 10) : [] } };
     }).sort((x, y) => (order[x.status] ?? 9) - (order[y.status] ?? 9)) });
   }
 
