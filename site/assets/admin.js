@@ -141,14 +141,12 @@
       return '<button type="button" role="tab" data-tn="' + esc(x.slug) + '" aria-selected="' + (x.slug === tn) + '">' + esc(x.name) + (x.slug === tn ? "" : " · " + esc(S.fmtDate(x.starts_at))) + "</button>";
     }).join("") + '<button type="button" data-go="add">Add a show</button></nav>';
     var meta = [e.venue, e.city].filter(Boolean).join(" · ");
-    el.innerHTML = '<div class="ui-hero short" id="tnArt"><div class="ui-over">' + sw +
+    el.innerHTML = '<div class="ui-hero short" id="tnArt" style="background-image:url(assets/art/smoke-green-tall.webp)"><div class="ui-over">' + sw +
       '<p class="ui-k" id="tnKick">' + esc(fmt(e.starts_at)) + " · " + inDays(e.starts_at) + '</p><h1 class="ui-title">' + esc(e.name) + "</h1>" +
       (meta ? '<p class="ui-meta">' + esc(meta) + "</p>" : "") + '</div></div><div class="tn-body"><p class="ui-note">Loading...</p></div><div id="tnNeeds">' + needsBox() + "</div>" + sections();
     call("show&e=" + encodeURIComponent(tn)).then(function (d) {
       if (tn !== e.slug) return;
       if (!d.ticketed && (!slug || skip) && (skip || 0) < 3 && up.indexOf(e) < up.length - 1) { tonight(up[up.indexOf(e) + 1].slug, (skip || 0) + 1); return; }
-      var art = ((d.nights || []).map(function (n) { return n.flyer_url; }).filter(Boolean)[0]) || d.event.share_url || d.share_default;
-      if (art) $("tnArt").style.backgroundImage = "url('" + String(art).replace(/['"\\()]/g, encodeURIComponent) + "')";
       if (!d.ticketed) {
         el.querySelector(".tn-body").innerHTML = '<p class="ui-note">No tickets on this one. It shows on the members page.</p><p class="ui-lab">This show</p>' +
           '<div class="ui-glass">' + row("page", "The page", "Details, address and page music") + "</div>";
