@@ -133,3 +133,13 @@ Do not change its event content, checkout, ticket emails, artist passes, door, o
 - Using T.O.F.T.U. colors or art in Subduction brand UI
 
 Dylan will add more likes and dislikes here.
+
+## 3D look (Nov 29 2026)
+Dylan picked this after the poster look still felt blocky ("that's smacking"). Every screen (fan, artist, promoter, staff) uses ONE stylesheet: `site/assets/ui.css`. Link it and put `class="ui"` on `<body>`. Don't write page-only visual styles; if a piece is missing, add it to ui.css so every page gets it.
+1. Anton is for the brand wordmark and one hero title per screen (`.ui-title`). Everything else is Geist (`--ui`, self-hosted, weights 300/400/500), mixed case.
+2. Center the composition. Text inside list rows stays left aligned.
+3. One solid green button per view (`.ui-go`) with angled cut corners. No pills, no rounded corners, no glow, no gradients on buttons.
+4. Big numbers are Geist 300 (`.ui-stat`, `.ui-nums`), never Anton.
+5. Related links sit together in one glass panel (`.ui-glass`) with cut corners and thin lines between rows, never as separate boxes.
+6. Secondary actions are plain centered words (`.ui-alt`). Tabs and filters are plain words with a line under the chosen one (`.ui-tabs`). Pick-one options are small cut blocks (`.ui-choice`). Fields are glass wells (`.ui-field`).
+7. Top bar is always brand on the left, plain words on the right (`.ui-bar`). Footer is plain words and the dim wordmark (`.ui-foot`).

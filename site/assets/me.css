@@ -1,10 +1,6 @@
 /* My account: one home for fans, artists and promoters */
 .me .lead{margin:10px 0 18px}
 .me .msg{min-height:1.4em;margin-top:10px;color:var(--mute)}
-.mtabs{display:flex;gap:22px;flex-wrap:wrap;margin:18px 0 14px}
-.mtabs button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);padding:0 0 3px;font:400 20px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
-.mtabs button[aria-selected=true]{color:var(--fg);border-bottom-color:var(--fg)}
-.mtabs button:hover{color:var(--fg)}
 .mcard{border:1px solid var(--line);padding:14px;margin-bottom:12px}
 .mcard h3{font-size:18px;margin:0 0 4px}
 .mcard .sub{color:var(--mute);font-size:14px;margin-bottom:10px}
@@ -263,3 +259,115 @@ body.si .me .top{position:absolute;top:0;left:0;right:0;z-index:6}
 /* wide screens: keep the art sharp at its own size, centered on black */
 .si-hero{background:#000}
 @media (min-width:700px){.si-hero .art{width:auto;max-width:100%;margin:0 auto;-webkit-mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent);mask-image:linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent)}.ah-hero:not([style]){background-size:auto 100%}}
+/* Promoter home, 3D look (shared pieces in ui.css): the next show fills the first screen, bar and tabs on the art. */
+body.ph .me{position:relative}
+body.ph #hi,body.ph #who{display:none}
+body.ph .me .top{position:absolute;top:0;left:0;right:0;z-index:6}
+body.ph #tabs{position:absolute;top:58px;left:0;right:0;z-index:6;margin:0}
+.ph-hero{margin-top:calc(-1 * max(18px,env(safe-area-inset-top,0px)))}
+.ph-save .save{text-align:center}.ph-save .save b{color:var(--fg);font-weight:500}
+.ph-stripe{margin:28px auto 0;font-size:13px}
+.ph-empty{padding:40px 0 10px}.ph-empty .ui-title{font-size:clamp(52px,17vw,96px)}
+/* Until the fan and artist tabs move to ui.css, keep their old left alignment. */
+#panes>.mcard,#panes>.pform,#panes>.crewh{text-align:left}
+/* Header on tabs without a hero: centered, Anton name, plain email */
+body.ui #hi{text-align:center;margin-top:22px;font:500 26px/1.15 var(--ui);letter-spacing:-.015em;text-transform:none}
+body.ui #hi em{font-style:normal}
+body.ui #who{text-align:center;font:400 14px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute);margin-top:6px}
+body.ui #tabs{margin-top:22px}
+body.ah #tabs{top:58px}
+.fan-none{padding-top:34px}
+/* Fan shows (assets/fan.js) on /me in the 3D look. collection.html keeps fan.css as it is. */
+body.ui #fanShows{margin-top:30px;text-align:center}
+body.ui #fanShows .fx-next{border:0;background:none}
+body.ui #fanShows .fx-art{border:0;width:100vw;margin-left:calc(50% - 50vw);position:relative}
+body.ui #fanShows .fx-art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(180deg,transparent,#000)}
+body.ui #fanShows .fx-art img{max-height:66vh}
+body.ui #fanShows .fx-body{padding:0;margin-top:-30px;position:relative;z-index:2}
+body.ui #fanShows .fx-kick,body.ui #fanShows .fx-h,body.ui #fanShows .fx-was{font:500 15px/1.4 var(--ui);letter-spacing:0;text-transform:none;color:#e6e1dd}
+body.ui #fanShows .fx-h{font-size:13px;color:var(--mute);margin:52px 0 12px}
+body.ui #fanShows .fx-name{font-size:clamp(52px,18vw,96px);line-height:.9;margin:10px 0 0}
+body.ui #fanShows .fx-count{justify-content:center;align-items:flex-end;gap:14px;margin:30px 0 8px}
+body.ui #fanShows .fx-count b{font:300 76px/.86 var(--ui);letter-spacing:-.045em;color:var(--fg);text-transform:none}
+body.ui #fanShows .fx-count span{font:400 16px/1.3 var(--ui);letter-spacing:0;text-transform:none;color:var(--chrome);padding-bottom:8px}
+body.ui #fanShows .fx-when{font:500 15px/1.4 var(--ui);color:var(--chrome)}
+body.ui #fanShows .fx-tag{font:400 15px/1.5 var(--ui);color:var(--mute)}
+body.ui #fanShows .fx-tix{margin-top:28px}
+body.ui #fanShows .fx-open{justify-content:center;gap:10px;padding:19px 16px;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+body.ui #fanShows .fx-open span{font:400 15px var(--ui)}
+body.ui #fanShows .fx-open i{font:400 13px var(--ui);letter-spacing:0;opacity:.7}
+body.ui #fanShows .fx-open b{font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none}
+body.ui #fanShows .fx-open.ghost{background:var(--glass-fill);color:var(--fg);border:0}
+body.ui #fanShows .fx-tools{display:flex;justify-content:center;gap:28px;margin-top:18px}
+body.ui #fanShows .fx-tools button{border:0;padding:0;background:none;font:500 15px var(--ui);letter-spacing:0;text-transform:none;color:var(--chrome)}
+body.ui #fanShows .fx-tools button:hover{background:none;color:var(--hot)}
+body.ui #fanShows .fx-later,body.ui #fanShows .fx-stub{grid-template-columns:64px 1fr;gap:16px;align-items:center;border:0;margin:0 0 10px;padding:16px;text-align:left;background:var(--glass);
+  clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+body.ui #fanShows .fx-later img,body.ui #fanShows .fx-stub img,body.ui #fanShows .fx-later .fx-blank,body.ui #fanShows .fx-stub .fx-blank{width:64px;height:64px;border:0}
+body.ui #fanShows .fx-later h3,body.ui #fanShows .fx-stub h3{font:500 17px/1.25 var(--ui);text-transform:none}
+body.ui #fanShows .fx-later .fx-when,body.ui #fanShows .fx-stub .fx-when{font:400 14px/1.4 var(--ui);color:var(--mute)}
+body.ui #fanShows .fx-later .fx-tools{justify-content:flex-start;gap:20px;margin-top:8px}
+body.ui #fanShows .fx-later .fx-tools button{font-size:14px}
+body.ui #fanShows .fx-stub::before,body.ui #fanShows .fx-stub::after{display:none}
+body.ui #fanShows .fx-stub>div{border:0;padding:0;min-height:0}
+body.ui #fanShows .fx-stub .fx-was{font-size:13px;color:var(--mute);margin:0 0 2px}
+body.ui #fanShows .fx-more{border:0;font:500 15px var(--ui);letter-spacing:0;text-transform:none;color:var(--chrome);text-align:center}
+/* Sign-in in the 3D look: art up top, Anton headline centered, one glass field, one green cut button */
+body.ui #signin{text-align:center}
+body.ui #signin .si-hero .pz-over{text-align:center}
+body.ui #signin .pz-tag{font:500 15px/1.4 var(--ui);letter-spacing:0;text-transform:none;color:#e6e1dd}
+body.ui .si-h{font-size:clamp(64px,21vw,110px);line-height:.9}
+body.ui .si-h em{color:var(--fg)}
+body.ui #signin .lead{font:400 15px/1.5 var(--ui);color:var(--mute);margin:18px auto 6px;max-width:36ch}
+body.ui #signin .unit{gap:14px;margin-top:22px}
+body.ui #signin .unit input{background:var(--glass-fill);border:0;padding:17px 18px;font:400 17px/1.3 var(--ui);text-align:left;clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+body.ui #signin .unit input:focus{background:rgba(244,241,238,.1)}
+body.ui #signin .unit .btn{font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;padding:19px 16px;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+body.ui #signin .codef label{font:500 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+body.ui #signin #ccode{font-family:var(--ui);letter-spacing:.3em;text-align:center}
+body.ui #signin .msg,body.ui #msg{font-family:var(--ui)}
+body.ui #fanShows .fx-later .fx-open{display:inline-flex;margin-top:10px;padding:10px 14px;background:var(--glass-fill);color:var(--fg);clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+body.ui #fanShows .fx-later .fx-open b{font-size:14px}body.ui #fanShows .fx-later .fx-open:hover{background:#fff;color:#000}
+/* Artist home in the 3D look: the name is the one Anton title, everything else Geist and centered. */
+body.ui.ah .ah-hero .pz-over{text-align:center}
+body.ui.ah .ah-hero .pz-over [data-fit]{display:flex;flex-direction:column;align-items:center}
+body.ui.ah .ah-name .hot{color:var(--fg)}
+body.ui.ah .pz-tag{font:500 15px/1.4 var(--ui);letter-spacing:0;text-transform:none;color:#e6e1dd}
+body.ui.ah .ah-act,body.ui.ah .ah-shows,body.ui.ah .ah-music,body.ui.ah .ah-fans{text-align:center}
+body.ui.ah .pz-label,body.ui.ah .arh h2{display:block;font:500 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+body.ui.ah .ah-shows,body.ui.ah .ah-music,body.ui.ah .ah-fans{margin-top:56px}
+body.ui.ah .pz-go{font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;padding:19px 16px;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+body.ui.ah .pz-words{justify-content:center;gap:10px 28px;margin-top:18px}
+body.ui.ah .pz-words a,body.ui.ah .pz-words button{border:0;padding:0;font:500 15px var(--ui);letter-spacing:0;text-transform:none;color:var(--chrome)}
+body.ui.ah .pz-words a:hover,body.ui.ah .pz-words button:hover{color:var(--hot)}
+body.ui.ah .pz-body{font:400 15px/1.5 var(--ui);color:var(--mute);margin-left:auto;margin-right:auto;max-width:36ch}
+body.ui.ah .pz-body a{color:var(--chrome)}
+body.ui.ah .pz-num{justify-content:center;align-items:flex-end;gap:14px}
+body.ui.ah .pz-num b{font:300 76px/.86 var(--ui);letter-spacing:-.045em}
+body.ui.ah .pz-num span{font:400 16px/1.3 var(--ui);text-transform:none;color:var(--chrome);padding-bottom:8px}
+body.ui.ah .pz-num span{display:flex;gap:.28em}
+/* show posters: date and name in Geist, the flyer carries the poster */
+body.ui.ah .ash>[data-fit] .pz-fit,body.ui.ah .ah-edit .pz-fit{text-align:center}
+body.ui.ah .ash>[data-fit]:first-child .pz-fit{font:300 40px/1 var(--ui)!important;letter-spacing:-.03em;text-transform:none;margin:0 auto;width:auto;white-space:normal}
+body.ui.ah .ash-n .pz-fit{font:500 26px/1.15 var(--ui)!important;letter-spacing:-.015em;text-transform:none;margin:0 auto;width:auto;white-space:normal}
+body.ui.ah .ash-n{margin-top:22px}
+body.ui.ah .ash-f.pic img{clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+body.ui.ah .ash-t{font-size:14px;color:var(--chrome);margin-top:8px}
+body.ui.ah .ash-s{margin-top:30px}
+body.ui.ah .ash+.ash{margin-top:64px}
+/* rails: shows near you and your music */
+body.ui.ah .arh{justify-content:center;gap:24px;margin:56px 0 12px}
+body.ui.ah .arh a{border:0;padding:0;font:500 15px var(--ui);letter-spacing:0;text-transform:none;color:var(--chrome)}
+body.ui.ah .anb,body.ui.ah .att{text-align:left}
+body.ui.ah .anb-f,body.ui.ah .att-c{clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+body.ui.ah .anb>b,body.ui.ah .att>b{font:500 17px/1.25 var(--ui);text-transform:none;margin:12px 0 2px}
+body.ui.ah .anb small{font:400 13px/1.3 var(--ui);letter-spacing:0;text-transform:none}
+body.ui.ah .att .pz-label{margin:0}
+body.ui.ah .att .pz-words{justify-content:flex-start;margin-top:10px}
+/* edit profile: one glass row */
+body.ui.ah .ah-edit{margin-top:56px;padding:18px 20px;text-align:left;background:var(--glass);clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+body.ui.ah .ah-edit .pz-label{color:var(--mute)}
+body.ui.ah .ah-edit .pz-fit{font:500 17px/1.25 var(--ui)!important;text-transform:none;width:auto}
+body.ui.ah .ah-edit .pz-fit{text-align:left}
+body.ah #tabs>*,body.ph #tabs>*{text-shadow:0 1px 10px rgba(0,0,0,.8)}
+body.ah #tabs>*:not([aria-selected=true]),body.ph #tabs>*:not([aria-selected=true]){color:#d9d3cf}
