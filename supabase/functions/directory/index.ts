@@ -23,7 +23,7 @@ import {
   cityPath, honeypotFilled, leadMail, listingPlace, normTicketUrl, publicCard, subductionCard,
 } from "./listing.mjs";
 import {
-  UNSUB_HEADER, NEUTRAL_SUBMIT, canonicalEmail, emailPattern, expiry, hashToken, linkCapReached, linkMail, mayMailLink, newLinkMail, newToken, ownerView, parseEvent,
+  UNSUB_HEADER, NEUTRAL_SUBMIT, canonicalEmail, emailPattern, expiry, hashToken, linkCapReached, linkMail, liveMail, ADDR_SLOT, mayMailLink, newLinkMail, newToken, ownerView, parseEvent,
   publicFlyerPath, readShow, redeemLink, reviewExtras, sessionFor, ticketSite,
 } from "./submit.mjs";
 import { PATH_RE, TOKEN_RE as ALERT_TOKEN_RE, alertMail, cityFrom, showKey, unsubHeaders, welcomeMail } from "./alerts.mjs";
@@ -178,7 +178,7 @@ function reviewView(row: Record<string, unknown>) {
 const REVIEW_COLS = "id,name,show_date,venue,venue_secret,secret_reveal_at,city,state,ticket_url,flyer_path,public_flyer_path,submitter_email,status,was_live,lineup,price,sounds,artist_socials,promoter_ig,age,source,updated_at";
 
 // Brevo send (the same one the promoter lead uses). The daily mail runner never sees it.
-type Mail = { subject: string; text: string; fromName: string; tag: string };
+type Mail = { subject: string; text: string; html?: string; fromName: string; tag: string };
 async function sendMail(mail: Mail, to: string[], replyTo: string, unsub = false) {
   const key = Deno.env.get("BREVO_API_KEY");
   if (!key || !to.length) { console.error("directory: mail skipped", !key ? "BREVO_API_KEY not set" : "no recipient"); return; }
@@ -194,7 +194,7 @@ async function sendMail(mail: Mail, to: string[], replyTo: string, unsub = false
         to: to.map((email) => ({ email })),
         subject: mail.subject,
         textContent: text,
-        htmlContent: "<pre style=\"font:15px/1.6 Arial,sans-serif\">" + esc(text) + "</pre>",
+        htmlContent: mail.html ? mail.html.replace(ADDR_SLOT, addr && !/TBD/i.test(addr) ? "<br>Subduction, " + esc(addr) : "") : "<pre style=\"font:15px/1.6 Arial,sans-serif\">" + esc(text) + "</pre>",
         headers: unsub ? { "List-Unsubscribe": UNSUB_HEADER } : undefined,
         tags: [mail.tag],
       }),
@@ -286,7 +286,25 @@ async function decide(row: { id: string; status: string }, status: "approved" | 
   const { data, error } = await q.select("id");
   if (error) { console.error("directory: review", error.message); return no("Couldn't save that. Try again.", 500); }
   if (!data || !data.length) return no("This show changed. Reload the page and look again.", 409);
+  if (status === "approved") await tellLive(row.id);
   return json({ ok: true, status });
+}
+
+// One "your show is live" email to whoever listed it. Same guards as the edit-link mail: never to an
+// artist address, never past the hourly cap. A failure here never undoes the approval.
+async function tellLive(id: string) {
+  try {
+    const { data: r } = await db.from("directory_listings").select("name,show_date,city,state,submitter_email,was_live").eq("id", id).maybeSingle();
+    const email = String(r?.submitter_email || "").toLowerCase().trim();
+    if (!r || r.was_live || !EMAIL_RE.test(email)) return;
+    if (!mayMailLink(await artistContact(email)) || await linkCapHit(email)) return;
+    const token = await issue(id, "link");
+    const place = listingPlace(String(r.city || ""), String(r.state || ""));
+    await sendMail(liveMail({
+      name: r.name, when: formatDay(String(r.show_date || "").slice(0, 10)), place: [place.city, place.state].filter(Boolean).join(", "),
+      showsUrl: `${SITE}/shows/${cityPath(place.city, place.state)}`, editUrl: token ? `${SITE}/shows-send?k=${token}` : "",
+    }), [email], "", true);
+  } catch (e) { console.error("directory: live mail", (e as Error).message); }
 }
 
 // ---- city show alerts ----
@@ -583,7 +601,7 @@ Deno.serve(async (req) => {
   const session = await issue(id, "session");
   if (mayMailLink(flags.get(email) ?? null) && !(await linkCapHit(email))) {
     const linkToken = await issue(id, "link");
-    if (linkToken) await sendMail(linkMail({ name: d.name, url: `${SITE}/shows-send?k=${linkToken}` }), [email], "", true);
+    if (linkToken) await sendMail(linkMail({ name: d.name, when: formatDay(d.show_date), place: [d.city, d.state].filter(Boolean).join(", "), url: `${SITE}/shows-send?k=${linkToken}` }), [email], "", true);
   }
   const mail = leadMail({
     name: d.name, when: formatDay(d.show_date), venue: d.venue, venue_secret: d.venue_secret, city: d.city, state: d.state, ticket_url: d.ticket_url, from: email,
