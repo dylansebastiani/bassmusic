@@ -305,9 +305,13 @@
     if (tab === "fan") {
       // Next show up top (flyer, countdown, tickets), then other upcoming shows, then stubs from past shows (assets/fan.js).
       var soon = d.tickets.filter(function (s) { return !s.past; }).length;
-      if (!soon) h += '<div class="ui-sec fan-none"><h2 class="ui-h">No upcoming shows</h2><p class="ui-note">Tickets you buy with this email land here with a countdown.</p><a class="ui-go" href="/shows">Find a show</a></div>';
-      h += d.tickets.length && window.Fan ? '<div id="fanShows" class="ui-sec"></div>' : "";
-      h += '<div class="ui-sec"><span class="ui-lab">Your music</span><div class="ui-glass"><a href="' + esc(d.music) + '"><span><b>My collection</b><small>Every track you\'ve unlocked, to play or download.</small></span><i>&rarr;</i></a></div></div>';
+      // No show coming up: the laser art, one line, one button. Never a bare line of text.
+      if (!soon) h += '<div class="fn-hero"><img src="assets/art/fans-burst.webp" srcset="assets/art/fans-burst.webp 960w, assets/art/fans-burst-2x.webp 1920w" sizes="100vw" width="1920" height="800" alt="" decoding="async"></div>' +
+        '<div class="ui-sec fan-none"><p class="ui-k">' + (d.tickets.length ? "Nothing coming up" : "No tickets yet") + '</p><h2 class="ui-title">Find your next <span class="hot">show</span></h2>' +
+        '<p class="ui-note">Tickets you buy with this email land here with a countdown.</p><a class="ui-go" href="/shows">Find a show</a></div>';
+      h += d.tickets.length && window.Fan ? '<div id="fanShows" class="ui-sec' + (soon ? "" : " past-only") + '"></div>' : "";
+      h += '<div class="ui-sec"><span class="ui-lab">Your music</span><a class="fn-music" href="' + esc(d.music) + '"><img src="assets/art/fans-burst.webp" srcset="assets/art/fans-burst.webp 960w, assets/art/fans-burst-2x.webp 1920w" sizes="(min-width:900px) 560px, 100vw" width="960" height="400" alt="" loading="lazy">' +
+        '<span><b>My collection</b><small>Every track you\'ve unlocked, to play or download.</small></span><i>Open &rarr;</i></a></div>';
       var inv = "";
       if (!d.profile && !d.artist.length) inv += '<button type="button" data-gotab="artist"><span><b>Play shows?</b><small>' + (d.artist_preview ? "Make a free artist profile." : "Artist profiles are coming soon. Join the list.") + "</small></span><i>&rarr;</i></button>";
       if (!d.crews.length && !d.staff) inv += '<button type="button" data-gotab="crew"><span><b>Throw a show?</b><small>Sell tickets with your own Stripe. Your buyers pay the fee.</small></span><i>&rarr;</i></button>';
@@ -330,6 +334,7 @@
       h += crewHome(d);
     }
     $("panes").innerHTML = h;
+    document.body.classList.toggle("fn", tab === "fan");
     document.body.classList.toggle("ah", tab === "artist" && !!(d.profile || d.artist.length));
     document.body.classList.toggle("ph", tab === "crew" && !hub && !!document.querySelector(".ph-hero"));
     fitType();
