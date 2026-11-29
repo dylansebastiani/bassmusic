@@ -13,14 +13,16 @@
 <!--CONFIG-->
 </head>
 <body class="ui rvbody">
-<div class="ui-wrap"><div class="ui-bar"><a class="ui-brand" href="/admin.html" aria-label="Staff home"><img src="/assets/logo-64.webp" width="26" height="26" alt=""><b>Staff</b></a><div class="ui-bar-r"><a href="/admin.html">Home</a><a href="/people.html">People</a></div></div></div>
+<div class="ui-wrap"><div class="ui-bar"><a class="ui-brand" href="/admin.html" aria-label="Staff home"><img src="/assets/logo-64.webp" width="26" height="26" alt=""><b>Staff</b></a><div class="ui-bar-r"></div></div></div>
 <main class="wrap">
-  <p class="kick">Show listings waiting for a yes</p>
   <h1 class="disp">Requests</h1>
+  <nav class="rq-switch"><a href="/admin.html#requests">Promoter shows</a><a aria-current="page">Listings</a></nav>
+  <p class="kick">Shows with tickets somewhere else, waiting for a yes to go on the shows page</p>
   <div id="one"></div>
   <div id="queue"></div>
   <p class="msg" id="msg" role="status"></p>
 </main>
+<script src="/assets/staffkit.js"></script>
 <script src="/assets/shows-review.js"></script>
 </body>
 </html>

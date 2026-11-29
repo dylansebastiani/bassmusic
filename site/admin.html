@@ -15,7 +15,7 @@
 </head>
 <body class="adminbody ui">
 <main class="wrap admin ui-wrap">
-  <div class="ui-bar"><a class="ui-brand" href="/" aria-label="Subduction home"><img src="assets/logo-64.webp" width="26" height="26" alt=""><b>Staff</b></a><div class="ui-bar-r"><span class="ui-k" id="who" hidden></span><button type="button" id="signout" hidden>Sign out</button></div></div>
+  <div class="ui-bar"><a class="ui-brand" href="admin.html" aria-label="Staff home"><img src="assets/logo-64.webp" width="26" height="26" alt=""><b>Staff</b></a><div class="ui-bar-r"><a class="ui-k" href="/" style="text-decoration:none">subduction.art ↗</a></div></div>
 
   <section id="login">
     <h1 class="ui-title">Staff</h1>
@@ -44,21 +44,21 @@
             <label class="ui-fl" for="e_start">Starts</label><input class="ui-field" type="datetime-local" id="e_start">
             <label class="ui-fl" for="e_end">Ends</label><input class="ui-field" type="datetime-local" id="e_end">
             <label class="ui-fl" for="e_ticket">Tickets / info link</label><input class="ui-field" type="url" id="e_ticket" placeholder="https://">
-            <label class="ui-fl" for="e_stickers">Stickers printed for this show</label><input class="ui-field" type="number" id="e_stickers" inputmode="numeric" min="0" placeholder="0">
-            <label class="ui-fl" for="e_desc">Details</label><input class="ui-field" type="text" id="e_desc">
+            <input type="hidden" id="e_stickers" value="0">
+            <label class="ui-fl" for="e_desc">Details</label><textarea class="ui-field" id="e_desc" rows="3"></textarea>
             <button type="submit" class="ui-go">Save show</button>
             <div class="msg" id="emsg" role="status"></div>
           </form></details>
-        <p class="ui-note">Ticketed shows with their own page (like T.O.F.T.U.) are set up with Claude. Once one exists, you run everything for it from here.</p>
+        <p class="ui-note">Promoters set up ticketed shows from their own dashboard, and they land in Requests for your yes. Use this form for a free show or a pop-up with an outside link.</p>
       </div>
 
       <div id="showView" hidden>
         <button type="button" class="ui-back" id="back">Back</button>
-        <h1 class="ui-title" id="svName"></h1>
+        <h1 class="ui-title sv-title" id="svName"></h1>
         <p class="ui-meta" id="svWhen"></p>
+        <div class="pair" id="svActs" hidden><button type="button" class="ui-go" data-act="guest">Add a guest</button><button type="button" class="ui-go alt" data-act="artist">Add an artist</button></div>
         <nav class="ui-alt" id="svLinks"></nav>
         <p class="ui-lab"></p><nav class="ui-tabs" id="seg" role="tablist"></nav>
-        <p><button type="button" class="ui-back" id="pgback" hidden>The Page</button></p>
         <section class="sv" id="sv-page" hidden><div class="ui-glass" id="pageRows"></div></section>
 
         <section class="sv" id="sv-lineup" hidden>
@@ -70,8 +70,10 @@
 
         <section class="sv" id="sv-sales" hidden>
           <div id="sstats"></div>
+          <div id="wrap" hidden></div>
           <nav class="ui-alt"><span id="salesState"></span><button type="button" id="salesBtn"></button></nav>
           <p class="ui-lab">Ticket types</p><div class="ui-glass" id="stypes"></div>
+          <details class="add" id="tkBox"><summary class="ui-sm">Edit tickets and prices</summary><div id="tkEd"></div></details>
           <p class="ui-lab">Latest orders</p><div class="ui-glass" id="otable"></div>
           <p class="ui-lab">Tracking</p><div class="ui-glass"><button type="button" id="toCodes"><span><b>Promo codes</b><small>A code per promoter or post, to see who sells</small></span><i>→</i></button></div>
         </section>
@@ -107,12 +109,14 @@
         </section>
 
         <section class="sv" id="sv-artists" hidden>
-          <div class="artists" id="artists"></div>
           <details class="add" id="addArtist"><summary class="ui-go">Add an artist</summary>
-            <p class="ui-note">They get an Artist Pass for both nights and a private link to add their own guest list.</p>
+            <p class="ui-note">They get an Artist Pass for every night of the show and a private link to add their own guest list.</p>
             <form class="form" id="af" novalidate>
             <label class="ui-fl" for="aname">Artist name</label><input class="ui-field" type="text" id="aname" maxlength="80" placeholder="e.g. Treegaud">
             <label class="ui-fl" for="aspots">Guest spots</label><input class="ui-field" type="number" id="aspots" min="0" max="50" value="2" inputmode="numeric">
+            <label class="luopt alu"><input type="checkbox" id="alu"> Also put them on the lineup</label>
+            <div id="aluNight" hidden><label class="ui-fl" for="aluSel">Which night</label><select class="ui-field" id="aluSel"></select></div>
+            <p class="ui-note" id="aluNote"></p>
             <p class="ui-note">Their real info, for the door list. Fill in all three and their pass gets emailed right now. Leave them blank and the artist adds them from their link. Their ticket always shows the artist name.</p>
             <label class="ui-fl" for="artfull">Full name</label><input class="ui-field" type="text" id="artfull" maxlength="80" autocomplete="off" placeholder="First and last (as on their ID)">
             <label class="ui-fl" for="artemail">Email</label><input class="ui-field" type="email" id="artemail" maxlength="254" autocomplete="off" inputmode="email" placeholder="Where their pass goes">
@@ -127,6 +131,7 @@
             <p class="msg" id="amsg" role="status"></p>
           </form>
           </details>
+          <div class="artists" id="artists"></div>
           <div id="artLinks"></div>
         </section>
 
@@ -150,6 +155,7 @@
             <label class="ui-fl" for="pcode">Code</label><input class="ui-field" type="text" id="pcode" maxlength="30" placeholder="e.g. HARLEY" autocapitalize="characters">
             <label class="ui-fl" for="plabel">Who it's for</label><input class="ui-field" type="text" id="plabel" maxlength="60">
             <label class="ui-fl" for="poff">Dollars off per ticket</label><input class="ui-field" type="number" id="poff" min="0" step="1" value="0" inputmode="numeric">
+            <label class="ui-fl" for="pmax">Most uses (optional)</label><input class="ui-field" type="number" id="pmax" min="1" step="1" inputmode="numeric" placeholder="No limit">
             <button type="submit" class="ui-go">Save code</button>
             <p class="msg" id="pmsg" role="status"></p>
           </form></details>
@@ -170,8 +176,17 @@
       </div>
     </div>
 
+    <!-- ================= PROMOTER SHOWS ================= -->
+    <div class="panel" id="p-requests" hidden>
+      <h1 class="ui-title" id="rqTitle" style="overflow-wrap:normal;word-break:normal;hyphens:none">Requests</h1>
+      <nav class="rq-switch"><a aria-current="page">Promoter shows</a><a href="shows-review.html">Listings</a></nav>
+      <p class="ui-note">Shows promoters sent in. Approve, send back with a note, fix tickets and prices, then turn sales on once the page is published.</p>
+      <div id="rqList"></div>
+    </div>
+
     <!-- ================= TRACKS ================= -->
     <div class="panel" id="p-tracks" hidden>
+      <a class="ui-back" href="#more">More</a>
       <h1 class="ui-title">Tracks</h1>
       <div class="grid" id="tracks"></div>
       <details class="add" id="addTrack"><summary class="ui-sm">Add a track</summary>
@@ -192,18 +207,42 @@
         </form></details>
     </div>
 
-    <!-- ================= MEMBERS ================= -->
-    <div class="panel" id="p-members" hidden>
-      <h1 class="ui-title">Members</h1>
-      <div class="ui-nums" id="mstats"></div>
-      <div class="row2"><button type="button" class="ui-sm" id="csv">Download CSV</button><button type="button" class="ui-sm" id="brevoBtn">Brevo</button></div>
-      <div class="card" id="brevo" hidden></div>
-      <input type="search" id="mq" class="ui-field search" placeholder="Search members">
-      <div class="tablewrap"><table id="mtable"><thead><tr><th>Email</th><th>Name</th><th>Phone</th><th>ZIP</th><th>From</th><th class="num">Tracks</th><th>Joined</th></tr></thead><tbody></tbody></table></div>
+    <!-- ================= MORE ================= -->
+    <div class="panel" id="p-more" hidden>
+      <h1 class="ui-title">More</h1>
+      <div class="ui-glass">
+        <a href="#email"><span><b>Email</b><small>Write to members or a show's buyers, test it, send it</small></span><i>→</i></a>
+        <a href="#activity"><span><b>Activity</b><small>Every staff change, who made it and when</small></span><i>→</i></a>
+        <a href="studio.html"><span><b>Page studio</b><small>Design and publish show pages</small></span><i>→</i></a>
+        <a href="#tracks"><span><b>Tracks and QR</b><small>Welcome tracks, sticker QR codes</small></span><i>→</i></a>
+        <a href="#numbers"><span><b>Sticker numbers</b><small>Scans and signups per show and track</small></span><i>→</i></a>
+        <a href="#staff"><span><b>Staff list</b><small>Who can sign in here</small></span><i>→</i></a>
+      </div>
+      <p class="ui-lab">Members</p>
+      <div class="ui-glass"><a href="people.html#fans"><span><b>Members and fans</b><small>Search everyone in People</small></span><i>→</i></a><button type="button" id="csv"><span><b>Download the member list</b><small>CSV of every active member</small></span><i>↓</i></button></div>
+      <p class="ui-note" id="whoLine"></p>
+      <button type="button" class="ui-sm" id="signout">Sign out</button>
+    </div>
+
+    <!-- ================= EMAIL ================= -->
+    <div class="panel" id="p-email" hidden>
+      <a class="ui-back" href="#more">More</a>
+      <h1 class="ui-title">Email</h1>
+      <div id="emailBox"></div>
+    </div>
+
+    <!-- ================= ACTIVITY ================= -->
+    <div class="panel" id="p-activity" hidden>
+      <a class="ui-back" href="#more">More</a>
+      <h1 class="ui-title">Activity</h1>
+      <p class="ui-note">The last 200 staff changes, newest first.</p>
+      <input type="search" id="actq" class="ui-field" placeholder="Search by person, show or action" autocomplete="off">
+      <div class="ui-glass" id="actList"></div>
     </div>
 
     <!-- ================= NUMBERS ================= -->
     <div class="panel" id="p-numbers" hidden>
+      <a class="ui-back" href="#more">More</a>
       <h1 class="ui-title">Numbers</h1>
       <p class="ui-lab">Per show (stickers and QR)</p><div class="tablewrap"><table id="etable"><thead><tr><th>Show</th><th class="num">Stickers out</th><th class="num">Views</th><th class="num">Unlocks</th><th class="num">Joined there</th><th class="num">Scan rate</th></tr></thead><tbody></tbody></table></div>
       <p class="ui-lab">Per artist</p><div class="tablewrap"><table id="atable"><thead><tr><th>Artist</th><th class="num">Tracks</th><th class="num">QR views</th><th class="num">Unlocks</th></tr></thead><tbody></tbody></table></div>
@@ -212,8 +251,9 @@
 
     <!-- ================= STAFF ================= -->
     <div class="panel" id="p-staff" hidden>
+      <a class="ui-back" href="#more">More</a>
       <h1 class="ui-title">Staff</h1>
-      <p class="ui-note">Everyone here can do everything on this page: shows, sales, guest list, tracks and members. They join on the homepage with their email first, then sign in here.</p>
+      <p class="ui-note">Everyone here can do everything on this page: shows, sales, guest list, tracks and members. Add their email. Someone new to Subduction joins on the homepage once, then signs in here with a code.</p>
       <ul class="list staff" id="staff"></ul>
       <form id="sf" novalidate><label class="sr" for="s_email">Email</label><div class="unit"><input class="ui-field" type="email" id="s_email" placeholder="partner's email"><button type="submit" class="ui-go">Add</button></div></form>
       <div class="msg" id="smsg" role="status"></div>
@@ -221,6 +261,9 @@
   </section>
 </main>
 <script src="assets/stack.js"></script>
+<script src="assets/staffkit.js"></script>
+<script src="assets/staff-shows.js"></script>
+<script src="assets/staff-more.js"></script>
 <script src="assets/admin.js"></script>
 </body>
 </html>
