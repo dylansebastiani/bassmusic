@@ -30,6 +30,7 @@
     return;
   }
 
+  document.body.classList.add("vt");   // signed in: the 3D look (assets/vault.css)
   // ---------- a player that looks like the site, not the browser ----------
   function fmt(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
   function player(k) {
@@ -97,10 +98,11 @@
     vNow = focus || d.tracks[0] || null;
     var nFree = d.tracks.filter(isFree).length, nDrop = d.tracks.length - nFree;
     // Your next show leads, unless a track was just scanned: then the new track leads and the show follows it.
-    var html = fresh && focus ? "" : '<div id="fanTop"></div>';
-    html += '<header class="v-head"><p class="v-kick">' + (d.first_name ? esc(d.first_name) + "'s collection" : "Your collection") + '</p><h1 class="disp v-title">The <em>vault</em></h1>' +
+    var html = '<div class="v-hero"><img src="assets/inside.webp" sizes="100vw" width="1800" height="1004" alt="" decoding="async"></div>' +
+      '<header class="v-head"><p class="v-kick">' + (d.first_name ? esc(d.first_name) + "'s collection" : "Your collection") + '</p><h1 class="disp v-title">The <em>vault</em></h1>' +
       (d.tracks.length ? '<p class="v-stats"><span><b>' + d.tracks.length + "</b> " + (d.tracks.length === 1 ? "track" : "tracks") + "</span>" +
         (nDrop ? "<span><b>" + nDrop + "</b> unreleased</span>" : "") + (nFree ? "<span><b>" + nFree + "</b> free " + (nFree === 1 ? "download" : "downloads") + "</span>" : "") + "</p>" : "") + "</header>";
+    if (!(fresh && focus)) html += '<div id="fanTop"></div>';
     if (!d.tracks.length) {
       html += '<div class="v-empty"><img src="/assets/art/fans-burst.webp" width="960" height="400" alt="" decoding="async"><p class="disp">Empty <em>for now.</em></p>' +
         "<p>Every unreleased track has its own code. Scan one at a show, or tap a free download on a show page, and it lands here.</p>" +
