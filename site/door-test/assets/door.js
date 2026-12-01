@@ -12,6 +12,10 @@
   // Offline mode (door-offline.js): only used when the server turns it on and a request fails for lack of signal.
   var OFF = window.DoorOffline ? window.DoorOffline(slug) : null, offOn = false;
   var netErr = function (err) { return offOn && OFF.ready() && !err.status; };
+  // Once a request fails for lack of signal, the next 20 seconds of scans go straight to the phone's copy
+  // instead of each one waiting on the network. Any request that gets through clears it.
+  var lastFail = 0;
+  var noSignal = function () { return offOn && OFF.ready() && (navigator.onLine === false || Date.now() - lastFail < 20000); };
 
   function call(a, body, params, ms) {
     var o = { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" } };
@@ -22,12 +26,13 @@
     if (body) o.body = JSON.stringify(body);
     var qs = "?e=" + slug + "&a=" + a + Object.keys(params || {}).map(function (k) { return "&" + k + "=" + encodeURIComponent(params[k]); }).join("");
     return fetch(FN + qs, o).then(function (r) {
+      lastFail = 0;
       return r.json().then(function (j) {
         if (r.status === 401) { signOut(true); }
         if (!r.ok) throw Object.assign(new Error(j.error || "request failed"), { status: r.status });
         return j;
       });
-    });
+    }, function (err) { lastFail = Date.now(); throw err; });
   }
   function signOut(silent) {
     try { localStorage.removeItem(DKEY); } catch (e) {}
@@ -93,7 +98,7 @@
   });
   function count() {
     var draw = function (c) { $("count").innerHTML = "<span>In <b>" + c.inside + "</b> / " + c.expected + "</span><span>Guest list " + c.comps + "</span>"; };
-    call("count", null, { n: night }).then(draw).catch(function (err) { if (netErr(err)) draw(OFF.count(night)); });
+    call("count", null, { n: night }).then(function (c) { draw(c); offBar(); }).catch(function (err) { if (netErr(err)) draw(OFF.count(night)); offBar(); });
   }
   setInterval(function () { if (me && !document.hidden) count(); }, 20000);
 
@@ -135,17 +140,19 @@
     if (q === last && Date.now() - lastAt < 4000) return;
     busy = true; last = q; lastAt = Date.now();
     var n = night, off = offOn && OFF.ready();
+    $("smsg").textContent = "Checking...";
     // Offline ready: a ticket this phone let in but hasn't sent yet is Used, and no signal at all skips the wait.
     var first = off ? OFF.queued(q, n) : Promise.resolve(null);
     first.then(function (held) {
       if (held) return show(held);
-      if (off && navigator.onLine === false) return OFF.scan(q, n, false).then(show);
-      return call("scan", { night: n, q: q }, null, off ? 6000 : 0).then(function (r) { if (OFF) OFF.noteLive(r, n); show(r); })
+      if (noSignal()) return OFF.scan(q, n, false).then(show);
+      return call("scan", { night: n, q: q }, null, off ? 3000 : 0).then(function (r) { if (OFF) OFF.noteLive(r, n); show(r); })
         .catch(function (err) {
           if (netErr(err)) return OFF.scan(q, n, true).then(show);
           $("smsg").textContent = err.message + " (no signal? use Find by name)";
         });
-    }).then(function () { busy = false; }, function () { busy = false; });
+    }).then(function () { busy = false; if ($("smsg").textContent === "Checking...") $("smsg").textContent = ""; },
+      function () { busy = false; if ($("smsg").textContent === "Checking...") $("smsg").textContent = ""; });
   }
   $("mf").addEventListener("submit", function (e) { e.preventDefault(); scan($("mcode").value); $("mcode").value = ""; });
 
@@ -171,23 +178,37 @@
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null;
     $("startCam").hidden = false; $("aim").hidden = true;
   }
-  var lastFrame = 0;
+  var lastFrame = 0, crop = false;
   function tick(ts) {
     raf = requestAnimationFrame(tick);
     var v = $("video");
-    if (!stream || v.readyState < 2 || busy || !$("result").hidden || (ts && ts - lastFrame < 200)) return;
+    if (!stream || v.readyState < 2 || busy || !$("result").hidden || (ts && ts - lastFrame < (detector ? 200 : 120))) return;
     lastFrame = ts || 0;
     if (detector) {
       detector.detect(v).then(function (codes) { if (codes[0]) scan(codes[0].rawValue); }).catch(function () {});
     } else if (window.jsQR) {
-      var w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480;
-      canvas.width = w; canvas.height = h; ctx.drawImage(v, 0, 0, w, h);
+      // iPhone: every other frame reads just the middle of the picture at full detail, so a ticket held
+      // a little far away (or on a bright screen) reads fast. The frames between read the whole picture.
+      var vw = v.videoWidth || 480, vh = v.videoHeight || 480, w, h;
+      if ((crop = !crop)) {
+        var side = Math.round(Math.min(vw, vh) * 0.6);
+        w = h = Math.min(side, 560); canvas.width = w; canvas.height = h;
+        ctx.drawImage(v, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, w, h);
+      } else {
+        w = 480; h = Math.round(w * vh / vw) || 480; canvas.width = w; canvas.height = h; ctx.drawImage(v, 0, 0, w, h);
+      }
       var r = window.jsQR(ctx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: "dontInvert" });
       if (r && r.data) scan(r.data);
     }
   }
   $("startCam").addEventListener("click", startCam);
-  document.addEventListener("visibilitychange", function () { if (document.hidden) stopCam(); });
+  // Leaving the page (Settings, Control Center, a text) stops the camera. Coming back turns it on again by itself,
+  // so the door never sits on a dead camera without anyone noticing.
+  var camWas = false;
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { camWas = !!stream; stopCam(); }
+    else if (camWas && tab === "scan" && !$("app").hidden) { camWas = false; startCam(); }
+  });
 
   // ---------- find by name ----------
   var ft = null;
@@ -215,6 +236,7 @@
   function find() {
     var qv = $("fq").value.trim();
     if (qv.length === 1) return;
+    if (noSignal()) { fRows = OFF.search(qv, night); drawFound(); return; }
     call("search", null, { n: night, q: qv }).then(function (d) { fRows = d.results || []; drawFound(); })
       .catch(function (err) {
         if (netErr(err)) { fRows = OFF.search(qv, night); drawFound(); return; }
@@ -234,7 +256,8 @@
     var done = function (r) { if (r.result !== "undone") show(r); count(); find(); };
     // Undo a check-in this phone hasn't sent yet: just drop it, nothing to tell the server.
     if (!isIn && OFF && OFF.undo(id, n)) { done({ result: "undone" }); offBar(); return; }
-    call(isIn ? "checkin" : "undo", { night: n, ticket_id: id }, null, offOn && OFF.ready() ? 6000 : 0)
+    if (isIn && noSignal()) { OFF.checkin(id, n, false).then(done); return; }
+    call(isIn ? "checkin" : "undo", { night: n, ticket_id: id }, null, offOn && OFF.ready() ? 3000 : 0)
       .then(function (r) { if (OFF) OFF.noteLive(r.result === "undone" ? { result: "undone", ticket_id: id } : r, n); done(r); })
       .catch(function (err) {
         if (netErr(err) && isIn) return OFF.checkin(id, n, true).then(done);
@@ -332,8 +355,8 @@
   function offBar() {
     var el = $("offbar"); if (!el || !OFF) return;
     var p = OFF.pending(), cl = OFF.clashes(), parts = [];
-    if (offOn && navigator.onLine === false) parts.push("<b>No signal.</b> Checking tickets against this phone's list" + (OFF.listAt() ? " from " + new Date(OFF.listAt()).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "") + ".");
-    if (p) parts.push(p + " check-in" + (p === 1 ? "" : "s") + " saved on this phone. " + (navigator.onLine === false ? "They send when signal is back." : "Sending..."));
+    if (noSignal()) parts.push("<b>No signal.</b> Checking tickets against this phone's list" + (OFF.listAt() ? " from " + new Date(OFF.listAt()).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "") + ".");
+    if (p) parts.push(p + " check-in" + (p === 1 ? "" : "s") + " saved on this phone. " + (noSignal() ? "They send when signal is back." : "Sending..."));
     if (cl.length) parts.push("<b>" + cl.length + " flagged after sending:</b> " + cl.slice(-5).map(function (c) {
       return esc(c.name || "Someone") + (c.result === "used" ? " was already in" + (c.first_at ? " at " + new Date(c.first_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "")
         : c.result === "void" ? " had a void ticket" : c.result === "wrong_night" ? " had a ticket for another night" : " wasn't found");
