@@ -1,0 +1,172 @@
+/* Subduction UI: the one shared look for every screen (fan, artist, promoter, staff). See DESIGN.md "3D look".
+   Anton only for the brand wordmark and one hero title per screen. Geist for everything else, mixed case.
+   Centered. One solid green button per view with cut corners. Related links in one glass panel. No pills, no rounded corners.
+   Opt in by linking this file and putting class="ui" on <body> (or on a wrapper). Every class is ui- prefixed. */
+@font-face{font-family:"Geist";font-style:normal;font-weight:300;font-display:swap;src:url(fonts/geist-latin-300-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/geist-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Geist";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/geist-latin-500-normal.woff2) format("woff2")}
+:root{--bg:#000;--fg:#f4f1ee;--chrome:#cfc9c5;--mute:#9a9490;--hot:#b6ff00;
+  --disp:"Anton","Arial Narrow",Impact,sans-serif;--ui:"Geist",system-ui,sans-serif;
+  --ui-gut:max(18px,env(safe-area-inset-left,0px));--ui-col:560px;
+  --cut:14px;--cut-lg:18px;--cut-sm:8px;
+  --glass:#151515;--glass-line:#2A2627;--glass-fill:#1C1C1C}
+.ui{font-family:var(--ui);color:var(--fg);text-align:center;-webkit-font-smoothing:antialiased}
+body.ui{background:#000}
+
+/* cut corners, three sizes */
+.ui-cut{clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+
+/* top bar: brand mark + wordmark on the left, plain words on the right. Sits on the art when there is a hero. */
+.ui-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;text-align:left}
+.ui-bar.on-art{position:absolute;top:0;left:0;right:0;z-index:6;padding-left:var(--ui-gut);padding-right:var(--ui-gut)}
+.ui-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--fg)}
+.ui-brand img{width:26px;height:26px;display:block}
+.ui-brand b{font:400 20px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase}
+.ui-bar-r{display:flex;align-items:center;gap:18px}
+.ui-bar a,.ui-bar button{background:none;border:0;padding:6px 0;color:var(--fg);font:500 14px var(--ui);text-decoration:none;text-transform:none;letter-spacing:0;cursor:pointer}
+.ui-bar a:hover,.ui-bar button:hover{color:var(--hot)}
+
+/* tabs and filters: plain words, the chosen one bright with a line under it. Same pattern everywhere. */
+.ui-tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 24px;margin:6px 0 0}
+.ui-tabs[hidden]{display:none}
+.ui-tabs>*{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:6px 0 5px;color:var(--mute);font:500 15px/1 var(--ui);text-transform:none;letter-spacing:0;text-decoration:none;cursor:pointer}
+.ui-tabs>[aria-selected=true],.ui-tabs>.on{color:var(--fg);border-bottom-color:var(--fg)}
+.ui-tabs>*:hover{color:var(--fg)}
+.ui-tabs.on-art{position:absolute;top:58px;left:0;right:0;z-index:6}
+
+/* hero: art edge to edge, melting into black, words centered at the bottom */
+.ui-hero{position:relative;width:100vw;margin-left:calc(50% - 50vw);height:max(520px,min(74svh,700px));overflow:hidden;background:#000 center 30%/cover no-repeat}
+.ui-hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 42%,rgba(0,0,0,.82) 76%,#000 100%)}
+.ui-hero.short{height:max(420px,min(58svh,560px))}
+.ui-over{position:absolute;left:0;right:0;bottom:4px;z-index:2;padding:0 var(--ui-gut)}
+.ui-over>*{max-width:var(--ui-col);margin-left:auto;margin-right:auto}
+
+/* type: kicker, the one Anton title, meta line, live dot */
+.ui-k{font:500 15px/1.4 var(--ui);color:#e6e1dd}
+.ui-title{font:400 clamp(56px,21vw,110px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.005em;margin:10px auto 0;overflow-wrap:anywhere;color:var(--fg)}
+.ui-title .hot{color:var(--hot)}
+.ui-h{font:500 26px/1.15 var(--ui);letter-spacing:-.015em;margin:0}
+.ui-meta{font:500 15px/1.4 var(--ui);color:var(--chrome);margin-top:12px}
+.ui-live{display:inline-flex;align-items:center;gap:7px;color:var(--hot)}
+.ui-live::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--hot)}
+.ui-live.off{color:var(--mute)}.ui-live.off::before{background:var(--mute)}
+.ui-note{font:400 15px/1.5 var(--ui);color:var(--mute);margin:8px auto 0;max-width:36ch}
+.ui-note a{color:var(--chrome)}
+
+/* numbers: one big, a row of small ones */
+.ui-stat{display:flex;justify-content:center;align-items:flex-end;gap:14px;margin-top:34px}
+.ui-stat b{font:300 76px/.86 var(--ui);letter-spacing:-.045em;color:var(--fg)}
+.ui-stat span{font:400 16px/1.3 var(--ui);color:var(--chrome);padding-bottom:8px}
+.ui-nums{display:flex;justify-content:center;gap:30px;margin-top:22px}
+.ui-nums b{display:block;font:300 36px/1 var(--ui);letter-spacing:-.03em;color:var(--fg)}
+.ui-nums span{font:400 13px var(--ui);color:var(--mute)}
+
+/* the one green button, and plain words for everything else */
+.ui-go{display:block;width:100%;margin-top:32px;background:var(--hot);color:#000;border:0;border-radius:0;font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;text-align:center;text-decoration:none;padding:19px 16px;cursor:pointer;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.ui-go:hover,.ui-go:focus-visible{background:#fff;outline:none}
+.ui-go:disabled{opacity:.5;cursor:default}
+.ui-alt{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 28px;margin-top:18px}
+.ui-alt a,.ui-alt button{background:none;border:0;padding:0;font:500 15px var(--ui);color:var(--chrome);text-decoration:none;text-transform:none;letter-spacing:0;cursor:pointer}
+.ui-alt a:hover,.ui-alt button:hover{color:var(--hot)}
+
+/* section label, then a glass panel of rows */
+.ui-lab{display:block;font:500 13px var(--ui);color:var(--mute);margin:52px 0 12px;text-align:center}
+.ui-glass{background:var(--glass);text-align:left;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.ui-glass>a,.ui-glass>button,.ui-glass>.ui-row{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px;background:none;border:0;border-radius:0;text-align:left;text-decoration:none;color:var(--fg);font:inherit;cursor:pointer}
+.ui-glass>.ui-row{cursor:default}
+.ui-glass>*+*{border-top:1px solid var(--glass-line)!important}
+.ui-glass b{display:block;font:500 17px/1.25 var(--ui)}
+.ui-glass small{display:block;font:400 14px/1.4 var(--ui);color:var(--mute);margin-top:3px}
+.ui-glass i{font:300 22px var(--ui);font-style:normal;color:var(--chrome);flex:none}
+.ui-glass>a:hover b,.ui-glass>button:hover b{color:var(--hot)}
+.ui-glass .warn b{color:var(--hot)}
+.ui .ui-sm{flex:none;display:inline-block;text-decoration:none;text-transform:none;letter-spacing:0;background:var(--glass-fill);border:0;color:var(--chrome);font:500 13px var(--ui);padding:9px 12px;cursor:pointer;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui .ui-sm:hover{color:var(--fg)}
+.ui .ui-sm.danger{color:#ff6b5e}.ui .ui-sm.danger:hover{color:#ff8f85}
+.ui .ui-sm:disabled{opacity:.5;cursor:default}
+
+/* choices (pick one): small cut blocks, the chosen one bright */
+.ui-choice{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.ui-choice>*{background:var(--glass-fill);border:0;color:var(--chrome);font:500 15px/1 var(--ui);padding:12px 16px;cursor:pointer;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui-choice>[aria-pressed=true],.ui-choice>.on{background:var(--fg);color:#000}
+
+/* fields: a glass well with cut corners, big readable text */
+.ui-field{display:block;width:100%;margin-top:10px;background:var(--glass-fill);border:0;border-radius:0;color:var(--fg);font:400 17px/1.3 var(--ui);padding:17px 18px;outline:none;text-align:left;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui-field::placeholder{color:#7d7773}
+.ui-field:focus{background:rgba(244,241,238,.1)}
+label.ui-fl{display:block;margin-top:22px;font:500 13px var(--ui);color:var(--mute);text-align:left}
+
+/* a thin meter */
+.ui-meter{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;font:400 13px var(--ui);color:var(--mute);margin-top:10px;text-align:left}
+.ui-meter>span{height:3px;background:var(--glass-fill);position:relative}
+.ui-meter>span>i{position:absolute;left:0;top:0;bottom:0;background:var(--hot)}
+
+/* footer: plain words, the wordmark big and dim */
+.ui-foot{display:block;padding:64px 0 40px;text-align:center;overflow:hidden}
+.ui-foot .ui-alt a{color:var(--mute);font:500 14px var(--ui);letter-spacing:0;text-transform:none}
+.ui-foot .ui-wm{font:400 19vw/.8 var(--disp);text-transform:uppercase;color:#161616;margin-top:30px;white-space:nowrap;width:100vw;margin-left:calc(50% - 50vw)}
+@media (min-width:700px){.ui-foot .ui-wm{font-size:120px}}
+select.ui-field{-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--chrome) 50%),linear-gradient(135deg,var(--chrome) 50%,transparent 50%);background-position:calc(100% - 22px) 50%,calc(100% - 16px) 50%;background-size:6px 6px;background-repeat:no-repeat;background-color:var(--glass-fill);padding-right:44px}
+textarea.ui-field{resize:vertical;min-height:110px}
+
+/* back link: one plain word with an arrow, top left of a sub screen */
+.ui-back{position:relative;z-index:3;display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:6px 0;color:var(--chrome);font:500 15px var(--ui);text-decoration:none;cursor:pointer}
+.ui-back::before{content:"\2190";font-weight:300}
+.ui-back:hover{color:var(--hot)}
+.ui-wrap{max-width:var(--ui-col);margin:0 auto;padding:0 var(--ui-gut)}
+.ui-foot .sx-home{display:flex;justify-content:center;flex-wrap:wrap;gap:10px 28px;border:0;margin:0;padding:0}
+.ui-foot .sx-home a{color:var(--mute);font:500 14px var(--ui);letter-spacing:0;text-transform:none;text-decoration:none}
+.ui-foot .sx-home a:hover{color:var(--hot)}
+.ui-foot .sx-hooks{font:400 13px/1.6 var(--ui);color:var(--mute);margin:14px auto 0;max-width:40ch}.ui-foot .sx-hooks a{color:var(--chrome);font-size:inherit;letter-spacing:0;text-transform:none;text-decoration:underline}
+
+/* Older app.css pages (collection sign-in, fees, legal, small notice screens) get the same look by adding
+   class="ui ui-page" to the wrapper. The page art becomes an edge to edge hero that melts into black,
+   the one Anton title sits on the fade, the email box is a well with a cut green button under it. */
+.ui-page{position:relative}
+.ui-page img.art{display:block;width:100vw;max-width:none;height:max(300px,min(46svh,460px));object-fit:cover;border:0;background:#000;margin:-22px 0 0 calc(50% - 50vw);
+  -webkit-mask-image:linear-gradient(180deg,#000 30%,transparent 96%);mask-image:linear-gradient(180deg,#000 30%,transparent 96%)}
+.ui-page.under-top img.art{margin-top:-80px}
+.ui-page img.art~*{position:relative}
+.ui-page img.art+*{margin-top:-120px}
+.ui-page .mono{font:500 15px/1.4 var(--ui);letter-spacing:0;text-transform:none;color:#e6e1dd}
+.ui-page h1.disp{font:400 clamp(52px,18vw,110px)/.9 var(--disp);text-transform:uppercase;letter-spacing:-.005em;margin:10px auto 0;max-width:none}
+.ui-page h1.disp em{font-style:normal;color:var(--hot)}
+.ui-page .lead{font:400 16px/1.5 var(--ui);color:var(--chrome);max-width:40ch;margin:14px auto 0}
+.ui-page .unit{flex-direction:column;border:0;background:none;gap:12px;margin-top:22px}
+.ui-page .unit input,.ui-page .fields input{background:var(--glass-fill);border:0;color:var(--fg);font:400 17px/1.3 var(--ui);padding:17px 18px;text-align:left;
+  clip-path:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.ui-page .unit input:focus,.ui-page .fields input:focus{background:#242424;outline:none}
+.ui-page .btn{width:100%;border:0;font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;padding:19px 16px;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.ui-page .btn.ghost{background:none;color:var(--chrome);clip-path:none;padding:8px 0;font-size:15px}
+.ui-page .btn.ghost:hover{background:none;color:var(--hot)}
+.ui-page .fine,.ui-page .msg{font-family:var(--ui);text-align:center;margin-left:auto;margin-right:auto}
+.ui-page .hint{font-family:var(--ui)}
+/* Long reading pages (privacy, terms): add "prose". Centered title, left aligned text in a readable column. */
+.ui-page.prose{padding-bottom:48px;text-align:left;font:400 16.5px/1.65 var(--ui);color:#d9d4d0}
+.ui-page.prose h1,.ui-page.prose .upd{text-align:center}
+.ui-page.prose .upd{font:400 14px var(--ui);color:var(--mute);margin:12px 0 28px}
+.ui-page.prose h2{font:500 22px/1.2 var(--ui);letter-spacing:-.01em;color:var(--fg);margin:44px 0 10px}
+.ui-page.prose a{color:var(--chrome)}
+.ui-page.prose b{color:var(--fg);font-weight:500}
+.ui-page.prose p+p{margin-top:14px}
+.ui-page.prose img.art{height:220px;object-position:100% 50%}
+.ui-page.prose img.art+*{margin-top:-70px}
+
+/* Staff: one menu on every staff page (staffkit.js), in-page confirms and toasts */
+.sm-menu{position:sticky;top:0;z-index:30;display:flex;justify-content:center;gap:2px;margin:0 calc(-1 * var(--ui-gut,16px)) 6px;padding:0 var(--ui-gut,16px);background:#000;border-bottom:1px solid var(--glass-line)}
+.sm-menu a{flex:1 1 0;max-width:132px;text-align:center;padding:13px 2px 11px;font:500 14px/1 var(--ui);color:var(--mute);text-decoration:none;border-bottom:2px solid transparent;white-space:nowrap}
+.sm-menu a:hover{color:var(--fg)}
+.sm-menu a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--hot)}
+.sm-armed{background:var(--hot)!important;color:#000!important;border-color:var(--hot)!important}
+.sm-warn{margin:8px 0 0;font:400 13.5px/1.45 var(--ui);color:var(--fg);text-align:center}
+.sm-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);max-width:min(92vw,520px);padding:13px 18px;background:var(--fg);color:#000;font:500 14px/1.4 var(--ui);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;word-break:break-all;clip-path:polygon(var(--cut-sm,6px) 0,100% 0,100% calc(100% - var(--cut-sm,6px)),calc(100% - var(--cut-sm,6px)) 100%,0 100%,0 var(--cut-sm,6px))}
+.sm-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.rq-switch{display:flex;justify-content:center;gap:4px;margin:10px 0 4px}
+.rq-switch a{padding:9px 14px;font:500 14px/1 var(--ui);color:var(--mute);text-decoration:none;border:1px solid var(--glass-line)}
+.rq-switch a[aria-current="page"]{color:#000;background:var(--fg);border-color:var(--fg)}
