@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://js.stripe.com https://connect.facebook.net https://www.googletagmanager.com https://analytics.tiktok.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://*.supabase.co https://www.facebook.com https://www.google-analytics.com https://www.googletagmanager.com https://analytics.tiktok.com; media-src 'self' blob: https://*.supabase.co; connect-src 'self' https://hxfuelulxsituzcgsvhg.supabase.co https://api.stripe.com https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://analytics.tiktok.com; frame-src 'self' https://challenges.cloudflare.com https://js.stripe.com https://*.stripe.com; form-action 'self'; object-src 'none'; base-uri 'self'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch.png">
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="Subduction">
+<meta property="og:title" content="B3RMUDA on Subduction">
+<meta property="og:url" content="https://subduction.art/a/b3rmuda">
+<meta property="og:description" content="Music, free downloads and shows from B3RMUDA.">
+<meta property="og:image" content="https://hxfuelulxsituzcgsvhg.supabase.co/storage/v1/object/public/artist-photos/617c85a0-7ac7-4151-9e6e-7c451e7a0e76/30e7389e2ead.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="B3RMUDA on Subduction">
+<meta name="twitter:description" content="Music, free downloads and shows from B3RMUDA.">
+<meta name="twitter:image" content="https://hxfuelulxsituzcgsvhg.supabase.co/storage/v1/object/public/artist-photos/617c85a0-7ac7-4151-9e6e-7c451e7a0e76/30e7389e2ead.jpg">
+<link rel="stylesheet" href="/assets/fonts.css?v=2504955dab">
+<link rel="stylesheet" href="/assets/a.css?v=e48b98faa0">
+<script>window.STACK={"labelName":"Subduction","membershipName":"Subduction","siteUrl":"https://subduction.art","fromName":"Dylan @ Subduction","fromEmail":"hello@subduction.art","replyTo":"","contactEmail":"hello@subduction.art","mailingAddress":"802 South Morris Avenue, Bloomington, IL 61701","social":{"instagram":"","tiktok":"","facebook":""},"headlines":{"A":"Get in early.","B":"Hear it first."},"subhead":"Subduction sells tickets for underground and bass promoters, gives every booked artist a free page, and gives every ticket buyer free unreleased tracks.","cta":"GET IN","microcopy":"Free. No spam. Unsubscribe anytime.","eventHeadline":"Location confirmed: {{EVENT_NAME}}.","eventSubhead":"The track you just heard is already below. Going under puts it in your collection.","perks":[{"icon":"01","title":"Unreleased tracks","body":"Free, and only for members. Every track lands on your page the moment you unlock it."},{"icon":"02","title":"Your collection","body":"One page with every track you've unlocked. Play it there or download the WAV."},{"icon":"03","title":"Shows first","body":"Members hear where and when before it's posted anywhere."},{"icon":"04","title":"Out in the wild","body":"We leave something behind at every show. Find it, scan it, and the track is yours."}],"smsConsentText":"Text me drops and show alerts from {{LABEL_NAME}}. Msg & data rates may apply. Msg frequency varies. Reply STOP to opt out. Consent not required to join.","ageText":"I'm 13 or older.","socialProofMin":100,"referralTiers":[{"referrals":1,"tier":"entries_x2","label":"First look at the next drop"},{"referrals":3,"tier":"early_file","label":"An unreleased track, 48 hours before members"},{"referrals":10,"tier":"merch","label":"Merch on us"}],"logoUrl":"assets/logo.png","supabaseUrl":"https://hxfuelulxsituzcgsvhg.supabase.co","turnstileSiteKey":"0x4AAAAAAFZadT27taMa0fvL"};</script>
+<title>B3RMUDA · Subduction</title>
+<link rel="canonical" href="https://subduction.art/a/b3rmuda">
+<link rel="preconnect" href="https://hxfuelulxsituzcgsvhg.supabase.co" crossorigin>
+</head>
+<body>
+<header class="ap-top"><a class="ap-brand" href="/" aria-label="Subduction home"><img src="/assets/logo-64.webp" width="26" height="26" alt=""><b>Subduction</b></a><button type="button" class="ap-share" id="share" hidden>Share</button></header>
+<main class="ap" id="ap" aria-busy="true">
+  <section class="ap-hero" id="hero">
+    <div class="ap-photo" id="photo"><img src="/assets/art/fans-burst.webp" width="960" height="400" alt="" id="photoimg" class="art"></div>
+    <div class="ap-id"><p class="ap-kick" id="kick">&nbsp;</p><h1 id="name">&nbsp;</h1><nav class="ap-links" id="links" hidden aria-label="Follow"></nav></div>
+  </section>
+  <p class="ap-msg" id="msg" role="status"></p>
+  <section class="ap-row" id="shows" hidden aria-label="Upcoming shows">
+    <div class="ap-rh"><h2>Shows</h2><span id="showsn"></span></div>
+    <div class="ap-rail" id="showrail"></div>
+    <div class="ap-dots" id="showdots" aria-hidden="true"></div>
+  </section>
+  <section class="ap-row" id="music" hidden aria-label="Music">
+    <div class="ap-rh"><h2>Music</h2><span id="musicn"></span></div>
+    <div class="ap-rail" id="tracks"></div>
+  </section>
+  <section class="ap-about" id="about" hidden><h2>About</h2><p id="bio"></p></section>
+  <footer class="ap-foot"><a href="/artists">Artists: get your own page</a><a href="/privacy.html">Privacy</a></footer>
+</main>
+<div class="ap-player" id="player" hidden role="region" aria-label="Now playing">
+  <span class="ap-pc" id="pcover"></span>
+  <div class="ap-pt"><b id="ptitle"></b><small id="partist"></small></div>
+  <a class="ap-pdl" id="pdl" hidden aria-label="Free download"></a>
+  <button type="button" class="ap-pp" id="pplay" aria-label="Pause"></button>
+  <i class="ap-pbar"><i id="pbar"></i></i>
+</div>
+<script>window.__ARTIST="b3rmuda";</script><script>window.__ARTIST_SNAP={"slug":"b3rmuda","url":"https://subduction.art/a/b3rmuda","name":"B3RMUDA","genre":"DUBSTEP/UK BASS, HYBRID TRAP, RIDDIM","hometown":"Davenport IA","bio":"Just a guy who loves everything dub, sound system, and anything related\n\nProd/dj","links":{"instagram":"https://instagram.com/b3rmuda_dub","soundcloud":"https://on.soundcloud.com/GbQAg4XENPPxRRK4Ng","tiktok":"https://www.tiktok.com/@b3rumud4","website":"https://linktr.ee/b3rmud4?utm_source=linktree_profile_share&ltsid=efac9e6c-2d69-46f2-8c43-f6fcf85582a7"},"photo_url":"/a/b3rmuda/photo.webp","shows":[{"name":"THIS ONE IS FOR THE UNDERGROUND","city":"Peoria, IL","when":"2027-01-09T00:00:00+00:00","nights":["Fri Jan 8","Sat Jan 9"],"image":"/a/b3rmuda/flyer-0.webp","url":"https://subduction.art/underground/"}],"tracks":[{"title":"HALLOWDUB FREEBIE","artist":"B3RMUDA","art_key":"art-6cd092074094","dl":"d6073760-a86f-4268-9f18-f7b7809995cb"},{"title":"WOBBLAH","artist":"B3RMUDA","art_key":"art-f63485c012ea","dl":"087569a6-dbcb-4c8d-92b4-da38c620b11f"}],"art":{"art-6cd092074094":"/a/b3rmuda/cover-art-6cd092074094.webp","art-f63485c012ea":"/a/b3rmuda/cover-art-f63485c012ea.webp"},"flyers":{"https://hxfuelulxsituzcgsvhg.supabase.co/storage/v1/object/public/media/underground/share.jpg":"/a/b3rmuda/flyer-0.webp"}};</script><script src="/assets/a.js?v=2133071290"></script>
+</body>
+</html>

@@ -1,0 +1,319 @@
+/* Staff page. Everything visual comes from ui.css (the shared 3D look).
+   This file only maps the older staff markup (cards, tables, editors) onto the same tokens:
+   glass panels with cut corners, Geist type, plain-word buttons, green as the only accent. No new look lives here. */
+.adminbody{--panel-cut:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg));
+  --sm-cut:polygon(var(--cut-sm) 0,100% 0,100% calc(100% - var(--cut-sm)),calc(100% - var(--cut-sm)) 100%,0 100%,0 var(--cut-sm))}
+.adminbody .admin{padding-bottom:80px}
+@media (min-width:900px){.adminbody .admin.wrap{max-width:760px}}
+
+/* type: no mono, no uppercase labels, Anton only on the one page title */
+.adminbody .mono,.adminbody .asub,.adminbody .where,.adminbody .sl,.adminbody th,.adminbody .nh .mono,.adminbody .plst,.adminbody .src .or,.adminbody .spin span{
+  font:400 13px/1.45 var(--ui)!important;letter-spacing:0!important;text-transform:none!important;color:var(--mute)}
+.adminbody .sub{display:block;font:500 13px var(--ui)!important;letter-spacing:0!important;text-transform:none!important;color:var(--mute);margin:44px 0 12px;text-align:center}
+.adminbody .card h3,.adminbody .showcard h3,.adminbody .acard2 .ah b,.adminbody .nh .disp{font:500 18px/1.25 var(--ui)!important;letter-spacing:-.01em;text-transform:none!important;color:var(--fg)}
+.adminbody .msg{font:400 14px/1.5 var(--ui);color:var(--mute);text-align:center;min-height:0;margin-top:10px}
+.adminbody .msg.ok{color:var(--hot)}
+.adminbody .fine,.adminbody .hint{font:400 14px/1.5 var(--ui);color:var(--mute)}
+.adminbody .hint.bad{color:#ff6b5e}
+.adminbody .empty{background:var(--glass-fill);border:0;clip-path:var(--panel-cut);padding:22px 20px;color:var(--mute);font:400 15px var(--ui);text-align:center}
+
+/* panels: every old card becomes a glass panel */
+.adminbody .card,.adminbody .acard2,.adminbody .night,.adminbody .slot,.adminbody .plcard,.adminbody .plrow,.adminbody .banner,.adminbody .codes .person,.adminbody .staff li,.adminbody .tablewrap,.adminbody #brevo,.adminbody .src{
+  background:var(--glass)!important;border:0!important;border-radius:0;clip-path:var(--panel-cut);padding:18px 20px;text-align:left;color:var(--fg)}
+.adminbody .card.off,.adminbody .acard2.off,.adminbody tr.off td{opacity:.5}
+.adminbody .grid{display:grid;gap:10px}
+.adminbody .showcard{cursor:pointer;font:inherit;position:relative;padding-right:44px}
+.adminbody .showcard .go{position:absolute;right:20px;top:50%;transform:translateY(-50%);font:300 22px var(--ui);color:var(--chrome);letter-spacing:0;text-transform:none}
+.adminbody .showcard:hover h3{color:var(--hot)}
+.adminbody .chip{display:inline;background:none!important;border:0;padding:0;font:500 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--hot)}
+.adminbody .chip.alt{color:var(--mute)}
+
+/* buttons: every small old button is a ui-sm */
+.adminbody .mini,.adminbody .pa button,.adminbody .ab button,.adminbody .staff li button,.adminbody .btn.ghost,.adminbody .code button,.adminbody .slot .up{
+  display:inline-block;background:var(--glass-fill);border:0!important;color:var(--chrome);font:500 13px var(--ui);letter-spacing:0;text-transform:none;padding:9px 12px;cursor:pointer;clip-path:var(--sm-cut);width:auto;text-decoration:none}
+.adminbody .mini:hover,.adminbody .pa button:hover,.adminbody .ab button:hover,.adminbody .slot .up:hover{color:var(--fg)}
+.adminbody .staff li button,.adminbody .mini.danger,.adminbody [data-void],.adminbody .ab [data-rm]{color:#ff6b5e}
+.adminbody .btn:not(.ghost){display:block;width:100%;background:var(--hot);color:#000;border:0;font:500 17px/1 var(--ui);letter-spacing:.01em;text-transform:none;padding:19px 16px;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.adminbody .add1,.adminbody .pladd{display:block;width:100%;margin-top:10px;background:var(--glass-fill);border:0!important;color:var(--chrome);font:500 15px var(--ui);letter-spacing:0;text-transform:none;padding:15px;cursor:pointer;clip-path:var(--sm-cut);text-align:center}
+.adminbody .add1:hover,.adminbody .pladd:hover{color:var(--hot)}
+
+/* inputs inside the editors */
+.adminbody .act input,.adminbody .plrow input,.adminbody .plfields input[type=text],.adminbody .msform input,.adminbody .showqr select,.adminbody .unit input{
+  background:var(--glass-fill)!important;border:0!important;border-radius:0;color:var(--fg);font:400 16px var(--ui);padding:12px 14px;outline:none;clip-path:var(--sm-cut);min-width:0}
+.adminbody .act input:focus,.adminbody .plrow input:focus,.adminbody .plfields input:focus,.adminbody .msform input:focus{background:rgba(244,241,238,.1)!important}
+.adminbody input[type=file]{color:var(--mute);font:400 13px var(--ui);max-width:100%}
+.adminbody input[type=checkbox]{accent-color:var(--hot);width:18px;height:18px}
+
+/* forms and the add-something drawers */
+.adminbody .form{display:block;margin-top:8px}
+.adminbody details.add{margin-top:28px;text-align:center}
+.adminbody details.add>summary{list-style:none;cursor:pointer}
+.adminbody details.add>summary::-webkit-details-marker{display:none}
+.adminbody details.add[open]>summary{background:var(--fg);color:#000}
+.adminbody details:not(.add) summary{cursor:pointer;font:500 15px var(--ui);color:var(--chrome);padding:8px 0}
+.adminbody details.add>summary.ui-go{margin-top:0}
+.adminbody details.add[open]>summary.ui-go{background:var(--fg);color:#000}
+.adminbody .src{display:grid;gap:8px;margin-top:14px}
+.adminbody .src legend{float:left;width:100%;padding:0;margin:0 0 4px;font:500 13px var(--ui);color:var(--mute)}
+.adminbody .check,.adminbody .plchk,.adminbody .luopt{display:flex;gap:10px;align-items:center;font:400 15px var(--ui);color:var(--fg);margin-top:18px;text-align:left;cursor:pointer}
+.adminbody .unit{display:flex;gap:8px;border:0;background:none;padding:0;margin-top:12px}
+.adminbody .unit input{flex:1}
+.adminbody .unit .ui-go{width:auto;margin:0;padding:14px 22px}
+
+/* show view banner (lineup state) */
+.adminbody .banner{display:flex;flex-direction:column;gap:12px;font:400 15px/1.5 var(--ui)!important;letter-spacing:0!important;text-transform:none!important;margin-bottom:14px}
+.adminbody .banner b{color:var(--fg)}
+.adminbody .banner.on b{color:var(--hot)}
+.adminbody .banner .btn{width:auto;align-self:flex-start;padding:12px 18px;font-size:15px}
+
+/* lineup editor */
+.adminbody #luNights{display:grid;gap:12px}
+.adminbody .nh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
+.adminbody .acts{display:flex;flex-direction:column;gap:8px}
+.adminbody .act{display:grid;grid-template-columns:1fr 96px auto auto;gap:8px;align-items:center}
+.adminbody .act .at{width:96px}
+.adminbody .asec{display:flex;align-items:center;gap:6px;font:400 13px var(--ui);color:var(--mute);cursor:pointer;white-space:nowrap}
+.adminbody .asec:has(input:checked){color:var(--fg)}
+.adminbody .ab{display:flex;gap:4px}
+.adminbody .ab button{width:34px;padding:9px 0;text-align:center}
+.adminbody .luopts{margin:4px 0 12px}
+.adminbody .luhint{font:400 13px/1.5 var(--ui);color:var(--mute);margin:4px 0 0 28px;text-align:left}
+.adminbody .savebar{position:sticky;bottom:0;background:linear-gradient(transparent,#000 30%);padding:24px 0 12px;z-index:5}
+.adminbody .savebar .ui-go{margin-top:0}
+
+/* images */
+.adminbody .imgs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.adminbody .imgs.one{grid-template-columns:1fr}
+.adminbody .slot{display:flex;flex-direction:column;gap:10px;padding:14px}
+.adminbody .slot img{width:100%;height:auto;max-height:420px;object-fit:contain;background:rgba(0,0,0,.4)}
+.adminbody .imgs.one .slot img{max-height:320px}
+.adminbody .noimg{aspect-ratio:4/5;max-height:240px;background:var(--glass-fill);display:grid;place-items:center;color:var(--mute);font:400 13px var(--ui)}
+.adminbody .imgs.one .noimg{aspect-ratio:1200/630}
+
+/* tables: quiet rows inside a glass panel, scroll sideways on a phone */
+.adminbody .tablewrap{overflow-x:auto;padding:6px 8px;margin-top:6px}
+.adminbody table{border-collapse:collapse;width:100%;font:400 14px var(--ui);white-space:nowrap;color:var(--fg)}
+.adminbody th,.adminbody td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--glass-line)}
+.adminbody tr:last-child td{border-bottom:0}
+.adminbody td.num,.adminbody th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* tracks */
+.adminbody .qr{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:start}
+.adminbody .qr img{width:96px;height:96px;background:#fff;padding:4px}
+.adminbody .qr .mono{word-break:break-all}
+.adminbody .bar,.adminbody .plbar{display:block;height:3px;background:var(--glass-fill);margin-top:8px}
+.adminbody .bar i,.adminbody .plbar i{display:block;height:100%;background:var(--hot);width:0;transition:width .2s}
+.adminbody .showqr{border-top:1px solid var(--glass-line);padding-top:12px;display:grid;gap:8px}
+.adminbody .showqr label{font:500 13px var(--ui);color:var(--mute);letter-spacing:0;text-transform:none}
+.adminbody .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.adminbody .tools details{width:100%}
+.adminbody .row2{display:flex;justify-content:center;gap:8px;margin:18px 0 6px}
+
+/* staff list */
+.adminbody .staff{padding:0;margin:18px 0 0;display:grid;gap:8px}
+.adminbody .staff li{display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;word-break:break-all;font:400 15px var(--ui)}
+
+/* promo codes */
+.adminbody .codes{display:grid;gap:8px;margin:14px 0 8px}
+.adminbody .codes .person{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.adminbody .codes .person b{font:500 16px var(--ui);letter-spacing:.02em}
+
+/* artists tab */
+.adminbody .artists{display:grid;gap:10px;margin-top:10px}
+.adminbody .acard2{display:flex;flex-direction:column;gap:6px}
+.adminbody .acard2 .ah{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.adminbody .aguests{display:flex;flex-wrap:wrap;gap:4px 14px;font:400 14px var(--ui);color:var(--chrome)}
+.adminbody .aguests span{border:0;padding:0}
+.adminbody .atools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.adminbody .spin{display:inline-flex;align-items:center;gap:6px}
+.adminbody .asell{border-top:1px solid var(--glass-line);padding-top:8px;margin-top:4px;font:400 14px/1.5 var(--ui)}
+.adminbody .asell b,.adminbody .sellsum b{color:var(--hot)}
+.adminbody .asell .star{color:var(--hot);font-weight:500}
+.adminbody .sellsum{text-align:center;margin:6px 0 10px}
+.adminbody .msform{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;font:400 14px var(--ui);color:var(--chrome)}
+.adminbody .msform input{width:96px}
+.adminbody .msform small{flex-basis:100%;color:var(--mute);text-align:center}
+.adminbody .tlinks2 .msform{justify-content:flex-start;margin:12px 0 0}
+.adminbody .tlinks2 .msform input{flex:1 1 140px;width:auto}
+.adminbody .aprof{display:flex;gap:12px;align-items:flex-start;margin:8px 0 4px}
+.adminbody .aprof img{width:64px;height:64px;object-fit:cover;flex:none}
+.adminbody .aprof .abio{margin:6px 0;font:400 14px/1.5 var(--ui);white-space:pre-line}
+.adminbody .aprof .alinks{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 8px}
+.adminbody .aprof .alinks a{font:500 13px var(--ui);color:var(--chrome);text-transform:capitalize}
+.adminbody .aprof .arider{margin:6px 0 8px;padding:10px 12px;background:var(--glass-fill);font:400 14px/1.5 var(--ui);white-space:pre-line}
+.adminbody .aprof .arider b{display:block;font:500 13px var(--ui);color:var(--mute);margin-bottom:2px}
+.adminbody .aduo{margin:16px 0 4px;text-align:left}
+
+/* page music */
+.adminbody .plmode{display:flex;justify-content:center;gap:8px;margin:14px 0}
+.adminbody .plmode .ui-sm[aria-pressed=true]{background:var(--fg);color:#000}
+.adminbody .plrow{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;padding:12px}
+.adminbody .plrow input{flex:1 1 160px}
+.adminbody .pladd{display:flex;flex-direction:column;gap:6px}
+.adminbody .pladd input{display:none}
+.adminbody .plcard{display:flex;gap:12px;margin-bottom:8px;padding:14px}
+.adminbody .plcov{flex:0 0 84px;height:84px;background:var(--glass-fill);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.adminbody .plcov img{width:100%;height:100%;object-fit:cover}
+.adminbody .plcov span{font:400 12px var(--ui);color:var(--mute)}
+.adminbody .plcov input,.adminbody .plrep input{display:none}
+.adminbody .plfields{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.adminbody .plfields input[type=text]{width:100%}
+.adminbody .plbtns{display:flex;gap:6px;flex-wrap:wrap}
+.adminbody .plrep{cursor:pointer}
+
+/* door list night marks */
+.adminbody .nts{display:flex;gap:10px;margin-top:4px}
+.adminbody .nt{font:400 13px var(--ui);font-style:normal;color:var(--mute);border:0;padding:0}
+.adminbody .nt.in{color:var(--hot)}
+
+@media (max-width:420px){
+  .adminbody .act{grid-template-columns:1fr auto}
+  .adminbody .act .asec{grid-column:1;justify-self:start}
+  .adminbody .act .ab{grid-column:2;justify-content:flex-end}
+  .adminbody .imgs{grid-template-columns:1fr}
+}
+@media (min-width:900px){
+  .adminbody .grid{grid-template-columns:1fr 1fr}
+  .adminbody #luNights{grid-template-columns:1fr 1fr;align-items:start}
+  .adminbody .imgs{grid-template-columns:repeat(3,1fr)}
+  .adminbody .imgs.one{grid-template-columns:1fr}
+}
+.adminbody .aedit summary{padding:10px 0 0;font:500 14px var(--ui);color:var(--chrome)}
+.adminbody .when{font:400 13px var(--ui);letter-spacing:0;text-transform:none;color:var(--mute)}
+.adminbody .showqr .row2{justify-content:flex-start;margin:6px 0 0}
+.adminbody .showqr .row2 select{flex:1;min-width:0;margin:0}
+
+/* Promoter shows + tickets and prices editor (staff-shows.js) */
+.adminbody .sh-card{display:block;padding:20px 18px 18px;margin:0 0 14px;text-align:left;background:var(--glass);clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.adminbody .sh-card .ui-alt button,.adminbody .sh-card .ui-alt a{color:var(--fg)}
+.adminbody .sh-card .ui-k{margin:0}
+.adminbody .sh-name{font-family:var(--disp);text-transform:uppercase;font-size:28px;line-height:1;letter-spacing:.01em;margin:10px 0 6px;color:var(--fg);overflow-wrap:normal;word-break:normal}
+.adminbody .sh-card .ui-meta{margin:2px 0}
+.adminbody .sh-note{margin:10px 0 0;padding:10px 12px;background:var(--glass-fill);border:1px solid var(--glass-line);color:var(--fg);font-size:14px}
+.adminbody .sh-haves{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.adminbody .sh-have{font-size:12px;padding:5px 9px;border:1px solid var(--glass-line);color:var(--mute);background:var(--glass-fill)}
+.adminbody .sh-have.on{color:var(--fg);border-color:#3a3537}
+.adminbody .sh-have.on::first-letter{color:var(--hot)}
+.adminbody .sh-tix{display:grid;gap:4px;margin:0 0 6px}
+.adminbody .sh-tix small{display:block;color:var(--mute);font-size:13px}
+.adminbody .sh-tix b{color:var(--fg);font-weight:600}
+.adminbody .sh-card .ui-go{display:block;width:100%;text-align:center;margin-top:12px}
+.adminbody .sh-card .ui-alt{justify-content:center;margin-top:8px}
+.adminbody .sh-back,.adminbody .sh-ted{margin-top:14px}
+.adminbody .sh-back textarea{width:100%;min-height:84px;resize:vertical;margin-top:6px;font:inherit}
+.adminbody .sh-msg:empty{display:none}
+.adminbody #tkBox{text-align:left}
+.adminbody #tkBox>summary{display:block;text-align:center}
+.adminbody .te{display:grid;gap:14px;margin-top:14px;text-align:left}
+.adminbody .te-type{padding:14px;background:var(--glass);border:1px solid var(--glass-line)}
+.adminbody .te-type .ui-fl{display:block}
+.adminbody .te-type .te-name{width:100%;margin-top:6px}
+.adminbody .te-head,.adminbody .te-tier{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.9fr) minmax(0,1fr) 34px;gap:6px;align-items:center}
+.adminbody .te-head{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:10px 0 4px}
+.adminbody .te-tier{margin-bottom:6px}
+.adminbody .te-tier .ui-field{width:100%;min-width:0;margin:0;padding-left:10px;padding-right:8px}
+.adminbody .te-x{height:40px;background:none;border:1px solid var(--glass-line);color:var(--mute);cursor:pointer}
+.adminbody .te-x:hover{color:var(--fg)}
+.adminbody .te-nights{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:14px;color:var(--fg)}
+.adminbody .te-on{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:var(--fg)}
+.adminbody .te .ui-sm{justify-self:start;margin-top:4px}
+.adminbody .te>.ui-go{width:100%}
+/* two big actions side by side: Add a guest (green) and Add an artist (bone outline-free panel) */
+.adminbody .pair{display:flex;gap:10px;margin-top:26px}
+.adminbody .pair .ui-go{flex:1;margin-top:0;padding:18px 10px}
+.adminbody .pair .ui-go.alt{background:var(--fg);color:#000}
+.adminbody .pair .ui-go.alt:hover{background:var(--hot)}
+
+/* ---------- full pass: Needs you actions, person sheet, Email screen ---------- */
+.adminbody #home{display:none}
+.adminbody .sv-title{font:400 clamp(30px,7vw,46px)/1 var(--disp)!important;text-transform:uppercase;letter-spacing:.01em;overflow-wrap:normal;word-break:normal;hyphens:none}
+
+/* Needs you: a row opens in place with the people behind it */
+.adminbody .nd{margin-bottom:26px}
+.adminbody .nd-box[hidden]{display:none}
+.adminbody .nd-box{padding:4px 20px 18px;display:grid;gap:10px}
+.adminbody .nd-item{background:var(--glass-fill);clip-path:var(--sm-cut);padding:14px 16px}
+.adminbody .nd-item b{font:500 16px/1.3 var(--ui)}
+.adminbody .nd-item small{margin-top:2px}
+.adminbody .nd-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.adminbody .nd-form:empty{display:none}
+.adminbody .nd-form{margin-top:12px;display:grid;gap:10px}
+.adminbody .nd-form form{display:grid;gap:10px}
+.adminbody .nd-form textarea{min-height:120px}
+
+/* Door List: tap a name, the sheet opens under it */
+.adminbody .ui-glass>.gp.on{background:var(--glass-fill)}
+.adminbody .ui-glass>.gp.on b{color:var(--hot)}
+.adminbody .gsheet{background:var(--glass-fill);padding:4px 20px 18px;border-top:0!important}
+.adminbody .kv2{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--glass-line);font:400 14px/1.4 var(--ui)}
+.adminbody .kv2 span{color:var(--mute)}
+.adminbody .kv2 b{font:500 14px/1.4 var(--ui);text-align:right;overflow-wrap:anywhere;margin:0}
+.adminbody .gacts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.adminbody .gsheet .ui-note{text-align:left;margin-top:10px}
+.adminbody #gfilter{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.adminbody #gfilter::-webkit-scrollbar{display:none}
+.adminbody #gfilter>*{flex:none}
+
+/* member add form under an act */
+.adminbody .mform{display:grid;gap:10px;margin-top:12px}
+
+/* Email screen */
+.adminbody .pair2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.adminbody .pair2{grid-template-columns:1fr}}
+.adminbody .em-aud{flex-wrap:wrap;justify-content:flex-start}
+.adminbody .em-count{font:500 15px var(--ui);color:var(--hot);margin:10px 0 18px;text-align:left}
+.adminbody .em-prev{background:#000;border:1px solid var(--glass-line);padding:22px 20px;text-align:left;margin-bottom:16px}
+.adminbody .em-prev h3{font:700 22px/1.2 var(--ui);color:var(--fg);margin:14px 0 10px}
+.adminbody .em-prev p{font:400 15px/1.55 var(--ui);color:var(--chrome);margin:0 0 10px}
+.adminbody .em-mark{font:700 13px var(--ui);letter-spacing:.08em;color:var(--fg)}
+.adminbody .em-mark i{font-style:normal;color:var(--hot)}
+.adminbody .em-cta{display:inline-block;background:var(--hot);color:#000;font:700 15px var(--ui);padding:12px 20px;margin:6px 0 16px;clip-path:var(--sm-cut)}
+.adminbody .em-foot{font:400 12px/1.5 var(--ui);color:#6f6a67;border-top:1px solid var(--glass-line);padding-top:12px}
+.adminbody .em-bar{height:6px;background:var(--glass-fill);margin:14px 0 8px;overflow:hidden}
+.adminbody .em-bar i{display:block;height:100%;width:0;background:var(--hot);transition:width .4s}
+.adminbody #emRun{margin:12px 0}
+.adminbody .pc.off{opacity:.55}
+.adminbody .pc-acts{display:flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.adminbody .act .apass{grid-column:1/-1;justify-self:start;font:500 13px var(--ui);color:var(--hot);background:none;border:0;padding:0 0 4px;margin-top:-2px}
+.adminbody .act button.apass.no{color:var(--chrome);text-decoration:underline;cursor:pointer}
+.adminbody .alu{margin:18px 0 4px}
+.adminbody .nd-item .ui-field,.adminbody .nd-item .ui-sm,.adminbody .gsheet .ui-sm{background:#2A2A2A}
+.adminbody .nd-item .ui-field:focus{background:#333}
+.adminbody .gsheet .ui-sm.hot{background:var(--hot);color:#000}
+.adminbody #aluNote{text-align:left;margin-top:6px}
+.adminbody .panel>.ui-title:first-child{margin-top:30px;margin-bottom:22px}
+
+/* Home: our money, top performers, every show with search. Analytics charts. */
+.adminbody .st-money{text-align:center;margin:8px 0 6px}
+.adminbody .st-money .ui-stat{margin-top:12px}
+.adminbody .st-r{text-align:right;flex:none}
+.adminbody .st-r b{font:500 17px/1.25 var(--ui)}
+.adminbody .st-r small{margin-top:3px}
+.adminbody #tnQ{margin:0 0 10px}
+.adminbody .tn-list>.off{opacity:.5}
+.adminbody .st-chart{background:var(--glass);clip-path:var(--panel-cut);padding:16px 18px 12px;text-align:left}
+.adminbody .st-chart svg{display:block;width:100%;height:160px}
+.adminbody .st-ct{font:400 14px var(--ui);color:var(--mute);margin:0 0 10px}
+.adminbody .st-ct b{font:500 20px var(--ui);color:var(--fg);margin-right:4px}
+.adminbody .st-empty{padding:22px 18px;text-align:center}
+.adminbody .st-why{max-width:520px;margin:18px auto 0}
+.adminbody .st-chart svg{height:142px}
+.adminbody .st-ax{display:flex;justify-content:space-between;font:400 12px var(--ui);color:var(--mute);margin-top:8px}
+.adminbody #tnMoney .st-money{margin-top:0}
+.adminbody #tnMoney{padding-top:30px}
+.adminbody #tnNeeds .ui-lab:first-child{margin-top:34px}
+.adminbody .st-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:22px 0 4px}
+@media (max-width:560px){.adminbody .st-tiles{grid-template-columns:repeat(2,1fr)}}
+.adminbody .st-tile{display:block;background:var(--glass);clip-path:var(--sm-cut);padding:16px 14px 14px;text-align:left;text-decoration:none;color:var(--fg)}
+.adminbody .st-tile b{display:block;font:300 34px/1 var(--ui);letter-spacing:-.03em}
+.adminbody .st-tile span{display:block;font:500 14px var(--ui);margin-top:8px}
+.adminbody .st-tile small{display:block;font:400 12px var(--ui);color:var(--mute);margin-top:2px}
+.adminbody .st-tile:hover span{color:var(--hot)}
+.adminbody .st-jump{position:sticky;top:44px;z-index:5;display:flex;justify-content:center;gap:4px;background:#000;padding:8px 0;margin:0 0 6px;overflow-x:auto;scrollbar-width:none}
+.adminbody .st-jump a{flex:none;font:500 13px var(--ui);color:var(--chrome);text-decoration:none;padding:8px 12px;background:var(--glass-fill)}
+.adminbody .st-jump a:hover{color:var(--hot)}
+.adminbody .st-h{font:400 clamp(30px,7vw,44px)/1 var(--disp);text-transform:uppercase;letter-spacing:.01em;margin:58px 0 8px;text-align:center}
+.adminbody .st-hs{max-width:520px;margin:0 auto 6px}
+.adminbody .st-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
+@media (max-width:560px){.adminbody .st-nums{grid-template-columns:repeat(2,1fr);row-gap:18px}}
+.adminbody section[id^="an-"]{scroll-margin-top:100px}
