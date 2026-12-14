@@ -39,7 +39,7 @@ export function sitemapUrls(out, siteUrl) {
       let html = null;
       try { html = readFileSync(join(p, "index.html"), "utf8"); } catch { /* folder without a page */ }
       // /shows/index.html is the same page as /shows, already listed.
-      if (html && r !== "shows" && indexable(html)) urls.push(`${siteUrl}/${r}${r === "underground" ? "/" : ""}`);
+      if (html && r !== "shows" && indexable(html)) urls.push(`${siteUrl}/${r}/`);
       if (depth === 0 && (name === "a" || name === "shows")) walk(p, r, 1);
     }
   };
