@@ -324,13 +324,13 @@ async function artistPages() {
     const title = `${p.name} on Subduction`, desc = `Music, free downloads and shows from ${p.name}.`;
     const image = /^https:\/\/[^"<>\s]+$/.test(p.photo_url || "") ? p.photo_url : `${pub.siteUrl}/assets/og.jpg`;
     const html = base
-      .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">\n<meta property="og:url" content="${pub.siteUrl}/a/${p.slug}">`)
+      .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(title)}">\n<meta property="og:url" content="${pub.siteUrl}/a/${p.slug}/">`)
       .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(desc)}">`)
       .replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${esc(image)}">`)
       .replace(/<meta name="twitter:title" content="[^"]*">/, `<meta name="twitter:title" content="${esc(title)}">`)
       .replace(/<meta name="twitter:description" content="[^"]*">/, `<meta name="twitter:description" content="${esc(desc)}">`)
       .replace(/<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${esc(image)}">`)
-      .replace(/<title>[^<]*<\/title>/, `<title>${esc(p.name)} · Subduction</title>\n<link rel="canonical" href="${pub.siteUrl}/a/${p.slug}">`)
+      .replace(/<title>[^<]*<\/title>/, `<title>${esc(p.name)} · Subduction</title>\n<link rel="canonical" href="${pub.siteUrl}/a/${p.slug}/">`)
       .replace("<script src=", `<script>window.__ARTIST=${jsonInline(p.slug)};</script><script src=`);
     mkdirSync(join(out, "a", p.slug), { recursive: true });
     // Snapshot the page into the HTML so it draws instantly, before the function answers (the live answer still
@@ -459,7 +459,7 @@ async function directoryPages() {
     const title = `Dubstep shows in ${where}`;
     const desc = `Upcoming dubstep and riddim shows in ${where}. Flyers, dates and tickets in one list.`;
     const ogTitle = `${c.city}${c.state ? ", " + c.state : ""} dubstep shows`;
-    const pageUrl = `${pub.siteUrl}/shows/${path}`;
+    const pageUrl = `${pub.siteUrl}/shows/${path}/`;
     let list = '<p class="loading">Loading.</p>';
     if (shows && c.n === 0) {
       const links = withShows.map(([p, o]) => `<a class="chip" href="/shows/${p}">${esc(o.city)}, ${esc(o.state)} <b>${o.n}</b></a>`).join("");

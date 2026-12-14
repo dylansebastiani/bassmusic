@@ -28,8 +28,8 @@ page("shows/review", "<title>Review</title>");
 const urls = sitemapUrls(out, "https://x.test");
 rmSync(out, { recursive: true, force: true });
 assert.deepEqual(urls.sort(), [
-  "https://x.test/", "https://x.test/a/dj-one", "https://x.test/bass-night", "https://x.test/fees.html",
-  "https://x.test/shows", "https://x.test/shows/peoria-il", "https://x.test/underground/",
+  "https://x.test/", "https://x.test/a/dj-one/", "https://x.test/bass-night/", "https://x.test/fees.html",
+  "https://x.test/shows", "https://x.test/shows/peoria-il/", "https://x.test/underground/",
 ].sort());
 
 const xml = sitemapXml(["https://x.test/a&b"], "2026-11-29");
