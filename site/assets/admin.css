@@ -70,7 +70,8 @@
 .adminbody #luNights{display:grid;gap:12px}
 .adminbody .nh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:12px}
 .adminbody .acts{display:flex;flex-direction:column;gap:8px}
-.adminbody .act{display:grid;grid-template-columns:1fr 96px auto auto;gap:8px;align-items:center}
+.adminbody .act{display:grid;grid-template-columns:96px 1fr auto;gap:8px;align-items:center}
+.adminbody .act .an{grid-column:1/-1}
 .adminbody .act .at{width:96px}
 .adminbody .asec{display:flex;align-items:center;gap:6px;font:400 13px var(--ui);color:var(--mute);cursor:pointer;white-space:nowrap}
 .adminbody .asec:has(input:checked){color:var(--fg)}
@@ -167,9 +168,6 @@
 .adminbody .nt.in{color:var(--hot)}
 
 @media (max-width:420px){
-  .adminbody .act{grid-template-columns:1fr auto}
-  .adminbody .act .asec{grid-column:1;justify-self:start}
-  .adminbody .act .ab{grid-column:2;justify-content:flex-end}
   .adminbody .imgs{grid-template-columns:1fr}
 }
 @media (min-width:900px){
