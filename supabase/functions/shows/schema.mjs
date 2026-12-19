@@ -3,6 +3,8 @@
 // ceil((price + fee + 30) / (1 - 0.029)). A $25 ticket with a $1.50 fee is $27.61.
 // T.O.F.T.U. (slug underground, event 63b511f3-d838-404f-9c2e-5d4b98fbf013) is left out
 // through the end of Jan 9, 2027 Chicago time. Its /underground/ page is not edited here.
+// Performers are the night's public lineup (acts marked secret stay out). validFrom is when the show's
+// page went public, the earliest moment anyone could buy.
 
 export const TOFTU_ID = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
 export const TOFTU_SLUG = "underground";
@@ -107,11 +109,21 @@ export function eventJsonLd(input, now = Date.now()) {
   if (images.length) event.image = images;
   const org = plain(input.organizerName, 200);
   if (org) event.organizer = { "@type": "Organization", name: org };
+  const acts = [];
+  for (const n of nights) {
+    for (const a of Array.isArray(n && n.lineup) ? n.lineup : []) {
+      if (!a || a.secret) continue;
+      const act = plain(a.name, 120);
+      if (act && !acts.includes(act)) acts.push(act);
+    }
+  }
+  if (acts.length) event.performer = acts.map((act) => ({ "@type": "PerformingGroup", name: act }));
+  const validFrom = iso(input.onSaleAt) ? new Date(input.onSaleAt).toISOString() : null;
 
   if (typeof input.feePerTicket === "number" && input.feePerTicket >= 0 && Array.isArray(input.offers) && input.offers.length) {
     const offers = input.offers.map((o) => {
       const availability = o.soldOut ? "https://schema.org/SoldOut" : input.salesOpen ? "https://schema.org/InStock" : "https://schema.org/PreOrder";
-      return {
+      const offer = {
         "@type": "Offer",
         name: plain(o.name, 120) || "Ticket",
         price: (allInCents(o.priceCents, input.feePerTicket) / 100).toFixed(2),
@@ -119,6 +131,8 @@ export function eventJsonLd(input, now = Date.now()) {
         url: pageUrl,
         availability,
       };
+      if (validFrom) offer.validFrom = validFrom;
+      return offer;
     });
     event.offers = offers.length === 1 ? offers[0] : offers;
   }

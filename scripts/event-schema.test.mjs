@@ -1,6 +1,7 @@
 // Locks Event markup to approved promoter shows, the checkout price, and the T.O.F.T.U. hold.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { TOFTU_ON_SALE, toftuAllInCents, toftuEvents } from "./toftu-schema.mjs";
 import { allInCents, currentTier, eventJsonLd, offerInputs, schemaHeld, TOFTU_ID, TOFTU_SCHEMA_AFTER, TOFTU_SLUG } from "../supabase/functions/shows/schema.mjs";
 
 assert.equal(allInCents(2500, 150), 2761);
@@ -52,6 +53,18 @@ assert.equal(ev.offers.priceCurrency, "USD");
 assert.equal(ev.offers.url, "https://subduction.art/nightshift");
 assert.equal(ev.offers.availability, "https://schema.org/InStock");
 assert.equal(ev.organizer.name, "North Crew");
+assert.equal(ev.performer, undefined);
+assert.equal(ev.offers.validFrom, undefined);
+
+// Performers come from the public lineup only, deduped, secret acts left out. validFrom is the publish time.
+const withActs = eventJsonLd({
+  ...base, onSaleAt: "2026-11-30T18:00:00.123456+00:00",
+  nights: [{ ...base.nights[0], lineup: [{ name: "SUBPLAY" }, { name: "Hidden Act", secret: true }, { name: " SUBPLAY " }, { name: "" }] }],
+}, before);
+assert.deepEqual(withActs.performer, [{ "@type": "PerformingGroup", name: "SUBPLAY" }]);
+assert.equal(withActs.offers.validFrom, "2026-11-30T18:00:00.123Z");
+assert.equal(JSON.stringify(withActs).includes("Hidden Act"), false);
+assert.equal(eventJsonLd({ ...base, onSaleAt: "not a date" }, before).offers.validFrom, undefined);
 
 const secretAddr = "742 Evergreen Terrace";
 const secret = eventJsonLd({ ...base, locationSecret: true, address: secretAddr, venue: "Real Venue Name" }, before);
@@ -88,8 +101,9 @@ assert.deepEqual(offers.map((o) => o.name), ["GA"]);
 
 const root = new URL("..", import.meta.url);
 const tickets = readFileSync(new URL("site/tickets.html", root), "utf8");
-// Dylan approved a static, venue-free Event block on /underground/ for search (issue #68):
-// two nights, "Secret Location", no street, no price. Anything else stays out.
+// Dylan approved a static, venue-free Event block in the /underground/ source for search (issue #68):
+// two nights, "Secret Location", no street, no price in the source. Price and performers are added to
+// the BUILT copies only, from the live tickets snapshot (see toftuEvents below).
 const ld = tickets.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
 assert.ok(ld, "tickets.html carries the T.O.F.T.U. Event markup");
 assert.equal(tickets.split("application/ld+json").length, 2);
@@ -110,7 +124,43 @@ assert.match(build, /63b511f3-d838-404f-9c2e-5d4b98fbf013/);
 assert.match(build, /2027-01-10T00:00:00-06:00/);
 // Search: both built copies point Google at /underground/ and give the Event block its "@context".
 assert.match(build, /rel="canonical" href="\$\{TOFTU_URL\}"/);
-assert.match(build, /"@context": "https:\/\/schema.org"/);
+assert.match(build, /toftuEvents\(Array\.isArray\(nights\) \? nights : \[nights\], toftuSnap\)/);
+
+// Built-copy enrichment: performers per night, priced offers matching the page's all-in price.
+assert.equal(toftuAllInCents(2800), 2915);
+assert.equal(toftuAllInCents(0), 0);
+const snap = {
+  event: { sales_open: true },
+  nights: [
+    { id: "n1", starts_at: "2027-01-09T00:00:00+00:00", lineup: [{ name: "B3RMUDA" }, { name: "Secret", secret: true }] },
+    { id: "n2", starts_at: "2027-01-10T00:00:00+00:00", lineup: [{ name: "SUBPLAY" }] },
+  ],
+  types: [
+    { slug: "fri", name: "Fri Jan 8", night_ids: ["n1"], on_sale: true, sold_out: false, tier: { price_cents: 2800 } },
+    { slug: "sat", name: "Sat Jan 9", night_ids: ["n2"], on_sale: true, sold_out: true, tier: { price_cents: 2800 } },
+    { slug: "pass", name: "2-Day Pass", night_ids: ["n1", "n2"], on_sale: true, sold_out: false, tier: { price_cents: 5200 } },
+    { slug: "vip", name: "VIP", night_ids: ["n1"], on_sale: false, tier: { price_cents: 9900 } },
+  ],
+};
+const built = toftuEvents(nights, snap);
+assert.equal(built[0]["@context"], "https://schema.org");
+assert.equal(built[0].organizer.name, "T.O.F.T.U.");
+assert.deepEqual(built[0].performer, [{ "@type": "PerformingGroup", name: "B3RMUDA" }]);
+assert.deepEqual(built[0].offers.map((o) => [o.name, o.price, o.priceCurrency, o.availability, o.validFrom]), [
+  ["Fri Jan 8", "29.15", "USD", "https://schema.org/InStock", TOFTU_ON_SALE],
+  ["2-Day Pass", "53.87", "USD", "https://schema.org/InStock", TOFTU_ON_SALE],
+]);
+assert.equal(built[1].offers[0].availability, "https://schema.org/SoldOut");
+assert.deepEqual(built[1].performer.map((p) => p.name), ["SUBPLAY"]);
+for (const b of built) {
+  assert.equal(b.location.address.streetAddress, undefined);
+  for (const o of [].concat(b.offers)) assert.equal(o.url, "https://subduction.art/underground/");
+}
+assert.equal(toftuEvents(nights, { ...snap, event: { sales_open: false } })[0].offers[0].availability, "https://schema.org/PreOrder");
+// No snapshot: the url-only offer stays, nothing invented.
+const bare = toftuEvents(nights, null);
+assert.equal(bare[0].offers.price, undefined);
+assert.equal(bare[0].performer, undefined);
 assert.match(build, /join\(out, "underground", "index.html"\), join\(out, "tickets.html"\)\]\) writeFileSync\(p, underSeo/);
 const show = readFileSync(new URL("site/assets/show.js", root), "utf8");
 assert.match(show, /slug === "underground"\) \{ location\.replace\("tickets\.html/);
