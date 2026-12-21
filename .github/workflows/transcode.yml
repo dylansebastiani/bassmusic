@@ -18,7 +18,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Get ffmpeg
-        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+        # The runner image carries extra package sources (e.g. Microsoft's) that sometimes go down. A broken
+        # extra source must not stop the run, so a failed index refresh is allowed and the install is retried.
+        run: |
+          command -v ffmpeg && exit 0
+          for i in 1 2 3; do
+            sudo apt-get update -qq || echo "Some package sources failed to refresh, carrying on."
+            sudo apt-get install -y -qq ffmpeg && exit 0
+            sleep 20
+          done
+          exit 1
       - name: Convert
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
