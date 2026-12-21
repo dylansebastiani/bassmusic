@@ -10,6 +10,7 @@ import { KNOWN_CITIES, jsonInline } from "./cities.mjs";
 import { withChrome } from "./chrome.mjs";
 import { ROOT_PAGES, orgSchema, sitemapUrls, sitemapXml, withCanonical } from "./seo.mjs";
 import { cityPath, publicCard } from "../supabase/functions/directory/listing.mjs";
+import { TOFTU_URL, toftuEvents } from "./toftu-schema.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const cfg = JSON.parse(readFileSync(join(root, "config/stack.json"), "utf8"));
@@ -128,12 +129,14 @@ writeFileSync(join(out, "underground", "index.html"),
   readFileSync(join(out, "tickets.html"), "utf8").replace("<head>", '<head>\n<base href="/">'));
 // Inline the public tickets GET so nights and prices paint instantly; the page refreshes from the live GET.
 // A failure here never fails the build; the page just ships without #evt-data.
+let toftuSnap = null;
 try {
   if (!pub.supabaseUrl) throw new Error("no SUPABASE_URL");
   const r = await fetch(`${pub.supabaseUrl}/functions/v1/tickets?e=underground`, { signal: AbortSignal.timeout(15000) });
   const j = await r.json();
   if (!r.ok || !j || !j.event || !j.nights || !j.types) throw new Error("bad response");
   const snap = { event: j.event, nights: j.nights, types: j.types, stripe_key: j.stripe_key };
+  toftuSnap = snap;
   const tag = `<script id="evt-data" type="application/json">${JSON.stringify(snap).replace(/</g, "\\u003c")}</script>`;
   const ugPath = join(out, "underground", "index.html"), ugHtml = readFileSync(ugPath, "utf8");
   const at = ugHtml.indexOf('<script src="assets/tickets.js'); // must sit before the script that reads it
@@ -142,8 +145,8 @@ try {
 } catch (e) { console.warn("build: /underground/ ships without inlined tickets:", e.message); }
 // Search: the T.O.F.T.U. page lives at two addresses (/underground/ and /tickets.html), so both built copies
 // name /underground/ as the one to index. Its Event block (issue #68) gets the "@context" Google needs to read
-// it, plus the organizer. Built copies only. The source page and its script are never edited.
-const TOFTU_URL = "https://subduction.art/underground/";
+// it, the organizer, and (from the same tickets snapshot as #evt-data) performers and priced offers.
+// Built copies only. The source page and its script are never edited.
 for (const p of [join(out, "underground", "index.html"), join(out, "tickets.html")]) writeFileSync(p, underSeo(readFileSync(p, "utf8")));
 function underSeo(html) {
   const canon = `<link rel="canonical" href="${TOFTU_URL}">`;
@@ -151,10 +154,7 @@ function underSeo(html) {
   return html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/, (m, body) => {
     let nights;
     try { nights = JSON.parse(body); } catch { console.warn("build: T.O.F.T.U. Event block unreadable, left as is"); return m; }
-    const list = (Array.isArray(nights) ? nights : [nights]).map((n) => ({
-      "@context": "https://schema.org", ...n,
-      organizer: n.organizer || { "@type": "Organization", name: "T.O.F.T.U.", url: TOFTU_URL },
-    }));
+    const list = toftuEvents(Array.isArray(nights) ? nights : [nights], toftuSnap);
     return `<script type="application/ld+json">${JSON.stringify(list).replace(/</g, "\\u003c")}</script>`;
   });
 }
