@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Subduction">
+<meta property="og:title" content="Ticket fee calculator for dubstep shows · Subduction">
+<meta name="description" content="See what buyers pay on Subduction and on typical percentage-fee platforms. Subduction uses the live checkout math. The other numbers are estimates.">
+<meta property="og:description" content="See what buyers pay on Subduction and on typical percentage-fee platforms. Subduction uses the live checkout math. The other numbers are estimates.">
+<meta property="og:image" content="https://subduction.art/assets/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ticket fee calculator for dubstep shows · Subduction">
+<meta name="twitter:description" content="See what buyers pay on Subduction and on typical percentage-fee platforms. Subduction uses the live checkout math. The other numbers are estimates.">
+<meta name="twitter:image" content="https://subduction.art/assets/og.jpg">
+<meta name="theme-color" content="#000000">
+<link rel="preload" href="assets/fonts/anton-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:"Anton";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/anton-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Bungee";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/bungee-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Archivo";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/archivo-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Archivo";font-style:normal;font-weight:500;font-display:swap;src:url(assets/fonts/archivo-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Archivo";font-style:normal;font-weight:600;font-display:swap;src:url(assets/fonts/archivo-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Mono";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/space-mono-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Mono";font-style:normal;font-weight:700;font-display:swap;src:url(assets/fonts/space-mono-latin-700-normal.woff2) format("woff2")}</style>
+<link rel="stylesheet" href="assets/app.css?v=393e192ee3">
+<link rel="stylesheet" href="/assets/chrome.css?v=b5c4228e4f">
+<link rel="stylesheet" href="assets/ui.css?v=1096d615d9">
+<style>
+/* Layout only. The look comes from ui.css (.ui-page). */
+.wrap{max-width:560px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:26px 0 22px}
+label{display:block;font:500 13px var(--ui);color:var(--mute);text-align:left;margin-bottom:8px}
+.fields input{width:100%}
+.note{font:400 16px/1.5 var(--ui);color:var(--chrome);min-height:3.2em;margin:0 auto 22px;max-width:40ch}
+.bars{display:flex;flex-direction:column;background:var(--glass);text-align:left;padding:6px 20px;margin:0 0 8px;
+  clip-path:polygon(var(--cut-lg) 0,100% 0,100% calc(100% - var(--cut-lg)),calc(100% - var(--cut-lg)) 100%,0 100%,0 var(--cut-lg))}
+.bars-h{font:500 13px/1 var(--ui);color:var(--mute);padding:14px 0 12px}
+.head,.fee{display:grid;grid-template-columns:minmax(0,1fr) 64px 76px;gap:8px 12px;align-items:center}
+.head{font:400 12px/1 var(--ui);color:var(--mute);padding-bottom:10px}
+.fee{padding:14px 0;border-top:1px solid var(--glass-line);font:500 16px/1.25 var(--ui)}
+.head span:nth-child(n+2),.amt,.buyer{text-align:right;font-variant-numeric:tabular-nums}
+.amt,.buyer{font-weight:400;color:var(--chrome)}
+.fee .track{grid-column:1 / -1;height:3px;background:var(--glass-fill)}
+.fee .track b{display:block;height:100%;width:0;background:#6c6567}
+.fee small{display:inline;font:400 12px var(--ui);color:var(--mute);margin-left:8px}
+.fee.us,.fee.us .amt,.fee.us .buyer{color:var(--hot)}
+.fee.us .track b{background:var(--hot)}
+.show{margin-top:22px;display:flex;flex-direction:column;gap:8px}
+.show p{font:400 15px/1.5 var(--ui);color:var(--chrome);max-width:44ch;margin:0 auto}
+.gets{margin-top:56px}
+.checks{list-style:none;padding:0;margin:14px auto 0;display:grid;gap:10px;width:fit-content;max-width:100%;text-align:left}
+.checks li{position:relative;padding-left:26px;font:400 15px/1.45 var(--ui);color:var(--chrome)}
+.checks li::before{content:"";position:absolute;left:0;top:.42em;width:12px;height:7px;border-left:2px solid var(--hot);border-bottom:2px solid var(--hot);transform:rotate(-45deg)}
+.start{display:grid;justify-items:center;gap:16px;margin-top:32px}
+.go{display:block;width:100%;text-align:center;font:500 17px/1 var(--ui);letter-spacing:.01em;padding:19px 16px;background:var(--hot);color:#000;text-decoration:none;
+  clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.go:hover{background:#fff}
+.go.ghost{width:auto;background:none;color:var(--chrome);clip-path:none;padding:6px 0;font-size:15px}
+.go.ghost:hover{background:none;color:var(--hot)}
+.sources{margin-top:48px;color:var(--mute);font:400 13px/1.6 var(--ui);text-align:left}
+.sources p+p{margin-top:10px}
+.sources a{color:var(--chrome)}
+</style>
+<script>window.STACK={"labelName":"Subduction","membershipName":"Subduction","siteUrl":"https://subduction.art","fromName":"Dylan @ Subduction","fromEmail":"hello@subduction.art","replyTo":"","contactEmail":"hello@subduction.art","mailingAddress":"802 South Morris Avenue, Bloomington, IL 61701","social":{"instagram":"","tiktok":"","facebook":""},"headlines":{"A":"Get in early.","B":"Hear it first."},"subhead":"Subduction sells tickets for underground and bass promoters, gives every booked artist a free page, and gives every ticket buyer free unreleased tracks.","cta":"GET IN","microcopy":"Free. No spam. Unsubscribe anytime.","eventHeadline":"Location confirmed: {{EVENT_NAME}}.","eventSubhead":"The track you just heard is already below. Going under puts it in your collection.","perks":[{"icon":"01","title":"Unreleased tracks","body":"Free, and only for members. Every track lands on your page the moment you unlock it."},{"icon":"02","title":"Your collection","body":"One page with every track you've unlocked. Play it there or download the WAV."},{"icon":"03","title":"Shows first","body":"Members hear where and when before it's posted anywhere."},{"icon":"04","title":"Out in the wild","body":"We leave something behind at every show. Find it, scan it, and the track is yours."}],"smsConsentText":"Text me drops and show alerts from {{LABEL_NAME}}. Msg & data rates may apply. Msg frequency varies. Reply STOP to opt out. Consent not required to join.","ageText":"I'm 13 or older.","socialProofMin":100,"referralTiers":[{"referrals":1,"tier":"entries_x2","label":"First look at the next drop"},{"referrals":3,"tier":"early_file","label":"An unreleased track, 48 hours before members"},{"referrals":10,"tier":"merch","label":"Merch on us"}],"logoUrl":"assets/logo.png","supabaseUrl":"https://hxfuelulxsituzcgsvhg.supabase.co","turnstileSiteKey":"0x4AAAAAAFZadT27taMa0fvL"};</script><script>(function(){
+var P={"m":"2127463657899244","g":"G-X6VM4P4QXW","t":"DC4UH0RC77U703IGPCMG"},FULL=true,EV=true,T=window.Trk={};
+try{if(localStorage.getItem("stack_admin"))return}catch(e){}
+var q=new URLSearchParams(location.search),first=location.pathname.split("/")[1]||"";
+if(q.get("preview")==="1"||q.get("test")==="1")return;
+if(FULL&&(first==="underground"||q.get("e")==="underground"))return;
+var OK={e:1,ref:1,src:1,utm_source:1,utm_medium:1,utm_campaign:1,utm_content:1,utm_term:1,fbclid:1,gclid:1,ttclid:1};
+function bad(k,v){return !OK[k]||/@|cs_/i.test(v)}
+function isClean(){q=new URLSearchParams(location.search);var ok=true;q.forEach(function(v,k){if(bad(k,v))ok=false});
+if(/[=@]/.test(location.hash))ok=false;
+var r=document.referrer;if(r.indexOf(location.origin)===0){var rh=r.split("#");if(rh[1]&&/[=@]/.test(rh[1]))ok=false;new URLSearchParams(rh[0].split("?")[1]||"").forEach(function(v,k){if(bad(k,v))ok=false})}return ok}
+function cleanUrl(){var u=new URLSearchParams();q.forEach(function(v,k){if(!bad(k,v))u.append(k,v)});var s=u.toString();return location.origin+location.pathname+(s?"?"+s:"")}
+var ref=document.referrer;if(ref.indexOf(location.origin)===0)ref=location.origin+ref.slice(location.origin.length).split(/[?#]/)[0];
+var slug=(first&&!/\./.test(first)?first:q.get("e")||"").replace(/[^a-z0-9-]/gi,"").toLowerCase()||"show";
+var gOn=false,pOn=false;
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+gtag("js",new Date());
+gtag("config",P.g,{send_page_view:false,allow_ad_personalization_signals:false});
+gtag("event","page_view",{page_location:cleanUrl(),page_referrer:ref,page_title:document.title});
+var gs=document.createElement("script");gs.async=true;gs.src="https://www.googletagmanager.com/gtag/js?id="+P.g;document.head.appendChild(gs);gOn=true;
+T.pix=function(){
+if(pOn||!isClean())return;pOn=true;
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version="2.0";n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,"script","https://connect.facebook.net/en_US/fbevents.js");
+fbq("set","autoConfig",false,P.m);fbq("init",P.m);fbq("track","PageView");
+!function(w,d,t){w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie"];ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e};ttq.load=function(e,n){var r="https://analytics.tiktok.com/i18n/pixel/events.js";ttq._i=ttq._i||{};ttq._i[e]=[];ttq._i[e]._u=r;ttq._t=ttq._t||{};ttq._t[e]=+new Date;ttq._o=ttq._o||{};ttq._o[e]=n||{};var s=d.createElement("script");s.type="text/javascript";s.async=!0;s.src=r+"?sdkid="+e+"&lib="+t;var x=d.getElementsByTagName("script")[0];x.parentNode.insertBefore(s,x)};ttq.load(P.t);ttq.page()}(window,document,"ttq");
+};
+T.pix();
+if(EV){
+T.view=function(){if(!pOn){gtag("event","view_item",{items:[{item_id:slug,item_name:slug}]});return}
+fbq("track","ViewContent",{content_type:"product",content_ids:[slug],content_name:slug});
+ttq.track("ViewContent",{content_type:"product",content_id:slug,content_name:slug});
+gtag("event","view_item",{items:[{item_id:slug,item_name:slug}]})};
+T.checkout=function(){if(pOn){fbq("track","InitiateCheckout",{content_type:"product",content_ids:[slug]});ttq.track("InitiateCheckout",{content_type:"product",content_id:slug})}
+gtag("event","begin_checkout",{items:[{item_id:slug,item_name:slug}]})};
+T.purchase=function(cents){var v=Math.round(Number(cents)||0)/100;
+if(pOn){fbq("track","Purchase",{value:v,currency:"USD"});ttq.track("CompletePayment",{value:v,currency:"USD"})}
+gtag("event","purchase",{value:v,currency:"USD"})};
+}
+})();</script>
+<link rel="canonical" href="https://subduction.art/fees.html">
+<title>Ticket fee calculator for dubstep shows · Subduction</title>
+</head>
+<body>
+<header class="sx-bar sx-bleed" id="sx-bar">
+  <a class="sx-brand" href="/" aria-label="Subduction home"><img src="/assets/logo-64.webp" width="26" height="26" alt=""><b>Subduction</b></a>
+  <nav class="sx-nav" aria-label="Site"><a href="/shows">Shows</a><a href="/artists.html">Artists</a><a href="/me.html">My account</a><a href="/collection.html" id="mine" hidden>My collection</a></nav>
+  <a class="sx-go" href="/promoter.html">Sell tickets</a>
+  <details class="sx-menu"><summary aria-label="Menu"><i></i><i></i><i></i></summary><nav aria-label="Menu"><a href="/shows">Shows</a><a href="/artists.html">Artists</a><a href="/me.html">My account</a><a href="/promoter.html">Sell tickets</a></nav></details>
+</header>
+<main class="wrap ui ui-page">
+  <img class="art" src="assets/art/fees-wave.webp" srcset="assets/art/fees-wave.webp 960w, assets/art/fees-wave-2x.webp 1920w" sizes="100vw" width="960" height="300" alt="" decoding="async">
+  <p class="mono">Fee calculator</p>
+  <h1 class="disp">What buyers <em>pay.</em></h1>
+  <p class="lead">Enter a ticket price and how many tickets you expect to sell. On a $25 ticket the buyer pays $2.61 in fees ($27.61 total) and you keep $25. Money lands in your Stripe from the first sale. The Subduction number is what checkout charges today. The others are estimates from published rates.</p>
+
+  <div class="fields">
+    <div>
+      <label for="price">Ticket price</label>
+      <input id="price" name="price" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="25" required>
+    </div>
+    <div>
+      <label for="count">Expected tickets</label>
+      <input id="count" name="count" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="100" required>
+    </div>
+  </div>
+
+  <p class="note" id="note" role="status"></p>
+  <div class="bars" id="bars" role="table" aria-label="Fees a buyer pays on one ticket">
+    <p class="bars-h" id="barsH" role="caption">Fees on one ticket</p>
+    <div class="head" role="row"><span role="columnheader">Platform</span><span role="columnheader">Fee</span><span role="columnheader">Buyer pays</span></div>
+    <div class="fee" role="row" data-row="eb"><span role="cell">Eventbrite<small>estimate</small></span><span class="amt" role="cell"></span><span class="buyer" role="cell"></span><span class="track" aria-hidden="true"><b></b></span></div>
+    <div class="fee" role="row" data-row="posh"><span role="cell">Posh<small>estimate</small></span><span class="amt" role="cell"></span><span class="buyer" role="cell"></span><span class="track" aria-hidden="true"><b></b></span></div>
+    <div class="fee" role="row" data-row="dice"><span role="cell">DICE<small>estimate</small></span><span class="amt" role="cell"></span><span class="buyer" role="cell"></span><span class="track" aria-hidden="true"><b></b></span></div>
+    <div class="fee us" role="row" data-row="us"><span role="cell">Subduction</span><span class="amt" role="cell"></span><span class="buyer" role="cell"></span><span class="track" aria-hidden="true"><b></b></span></div>
+  </div>
+  <div class="show" id="show">
+    <p id="keep"></p>
+    <p id="bulk"></p>
+  </div>
+
+  <div class="gets">
+    <p class="mono">Every show gets</p>
+    <ul class="checks">
+      <li>A custom page in your brand, no Subduction logo</li>
+      <li>Your own playlist playing on your page</li>
+      <li>Ticket tiers and promo codes</li>
+      <li>PDF tickets and emails in your look</li>
+      <li>A door scanner on any phone</li>
+      <li>Guest list and artist passes</li>
+      <li>Your buyer list, yours to export</li>
+    </ul>
+    <div class="start"><a class="go" href="/promoter.html">Sell tickets</a><a class="go ghost" href="/demo.html">Try a test ticket</a></div>
+  </div>
+
+  <div class="sources">
+    <p>Estimates, not quotes. Read in November 2026 from each platform's public page. A negotiated rate can be different, and fees change. Every number here is for one ticket per order, with the buyer paying the fee and no tax added.</p>
+    <p>Subduction matches checkout. Buyers pay a flat $1.50 per paid ticket plus Stripe card processing of 2.9% and 30¢ per order. The total is rounded up so you keep the full ticket price. Free tickets stay free.</p>
+    <p>Eventbrite's published US rate is 3.7% + $1.79 per paid ticket, plus 2.9% payment processing on the order, including that service fee. <a href="https://www.eventbrite.com/organizer/pricing/" target="_blank" rel="noopener">Eventbrite pricing</a>.</p>
+    <p>Posh's published rate is 10% + $0.99 per paid ticket, and card processing is included. <a href="https://posh.vip/university/post/posh-payouts-payments-refunds-security-explained" target="_blank" rel="noopener">Posh fees</a>.</p>
+    <p>DICE's US self sign-up terms charge 13% of the face value, and card processing is included. Partnership rates are negotiated separately and are not on that page. <a href="https://support.dice.fm/article/764-mio-ticketing-terms-and-conditions-us" target="_blank" rel="noopener">DICE self sign-up terms</a>.</p>
+  </div>
+</main>
+<footer class="sx-foot sx-bleed" id="foot">
+  <div class="sx-close">
+    <p class="sx-kick">Dubstep ticketing</p>
+    <p class="sx-big">Run the night.<br>Keep the <em>money.</em></p>
+    <div class="sx-ctas"><a class="sx-cta" href="/promoter.html">Sell tickets</a><a class="sx-ghost" href="/shows">Find a show</a></div>
+  </div>
+  <nav class="sx-links" aria-label="Footer"><a href="/shows">Shows</a><a href="/me.html">My account</a><a href="/collection.html">My collection</a><a href="/promoter.html">Sell tickets</a><a href="/fees.html">Fees</a><a href="/demo.html">Try a test ticket</a><a href="/artists.html">Artist waitlist</a></nav>
+  <div class="sx-base">
+    <nav class="sx-legal" aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="mailto:hello@subduction.art" class="contact">Contact</a></nav>
+    <nav class="fsocial" id="fsocial" aria-label="Social"></nav>
+    <p class="sx-copy" id="foot-cat">&copy; 2026 Subduction</p>
+  </div>
+  <a class="sx-giant" href="/" aria-label="Subduction home"><img src="/assets/logo-64.webp" width="64" height="64" alt="" loading="lazy"><b>Subduction</b></a>
+</footer>
+<script src="assets/fees.js?v=966ab0079e"></script>
+</body>
+</html>
