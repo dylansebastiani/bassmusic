@@ -4,6 +4,10 @@ import { json, err, preflight, EMAIL_RE, clean, ipHash } from "../_shared/util.t
 import { SITE_URL } from "../_shared/config.ts";
 import { loadEvent, availability, stripe, TICKET_PAGE } from "../_shared/tickets.ts";
 import { ticketsPdf, sendLocation, revealLabel, artistLocation } from "../_shared/send.ts";
+import {
+  settleOwnedCheckouts, noteReplacements, clearOwnClaims, signResume,
+  paidMessage, processingMessage, busyMessage,
+} from "./checkout_retry.mjs";
 
 // Card fee for an amount so the show still nets the full amount after Stripe's 2.9% + 30c.
 // tickets.js uses the same formula to show all-in prices.
@@ -137,17 +141,88 @@ Deno.serve(async (req) => {
   }).filter(Boolean);
   if (!want.length) return err("Pick at least one ticket.");
 
+  // A retry may replace only a checkout this browser can prove it owns. Email/IP never prove that.
+  const resumeSecret = Deno.env.get("STRIPE_SECRET_KEY") || "";
+  const retryDeps = {
+    getOrderBySession: async (sessionId: string) => {
+      const { data } = await db.from("ticket_orders")
+        .select("id,event_id,status,stripe_session_id,stripe_payment_intent,hold_until")
+        .eq("stripe_session_id", sessionId).maybeSingle();
+      return data;
+    },
+    getOrderById: async (id: string) => {
+      const { data } = await db.from("ticket_orders")
+        .select("id,event_id,status,stripe_session_id,stripe_payment_intent,hold_until")
+        .eq("id", id).maybeSingle();
+      return data;
+    },
+    getSession: (sessionId: string) => stripe("checkout/sessions/" + sessionId, undefined, "GET"),
+    getPaymentIntent: (id: string) => stripe("payment_intents/" + id, undefined, "GET"),
+    expireSession: (sessionId: string) => stripe("checkout/sessions/" + sessionId + "/expire"),
+    releaseHold: async (id: string, stamp: string) => {
+      const { data } = await db.from("ticket_orders")
+        .update({ status: "expired", hold_until: null, stripe_payment_intent: stamp })
+        .eq("id", id).eq("status", "pending").is("stripe_payment_intent", null)
+        .select("id").maybeSingle();
+      return !!data;
+    },
+    takeOverReplace: async (id: string, prev: string, stamp: string) => {
+      const { data } = await db.from("ticket_orders")
+        .update({ stripe_payment_intent: stamp })
+        .eq("id", id).eq("status", "expired").eq("stripe_payment_intent", prev)
+        .select("id").maybeSingle();
+      return !!data;
+    },
+    markReplaced: async (id: string, newOrderId: string, stamp: string) => {
+      await db.from("ticket_orders").update({ stripe_payment_intent: "replaced:" + newOrderId })
+        .eq("id", id).eq("status", "expired").eq("stripe_payment_intent", stamp);
+    },
+    clearOwnMarker: async (id: string, stamp: string) => {
+      await db.from("ticket_orders").update({ stripe_payment_intent: null })
+        .eq("id", id).eq("status", "expired").eq("stripe_payment_intent", stamp);
+    },
+  };
+  const settled = await settleOwnedCheckouts({ tokens: b.resume, eventId: ev.id, secret: resumeSecret, deps: retryDeps });
+  if (settled.kind === "paid") {
+    await clearOwnClaims(settled.claimed || [], retryDeps);
+    return json({ error: paidMessage(), paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
+  }
+  if (settled.kind === "processing") return json({ error: processingMessage(), processing: true, session_id: settled.session_id }, 409);
+  if (settled.kind === "busy") {
+    await clearOwnClaims(settled.claimed || [], retryDeps);
+    return json({ error: busyMessage(), retry: true }, 409);
+  }
+  if (settled.kind === "reuse") {
+    await noteReplacements(settled.claimed || [], settled.order_id, retryDeps);
+    return json({
+      client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume,
+      drop_sessions: settled.drop_sessions || [],
+    });
+  }
+  if (settled.kind === "fallback") {
+    await clearOwnClaims(settled.claimed || [], retryDeps);
+    return err("Couldn't confirm your earlier checkout closed. Try again.", 502);
+  }
+  const claimed = settled.claimed || [];
+
   // One connection can have at most two checkouts open at once, so nobody can tie up the room.
+  // Proven-owned unpaid holds were released above; anyone else's still count.
   const { count: open } = await db.from("ticket_orders").select("id", { count: "exact", head: true })
     .eq("ip_hash", ip).eq("status", "pending").gt("hold_until", new Date().toISOString());
-  if ((open ?? 0) >= 2) return err("You already have a checkout open. Finish it, or wait a few minutes and try again.", 429);
+  if ((open ?? 0) >= 2) {
+    await clearOwnClaims(claimed, retryDeps);
+    return err("You already have a checkout open. Finish it, or wait a few minutes and try again.", 429);
+  }
 
   // Hold the tickets for 35 minutes (Stripe's checkout lasts 31), priced tier by tier.
   const { data: orderId, error: holdErr } = await db.rpc("ticket_hold", {
     p_event: ev.id, p_want: want, p_email: email, p_name: name,
     p_promo: clean(b.promo, 40), p_ref: clean(b.ref, 80), p_minutes: 35,
   });
-  if (holdErr || !orderId) return err(holdErr?.message || "Couldn't hold those tickets. Try again.");
+  if (holdErr || !orderId) {
+    await clearOwnClaims(claimed, retryDeps);
+    return err(holdErr?.message || "Couldn't hold those tickets. Try again.");
+  }
   const { data: o } = await db.from("ticket_orders").select("id,items,subtotal_cents,discount_cents").eq("id", orderId).single();
   // The buyer covers the card fee (Stripe: 2.9% + 30c), and the ticket page shows each ticket's
   // all-in price up front (FTC fee rule). So the fee is worked out per ticket, the same way the
@@ -184,9 +259,15 @@ Deno.serve(async (req) => {
       payment_intent_data: { metadata: { order_id: o!.id, event: ev.slug }, description: `${ev.name} tickets` },
     });
     await db.from("ticket_orders").update({ stripe_session_id: session.id }).eq("id", o!.id);
-    return json({ client_secret: session.client_secret, session_id: session.id });
+    await noteReplacements(claimed, o!.id, retryDeps);
+    const resume = resumeSecret ? await signResume(resumeSecret, o!.id, session.id) : null;
+    return json({
+      client_secret: session.client_secret, session_id: session.id, resume,
+      drop_sessions: settled.drop_sessions || [],
+    });
   } catch (e) {
     await db.from("ticket_orders").update({ status: "expired", hold_until: null }).eq("id", o!.id);
+    await clearOwnClaims(claimed, retryDeps);
     return err((e as Error).message || "Payment setup failed. Try again.", 502);
   }
 });

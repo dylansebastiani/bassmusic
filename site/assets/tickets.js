@@ -169,36 +169,79 @@
     });
   }
 
+  // Resume tokens prove this browser owns an unpaid checkout, so Change tickets / refresh can start again.
+  var RESUME_KEY = "tix_resume_" + slug, going = false;
+  function readResume() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(RESUME_KEY) || "[]");
+      return Array.isArray(raw) ? raw.filter(function (x) { return x && x.s && x.t; }) : [];
+    } catch (e) { return []; }
+  }
+  function saveResume(j) {
+    if (!j || !j.session_id || !j.resume) return;
+    var list = readResume().filter(function (x) { return x.s !== j.session_id; });
+    list.push({ s: j.session_id, t: j.resume });
+    try { localStorage.setItem(RESUME_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function dropResume(sid) {
+    var list = readResume().filter(function (x) { return x.s !== sid; });
+    try {
+      if (list.length) localStorage.setItem(RESUME_KEY, JSON.stringify(list));
+      else localStorage.removeItem(RESUME_KEY);
+    } catch (e) {}
+  }
+  function dropPaid(p) {
+    var ids = (p && p.drop_sessions) || [];
+    if (p && p.session_id) ids = ids.concat([p.session_id]);
+    ids.forEach(dropResume);
+  }
+
+  function startCheckout(items, name, email, phone, tries) {
+    $("go").disabled = true; $("bmsg").textContent = "Holding your tickets...";
+    var sent = readResume();
+    Promise.all([
+      fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null, resume: sent }) })
+        .then(function (r) { return r.json().then(function (j) {
+          if (!r.ok) { var er = new Error(j.error || "Something went wrong."); er.payload = j; throw er; }
+          (j.drop_sessions || []).forEach(dropResume);
+          saveResume(j);
+          return j;
+        }); }),
+      loadStripe(),
+    ]).then(function (res) {
+      var secret = res[0].client_secret, stripe = window.Stripe(data.stripe_key);
+      return stripe.initEmbeddedCheckout({ fetchClientSecret: function () { return Promise.resolve(secret); } });
+    }).then(function (c) {
+      checkout = c; going = false; $("buy").hidden = true; $("types").hidden = true; $("payWrap").hidden = false; $("bmsg").textContent = "";
+      c.mount("#checkout"); $("payWrap").scrollIntoView({ behavior: "smooth" });
+    }).catch(function (err) {
+      var p = err.payload || {};
+      if (p.paid && p.session_id) { going = false; dropPaid(p); showDone(p.session_id); return; }
+      if (p.retry && tries < 3) { setTimeout(function () { startCheckout(items, name, email, phone, tries + 1); }, 400); return; }
+      going = false; $("bmsg").textContent = err.message; $("go").disabled = false;
+      load().then(function (d) { data = d; renderTypes(); }).catch(function () {});
+    });
+  }
+
   $("buy").addEventListener("submit", function (e) {
     e.preventDefault();
+    if (going) return;
     var items = Object.keys(cart).filter(function (k) { return cart[k] > 0; }).map(function (k) { return { slug: k, qty: cart[k] }; });
     var name = $("bname").value.trim(), email = $("bemail").value.trim(), phone = $("bphone") ? $("bphone").value.trim() : "";
     if (!items.length) return;
     if (name.split(/\s+/).length < 2) { $("bmsg").textContent = "Add your full name (first and last)."; $("bname").focus(); return; }
     if (!checkEmail(true)) { $("bmsg").textContent = "Check your email address."; $("bemail").focus(); return; }
     if (!checkPhone(true)) { $("bmsg").textContent = "Add a phone number we can reach you at."; $("bphone").focus(); return; }
+    going = true;
     trk("checkout");
-    $("go").disabled = true; $("bmsg").textContent = "Holding your tickets...";
-    Promise.all([
-      fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null }) })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Something went wrong."); return j; }); }),
-      loadStripe(),
-    ]).then(function (res) {
-      var secret = res[0].client_secret, stripe = window.Stripe(data.stripe_key);
-      return stripe.initEmbeddedCheckout({ fetchClientSecret: function () { return Promise.resolve(secret); } });
-    }).then(function (c) {
-      checkout = c; $("buy").hidden = true; $("types").hidden = true; $("payWrap").hidden = false; $("bmsg").textContent = "";
-      c.mount("#checkout"); $("payWrap").scrollIntoView({ behavior: "smooth" });
-    }).catch(function (err) {
-      $("bmsg").textContent = err.message; $("go").disabled = false;
-      load().then(function (d) { data = d; renderTypes(); }).catch(function () {});
-    });
+    startCheckout(items, name, email, phone, 0);
   });
 
-  // Going back releases nothing on our side straight away: the hold simply runs out in ~35 minutes.
+  // Going back keeps the resume token so the next checkout can replace this unpaid hold.
   $("back").addEventListener("click", function () {
     if (checkout) { checkout.destroy(); checkout = null; }
+    going = false;
     $("payWrap").hidden = true; $("types").hidden = false; $("buy").hidden = false; $("go").disabled = false;
     load().then(function (d) { data = d; renderTypes(); }).catch(function () {});
   });
@@ -214,6 +257,7 @@
           $("done").innerHTML = '<div class="done"><h2>You\'re in.</h2><p class="lead">Tickets sent to ' + esc(o.email) + '. Save them now, or open them from the email at the door.</p>' +
             '<div class="tlinks">' + o.tickets.map(function (t) { return '<a href="ticket.html?t=' + t.token + '"><span>' + esc(t.type) + "</span><b>" + t.code + "</b></a>"; }).join("") + "</div></div>";
           try { history.replaceState(null, "", location.pathname + "?e=" + slug); } catch (e) {}
+          dropResume(sid);
           // Value and currency only. No order, email or ticket detail goes to the ad tools.
           if (!paidSent) { paidSent = true; trk("pix"); trk("purchase", o.total_cents); }
         } else if (++tries < 30) setTimeout(poll, 2000);
