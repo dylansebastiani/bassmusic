@@ -6,7 +6,7 @@ export const RESUME_PREFIX = "toftu-checkout-resume:v1:";
 export const REPLACE_PREFIX = "replaced:";
 export const REPLACING_PREFIX = "replacing:";
 export const REPLACE_STALE_MS = 45_000;
-export const MAX_RESUME = 4;
+export const MAX_RESUME = 32;
 export const MAX_CHAIN = 8;
 export const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 export const ORDER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -270,6 +270,73 @@ async function paidSettle(owned, sessionId, eventId, deps, claimed = []) {
   };
 }
 
+async function chainLeadsToSession(order, sessionId, eventId, deps) {
+  if (!order || !sessionId) return false;
+  if (order.stripe_session_id === sessionId) return true;
+  let cur = order;
+  const seen = new Set([order.id]);
+  for (let i = 0; i < MAX_CHAIN; i++) {
+    const nextId = replacementId(cur);
+    if (!nextId || seen.has(nextId)) return false;
+    seen.add(nextId);
+    const next = await deps.getOrderById(nextId);
+    if (!next || next.event_id !== eventId) return false;
+    if (next.stripe_session_id === sessionId) return true;
+    cur = next;
+  }
+  return false;
+}
+
+// Expire one owned unpaid checkout and any later open replacement, except the checkout being reused.
+async function expireOtherOwned(order, reuseSessionId, eventId, secret, deps, now, claimed) {
+  if (await chainLeadsToSession(order, reuseSessionId, eventId, deps)) return { kind: "keep" };
+  if (order.status === "refunded") return { kind: "keep" };
+
+  let cur = order;
+  const seen = new Set();
+  for (let i = 0; i < MAX_CHAIN; i++) {
+    if (!cur || seen.has(cur.id)) break;
+    seen.add(cur.id);
+    if (cur.status === "paid" || cur.status === "comp") return { kind: "paid", session_id: cur.stripe_session_id };
+    if (cur.status === "refunded") {
+      const nextId = replacementId(cur);
+      if (!nextId) return { kind: "keep" };
+      cur = await deps.getOrderById(nextId);
+      continue;
+    }
+    if (cur.stripe_session_id && cur.stripe_session_id !== reuseSessionId && (cur.status === "pending" || cur.status === "expired")) {
+      const { session, error } = await readSession(cur, deps);
+      if (error || !session) return { kind: "fallback" };
+      if (sessionIsPaid(cur, session)) return { kind: "paid", session_id: cur.stripe_session_id };
+      if (sessionIsProcessing(cur, session)) return { kind: "processing", session_id: cur.stripe_session_id };
+      if (session.status === "open") {
+        const expired = await expireOpenSession(cur.stripe_session_id, deps);
+        if (expired.kind === "paid") return { kind: "paid", session_id: cur.stripe_session_id };
+        if (expired.kind === "processing") return { kind: "processing", session_id: cur.stripe_session_id };
+        if (expired.kind !== "expired") return { kind: "fallback" };
+      } else if (session.status !== "expired" && session.status !== "complete") {
+        return { kind: "fallback" };
+      }
+      if (cur.status === "pending") {
+        const stamp = replacingStamp(now);
+        const released = await deps.releaseHold(cur.id, stamp);
+        if (released) claimed.push({ id: cur.id, stamp });
+        else {
+          const latest = await deps.getOrderById(cur.id);
+          if (latest && (latest.status === "paid" || latest.status === "comp")) return { kind: "paid", session_id: latest.stripe_session_id };
+          if (latest && latest.status === "pending") return { kind: "fallback" };
+        }
+      }
+    }
+    const nextId = replacementId(cur);
+    if (!nextId) return { kind: "done" };
+    const next = await deps.getOrderById(nextId);
+    if (!next || next.event_id !== eventId) return { kind: "done" };
+    cur = next;
+  }
+  return { kind: "done" };
+}
+
 async function settleExpiredOwned(order, eventId, secret, deps, now) {
   const followed = await followReplacementChain(order, eventId, secret, deps);
   if (followed.kind !== "continue") return followed;
@@ -299,6 +366,7 @@ async function settleExpiredOwned(order, eventId, secret, deps, now) {
  * @returns {Promise<SettleResult>}
  */
 export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now = Date.now() }) {
+  if (Array.isArray(tokens) && tokens.length > MAX_RESUME) return { kind: "fallback", claimed: [] };
   const list = parseResumeList(tokens);
   if (!secret || !list.length) return { kind: "continue", claimed: [] };
 
@@ -324,17 +392,35 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     }
     const followed = await followReplacementChain(order, eventId, secret, deps);
     if (followed.kind === "paid") return paidSettle(owned, followed.session_id, eventId, deps);
-    if (followed.kind === "reuse") {
-      const drop_sessions = [];
-      for (const o of owned) {
-        if (!o.stripe_session_id || o.stripe_session_id === followed.session_id) continue;
-        if (o.status === "expired" || o.status === "refunded") drop_sessions.push(o.stripe_session_id);
-      }
-      return { ...followed, claimed: [], drop_sessions };
-    }
     if (followed.kind === "processing" || followed.kind === "busy") {
       return { ...followed, claimed: [] };
     }
+  }
+
+  let reuse = null;
+  for (const order of owned) {
+    const followed = await followReplacementChain(order, eventId, secret, deps);
+    if (followed.kind === "paid") return paidSettle(owned, followed.session_id, eventId, deps);
+    if (followed.kind === "processing" || followed.kind === "busy") return { ...followed, claimed: [] };
+    if (followed.kind === "reuse" && (!reuse || followed.session_id > reuse.session_id)) reuse = followed;
+  }
+  if (reuse) {
+    const claimed = [];
+    for (const order of owned) {
+      const other = await expireOtherOwned(order, reuse.session_id, eventId, secret, deps, now, claimed);
+      if (other.kind === "paid") return paidSettle(owned, other.session_id, eventId, deps, claimed);
+      if (other.kind === "processing") return { kind: "processing", session_id: other.session_id, claimed };
+      if (other.kind === "fallback") return { kind: "fallback", claimed };
+    }
+    const drop_sessions = [];
+    for (const o of owned) {
+      if (!o.stripe_session_id || o.stripe_session_id === reuse.session_id) continue;
+      if (await chainLeadsToSession(o, reuse.session_id, eventId, deps)) { drop_sessions.push(o.stripe_session_id); continue; }
+      const live = await deps.getOrderBySession(o.stripe_session_id);
+      if (live && live.status === "pending") continue;
+      drop_sessions.push(o.stripe_session_id);
+    }
+    return { ...reuse, claimed, drop_sessions };
   }
 
   const claimed = [];

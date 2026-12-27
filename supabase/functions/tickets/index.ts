@@ -193,6 +193,7 @@ Deno.serve(async (req) => {
     return json({ error: busyMessage(), retry: true }, 409);
   }
   if (settled.kind === "reuse") {
+    await noteReplacements(settled.claimed || [], settled.order_id, retryDeps);
     return json({
       client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume,
       drop_sessions: settled.drop_sessions || [],

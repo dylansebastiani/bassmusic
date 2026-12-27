@@ -827,4 +827,114 @@ function jsonRes(body, status = 200) {
   assert.equal(page.tokens().length, 5);
 }
 
+// Two tabs: reusing one replacement also expires the other tab's unpaid checkout.
+{
+  const w = world();
+  const a = await w.addCheckout();
+  const b = await retry(w, [a.token]);
+  assert.equal(b.kind, "created");
+  const c = await w.addCheckout();
+  const settled = await settleOwnedCheckouts({ tokens: [a.token, c.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "reuse");
+  assert.equal(settled.session_id, b.session_id);
+  assert.equal(w.sessions.get(b.session_id).status, "open");
+  assert.equal(w.sessions.get(c.session_id).status, "expired");
+  assert.equal(w.orders.get(c.order.id).status, "expired");
+  assert.equal(w.payable(), 1);
+  assert.equal(settled.drop_sessions.includes(c.session_id), true);
+  assert.equal(settled.drop_sessions.includes(b.session_id), false);
+}
+
+// Two tabs: a paid checkout on the other tab blocks returning a payable reuse.
+{
+  const w = world();
+  const a = await w.addCheckout();
+  const b = await retry(w, [a.token]);
+  const paid = await w.addCheckout({ status: "paid", sessionStatus: "complete", payment_status: "paid" });
+  paid.order.status = "paid";
+  const settled = await settleOwnedCheckouts({ tokens: [a.token, paid.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "paid");
+  assert.equal(w.sessions.get(b.session_id).status, "open");
+}
+
+// Two tabs: if the other unpaid checkout cannot be confirmed expired, do not reuse.
+{
+  const w = world();
+  const a = await w.addCheckout();
+  const b = await retry(w, [a.token]);
+  const c = await w.addCheckout();
+  w.setStripeFail("expire");
+  const settled = await settleOwnedCheckouts({ tokens: [a.token, c.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "fallback");
+  assert.equal(w.sessions.get(b.session_id).status, "open");
+  assert.equal(w.sessions.get(c.session_id).status, "open");
+}
+
+// Concurrent tabs pick the same reused checkout and do not cancel it.
+{
+  const w = world();
+  const a = await w.addCheckout();
+  const b = await retry(w, [a.token]);
+  const c = await w.addCheckout();
+  const d = await retry(w, [c.token]);
+  const [one, two] = await Promise.all([
+    settleOwnedCheckouts({ tokens: [a.token, c.token], eventId: EVENT, secret: SECRET, deps: w.deps }),
+    settleOwnedCheckouts({ tokens: [c.token, a.token], eventId: EVENT, secret: SECRET, deps: w.deps }),
+  ]);
+  assert.equal(one.kind, "reuse");
+  assert.equal(two.kind, "reuse");
+  assert.equal(one.session_id, two.session_id);
+  assert.equal(w.sessions.get(one.session_id).status, "open");
+  assert.equal(w.payable(), 1);
+  assert.ok(one.session_id === b.session_id || one.session_id === d.session_id);
+}
+
+// A generous token cap rejects an oversized list without opening a checkout.
+{
+  const w = world();
+  const tokens = [];
+  for (let i = 0; i < 33; i++) {
+    const row = await w.addCheckout();
+    tokens.push(row.token);
+  }
+  const settled = await settleOwnedCheckouts({ tokens, eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "fallback");
+  assert.equal(w.payable(), 33);
+}
+
+// Combined page + server: two saved tabs, retry reuses one checkout and expires the other.
+{
+  const w = world();
+  const a = await w.addCheckout();
+  const b = await retry(w, [a.token]);
+  const c = await w.addCheckout();
+  const storage = { tix_resume_underground: JSON.stringify([a.token, c.token]) };
+  const server = async (url, opts) => {
+    if (!opts.method || opts.method === "GET") {
+      return jsonRes({
+        event: { slug: "underground", name: "Show", sales_open: true, max_per_order: 8, location_secret: true, city: "Peoria" },
+        nights: [{ id: "n1", label: "Fri", starts_at: null, ends_at: null, lineup: [] }],
+        types: [{ slug: "ga", name: "GA", blurb: "", night_ids: ["n1"], sold_out: false, left: 20, tier: { name: "GA", price_cents: 1000, left: 20 }, next_tier: null, tier_count: 1 }],
+        stripe_key: "pk_test",
+      });
+    }
+    const body = JSON.parse(opts.body);
+    const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
+    if (settled.kind === "reuse") {
+      await noteReplacements(settled.claimed || [], settled.order_id, w.deps);
+      return jsonRes({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume, drop_sessions: settled.drop_sessions || [] });
+    }
+    if (settled.kind === "fallback") return jsonRes({ error: "Couldn't confirm your earlier checkout closed. Try again." }, 502);
+    return jsonRes({ error: settled.kind }, 409);
+  };
+  const page = await bootTickets({ storage, search: "?e=underground", server });
+  page.pick(); page.fill();
+  await page.checkout();
+  assert.equal(w.sessions.get(b.session_id).status, "open");
+  assert.equal(w.sessions.get(c.session_id).status, "expired");
+  assert.equal(w.payable(), 1);
+  assert.equal(page.tokens().some((t) => t.s === c.session_id), false);
+  assert.equal(page.tokens().some((t) => t.s === b.session_id), true);
+}
+
 console.log("checkout-retry ok");
