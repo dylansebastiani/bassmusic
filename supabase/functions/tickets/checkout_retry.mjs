@@ -22,7 +22,7 @@ export function busyMessage() { return BUSY_MSG; }
 export function parseResumeList(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
-  for (const item of raw.slice(-MAX_RESUME)) {
+  for (const item of raw) {
     if (!item || typeof item !== "object") continue;
     const s = typeof item.s === "string" ? item.s.trim() : "";
     const t = typeof item.t === "string" ? item.t.trim().toLowerCase() : "";
@@ -285,12 +285,12 @@ async function settleExpiredOwned(order, eventId, secret, deps, now) {
 
 /**
  * @typedef {{ id: string, stamp: string }} Claim
- * @typedef {{ kind: "continue", claimed: Claim[] }
+ * @typedef {{ kind: "continue", claimed: Claim[], drop_sessions?: string[] }
  *   | { kind: "fallback", claimed: Claim[] }
  *   | { kind: "busy", claimed: Claim[] }
  *   | { kind: "paid", session_id: string | null, claimed: Claim[], drop_sessions?: string[] }
  *   | { kind: "processing", session_id: string | null, claimed: Claim[] }
- *   | { kind: "reuse", client_secret: string, session_id: string, resume: string, order_id: string, claimed: Claim[] }
+ *   | { kind: "reuse", client_secret: string, session_id: string, resume: string, order_id: string, claimed: Claim[], drop_sessions?: string[] }
  * } SettleResult
  */
 
@@ -324,7 +324,15 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     }
     const followed = await followReplacementChain(order, eventId, secret, deps);
     if (followed.kind === "paid") return paidSettle(owned, followed.session_id, eventId, deps);
-    if (followed.kind === "processing" || followed.kind === "reuse" || followed.kind === "busy") {
+    if (followed.kind === "reuse") {
+      const drop_sessions = [];
+      for (const o of owned) {
+        if (!o.stripe_session_id || o.stripe_session_id === followed.session_id) continue;
+        if (o.status === "expired" || o.status === "refunded") drop_sessions.push(o.stripe_session_id);
+      }
+      return { ...followed, claimed: [], drop_sessions };
+    }
+    if (followed.kind === "processing" || followed.kind === "busy") {
       return { ...followed, claimed: [] };
     }
   }
@@ -376,7 +384,16 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     }
   }
 
-  return { kind: "continue", claimed };
+  const drop_sessions = [];
+  for (const c of claimed) {
+    const order = await deps.getOrderById(c.id);
+    if (order && order.stripe_session_id) drop_sessions.push(order.stripe_session_id);
+  }
+  for (const order of owned) {
+    if (!order.stripe_session_id || drop_sessions.includes(order.stripe_session_id)) continue;
+    if (order.status === "expired" || order.status === "refunded") drop_sessions.push(order.stripe_session_id);
+  }
+  return { kind: "continue", claimed, drop_sessions };
 }
 
 /** @param {Claim[]} claimed */

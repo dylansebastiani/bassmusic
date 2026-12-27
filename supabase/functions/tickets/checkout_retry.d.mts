@@ -14,12 +14,12 @@ export type RetryDeps = {
 };
 
 export type SettleResult =
-  | { kind: "continue"; claimed: Claim[] }
+  | { kind: "continue"; claimed: Claim[]; drop_sessions?: string[] }
   | { kind: "fallback"; claimed: Claim[] }
   | { kind: "busy"; claimed: Claim[] }
   | { kind: "paid"; session_id: string | null; claimed: Claim[]; drop_sessions?: string[] }
   | { kind: "processing"; session_id: string | null; claimed: Claim[] }
-  | { kind: "reuse"; client_secret: string; session_id: string; resume: string; order_id: string; claimed: Claim[] };
+  | { kind: "reuse"; client_secret: string; session_id: string; resume: string; order_id: string; claimed: Claim[]; drop_sessions?: string[] };
 
 export const RESUME_PREFIX: string;
 export const REPLACE_PREFIX: string;

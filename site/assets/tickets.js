@@ -174,19 +174,19 @@
   function readResume() {
     try {
       var raw = JSON.parse(localStorage.getItem(RESUME_KEY) || "[]");
-      return Array.isArray(raw) ? raw.filter(function (x) { return x && x.s && x.t; }).slice(-4) : [];
+      return Array.isArray(raw) ? raw.filter(function (x) { return x && x.s && x.t; }) : [];
     } catch (e) { return []; }
   }
   function saveResume(j) {
     if (!j || !j.session_id || !j.resume) return;
     var list = readResume().filter(function (x) { return x.s !== j.session_id; });
     list.push({ s: j.session_id, t: j.resume });
-    try { localStorage.setItem(RESUME_KEY, JSON.stringify(list.slice(-4))); } catch (e) {}
+    try { localStorage.setItem(RESUME_KEY, JSON.stringify(list)); } catch (e) {}
   }
   function dropResume(sid) {
     var list = readResume().filter(function (x) { return x.s !== sid; });
     try {
-      if (list.length) localStorage.setItem(RESUME_KEY, JSON.stringify(list.slice(-4)));
+      if (list.length) localStorage.setItem(RESUME_KEY, JSON.stringify(list));
       else localStorage.removeItem(RESUME_KEY);
     } catch (e) {}
   }
@@ -204,7 +204,7 @@
         body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null, resume: sent }) })
         .then(function (r) { return r.json().then(function (j) {
           if (!r.ok) { var er = new Error(j.error || "Something went wrong."); er.payload = j; throw er; }
-          sent.forEach(function (x) { if (x.s !== j.session_id) dropResume(x.s); });
+          (j.drop_sessions || []).forEach(dropResume);
           saveResume(j);
           return j;
         }); }),

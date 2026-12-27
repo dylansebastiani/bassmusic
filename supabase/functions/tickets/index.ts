@@ -193,7 +193,14 @@ Deno.serve(async (req) => {
     return json({ error: busyMessage(), retry: true }, 409);
   }
   if (settled.kind === "reuse") {
-    return json({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume });
+    return json({
+      client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume,
+      drop_sessions: settled.drop_sessions || [],
+    });
+  }
+  if (settled.kind === "fallback") {
+    await clearOwnClaims(settled.claimed || [], retryDeps);
+    return err("Couldn't confirm your earlier checkout closed. Try again.", 502);
   }
   const claimed = settled.claimed || [];
 
@@ -253,7 +260,10 @@ Deno.serve(async (req) => {
     await db.from("ticket_orders").update({ stripe_session_id: session.id }).eq("id", o!.id);
     await noteReplacements(claimed, o!.id, retryDeps);
     const resume = resumeSecret ? await signResume(resumeSecret, o!.id, session.id) : null;
-    return json({ client_secret: session.client_secret, session_id: session.id, resume });
+    return json({
+      client_secret: session.client_secret, session_id: session.id, resume,
+      drop_sessions: settled.drop_sessions || [],
+    });
   } catch (e) {
     await db.from("ticket_orders").update({ status: "expired", hold_until: null }).eq("id", o!.id);
     await clearOwnClaims(claimed, retryDeps);

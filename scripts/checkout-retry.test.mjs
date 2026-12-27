@@ -486,8 +486,10 @@ assert.match(tickets, /\.eq\("status", "pending"\)/);
 assert.match(tickets, /if \(settled\.kind === "busy"\) \{\s*await clearOwnClaims\(settled\.claimed \|\| \[\], retryDeps\);/);
 assert.match(tickets, /clearOwnClaims/);
 assert.match(front, /dropPaid\(p\)/);
-assert.match(front, /slice\(-4\)/);
-assert.doesNotMatch(front, /slice\(0, 4\)/);
+assert.match(front, /\(j\.drop_sessions \|\| \[\]\)\.forEach\(dropResume\)/);
+assert.doesNotMatch(front, /sent\.forEach\(function \(x\) \{ if \(x\.s !== j\.session_id\) dropResume/);
+assert.match(tickets, /settled\.kind === "fallback"/);
+assert.match(tickets, /Couldn't confirm your earlier checkout closed/);
 assert.doesNotMatch(front, /p\.paid && p\.session_id\) \{ going = false; clearResume\(\)/);
 assert.match(tickets, /\.eq\("stripe_payment_intent", stamp\)/);
 assert.doesNotMatch(tickets, /like\("stripe_payment_intent", "replacing:%"\)/);
@@ -604,12 +606,13 @@ function jsonRes(body, status = 200) {
     const body = JSON.parse(opts.body);
     const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
     if (settled.kind === "paid") return jsonRes({ error: "paid", paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
-    if (settled.kind === "reuse") return jsonRes({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume });
+    if (settled.kind === "reuse") return jsonRes({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume, drop_sessions: settled.drop_sessions || [] });
+    if (settled.kind === "fallback") return jsonRes({ error: "Couldn't confirm your earlier checkout closed. Try again." }, 502);
     if (settled.kind !== "continue") return jsonRes({ error: settled.kind }, 409);
     const created = await w.createNew();
     await noteReplacements(settled.claimed, created.order.id, w.deps);
     lastSession = created.session_id;
-    return jsonRes({ client_secret: "sec", session_id: created.session_id, resume: created.resume });
+    return jsonRes({ client_secret: "sec", session_id: created.session_id, resume: created.resume, drop_sessions: settled.drop_sessions || [] });
   };
 
   const page = await bootTickets({ storage, search: "?e=underground", server });
@@ -666,12 +669,13 @@ function jsonRes(body, status = 200) {
     const body = JSON.parse(opts.body);
     const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
     if (settled.kind === "paid") return jsonRes({ error: "paid", paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
+    if (settled.kind === "fallback") return jsonRes({ error: "Couldn't confirm your earlier checkout closed. Try again." }, 502);
     if (settled.kind !== "continue" && settled.kind !== "reuse") return jsonRes({ error: settled.kind }, 409);
-    if (settled.kind === "reuse") return jsonRes({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume });
+    if (settled.kind === "reuse") return jsonRes({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume, drop_sessions: settled.drop_sessions || [] });
     const created = await w.createNew();
     await noteReplacements(settled.claimed, created.order.id, w.deps);
     lastSession = created.session_id;
-    return jsonRes({ client_secret: "sec", session_id: created.session_id, resume: created.resume });
+    return jsonRes({ client_secret: "sec", session_id: created.session_id, resume: created.resume, drop_sessions: settled.drop_sessions || [] });
   };
   const page = await bootTickets({ storage, search: "?e=underground", server });
   page.pick(); page.fill();
@@ -717,9 +721,11 @@ function jsonRes(body, status = 200) {
     const body = JSON.parse(opts.body);
     const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
     if (settled.kind === "paid") return jsonRes({ error: "paid", paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
+    if (settled.kind === "fallback") return jsonRes({ error: "Couldn't confirm your earlier checkout closed. Try again." }, 502);
+    if (settled.kind !== "continue") return jsonRes({ error: settled.kind }, 409);
     const next = await w.createNew();
     created++;
-    return jsonRes({ client_secret: "sec", session_id: next.session_id, resume: next.resume });
+    return jsonRes({ client_secret: "sec", session_id: next.session_id, resume: next.resume, drop_sessions: settled.drop_sessions || [] });
   };
   const page = await bootTickets({ storage, search: "?e=underground", server });
   page.pick(); page.fill();
@@ -754,6 +760,71 @@ function jsonRes(body, status = 200) {
   const left = page.tokens().map((t) => t.s);
   assert.equal(left.includes(a.session_id), false);
   assert.equal(left.includes(b.session_id), true);
+}
+
+// Stripe failure while replacing: do not open a second checkout, keep the old token, keep the old session payable.
+{
+  const w = world();
+  const storage = {};
+  let creates = 0;
+  const server = async (url, opts) => {
+    if (!opts.method || opts.method === "GET") {
+      return jsonRes({
+        event: { slug: "underground", name: "Show", sales_open: true, max_per_order: 8, location_secret: true, city: "Peoria" },
+        nights: [{ id: "n1", label: "Fri", starts_at: null, ends_at: null, lineup: [] }],
+        types: [{ slug: "ga", name: "GA", blurb: "", night_ids: ["n1"], sold_out: false, left: 20, tier: { name: "GA", price_cents: 1000, left: 20 }, next_tier: null, tier_count: 1 }],
+        stripe_key: "pk_test",
+      });
+    }
+    const body = JSON.parse(opts.body);
+    const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
+    if (settled.kind === "fallback") return jsonRes({ error: "Couldn't confirm your earlier checkout closed. Try again." }, 502);
+    if (settled.kind !== "continue") return jsonRes({ error: settled.kind }, 409);
+    if (w.pendingCount("ip-a") >= 2) return jsonRes({ error: "You already have a checkout open. Finish it, or wait a few minutes and try again." }, 429);
+    const created = await w.createNew();
+    creates++;
+    await noteReplacements(settled.claimed, created.order.id, w.deps);
+    return jsonRes({ client_secret: "sec", session_id: created.session_id, resume: created.resume, drop_sessions: settled.drop_sessions || [] });
+  };
+  const page = await bootTickets({ storage, search: "?e=underground", server });
+  page.pick(); page.fill();
+  await page.checkout();
+  const first = page.tokens()[0];
+  assert.equal(creates, 1);
+  assert.equal(w.sessions.get(first.s).status, "open");
+  w.setStripeFail("expire");
+  page.back(); page.pick();
+  await page.checkout();
+  assert.equal(creates, 1, "fallback must not open a new checkout");
+  assert.equal(w.sessions.get(first.s).status, "open");
+  assert.equal(page.tokens().some((t) => t.s === first.s), true, "old token stays when replacement is not confirmed");
+  assert.match(page.nodes.bmsg.textContent, /Try again/);
+
+  // Two other open checkouts on the connection still hit the existing limit after this buyer can replace their own.
+  w.setStripeFail(null);
+  await w.addCheckout({ ip: "ip-a", email: "other1@example.com" });
+  await w.addCheckout({ ip: "ip-a", email: "other2@example.com" });
+  page.back(); page.pick();
+  await page.checkout();
+  assert.equal(creates, 1, "two other open checkouts still block a new one");
+  assert.match(page.nodes.bmsg.textContent, /already have a checkout open/);
+  assert.equal(w.sessions.get(first.s).status, "expired");
+  assert.equal(page.tokens().some((t) => t.s === first.s), true, "a failed retry does not discard the saved token");
+}
+
+// More than four saved tokens are kept; none are discarded just because the list is long.
+{
+  const storage = { tix_resume_underground: JSON.stringify([1, 2, 3, 4, 5].map((n) => ({ s: sid(n), t: "ab".repeat(32) }))) };
+  const page = await bootTickets({
+    storage, search: "?e=underground",
+    server: async () => jsonRes({
+      event: { slug: "underground", name: "Show", sales_open: true, max_per_order: 8, location_secret: true, city: "Peoria" },
+      nights: [{ id: "n1", label: "Fri", starts_at: null, ends_at: null, lineup: [] }],
+      types: [{ slug: "ga", name: "GA", blurb: "", night_ids: ["n1"], sold_out: false, left: 20, tier: { name: "GA", price_cents: 1000, left: 20 }, next_tier: null, tier_count: 1 }],
+      stripe_key: "pk_test",
+    }),
+  });
+  assert.equal(page.tokens().length, 5);
 }
 
 console.log("checkout-retry ok");
