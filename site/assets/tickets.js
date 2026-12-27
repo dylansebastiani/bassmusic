@@ -183,7 +183,13 @@
     list.push({ s: j.session_id, t: j.resume });
     try { localStorage.setItem(RESUME_KEY, JSON.stringify(list.slice(-4))); } catch (e) {}
   }
-  function clearResume() { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} }
+  function dropResume(sid) {
+    var list = readResume().filter(function (x) { return x.s !== sid; });
+    try {
+      if (list.length) localStorage.setItem(RESUME_KEY, JSON.stringify(list.slice(-4)));
+      else localStorage.removeItem(RESUME_KEY);
+    } catch (e) {}
+  }
 
   function startCheckout(items, name, email, phone, tries) {
     $("go").disabled = true; $("bmsg").textContent = "Holding your tickets...";
@@ -204,7 +210,7 @@
       c.mount("#checkout"); $("payWrap").scrollIntoView({ behavior: "smooth" });
     }).catch(function (err) {
       var p = err.payload || {};
-      if (p.paid && p.session_id) { going = false; clearResume(); showDone(p.session_id); return; }
+      if (p.paid && p.session_id) { going = false; dropResume(p.session_id); showDone(p.session_id); return; }
       if (p.retry && tries < 3) { setTimeout(function () { startCheckout(items, name, email, phone, tries + 1); }, 400); return; }
       going = false; $("bmsg").textContent = err.message; $("go").disabled = false;
       load().then(function (d) { data = d; renderTypes(); }).catch(function () {});
@@ -244,7 +250,7 @@
           $("done").innerHTML = '<div class="done"><h2>You\'re in.</h2><p class="lead">Tickets sent to ' + esc(o.email) + '. Save them now, or open them from the email at the door.</p>' +
             '<div class="tlinks">' + o.tickets.map(function (t) { return '<a href="ticket.html?t=' + t.token + '"><span>' + esc(t.type) + "</span><b>" + t.code + "</b></a>"; }).join("") + "</div></div>";
           try { history.replaceState(null, "", location.pathname + "?e=" + slug); } catch (e) {}
-          clearResume();
+          dropResume(sid);
           // Value and currency only. No order, email or ticket detail goes to the ad tools.
           if (!paidSent) { paidSent = true; trk("pix"); trk("purchase", o.total_cents); }
         } else if (++tries < 30) setTimeout(poll, 2000);

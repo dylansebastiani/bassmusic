@@ -404,6 +404,56 @@ assert.equal(sessionIsProcessing({ status: "pending" }, { status: "open", paymen
   assert.equal(settled.kind, "continue");
 }
 
+// Refunded saved order: Stripe still says paid, but a new checkout is allowed.
+{
+  const w = world();
+  const refunded = await w.addCheckout({ status: "refunded", sessionStatus: "complete", payment_status: "paid", pi: "pi_ref1" });
+  refunded.order.status = "refunded";
+  const unpaid = await w.addCheckout();
+  const settled = await settleOwnedCheckouts({ tokens: [refunded.token, unpaid.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "continue");
+  assert.equal(w.orders.get(refunded.order.id).status, "refunded");
+  assert.equal(w.sessions.get(refunded.session_id).payment_status, "paid");
+  const out = await retry(w, [refunded.token]);
+  assert.equal(out.kind, "created");
+}
+
+// Refunded replacement is skipped; a later paid replacement is still detected.
+{
+  const w = world();
+  const a = await w.addCheckout();
+  const b = await w.addCheckout({ status: "refunded", sessionStatus: "complete", payment_status: "paid", pi: "pi_ref2" });
+  a.order.status = "expired";
+  a.order.stripe_payment_intent = "replaced:" + b.order.id;
+  w.sessions.get(a.session_id).status = "expired";
+  b.order.status = "refunded";
+  let settled = await settleOwnedCheckouts({ tokens: [a.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "continue");
+
+  const c = await w.addCheckout({ status: "paid", sessionStatus: "complete", payment_status: "paid", pi: "pi_ref3" });
+  b.order.stripe_payment_intent = "replaced:" + c.order.id;
+  c.order.status = "paid";
+  settled = await settleOwnedCheckouts({ tokens: [a.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "paid");
+}
+
+// One claimed checkout plus a busy sibling returns the claim so the buyer is not blocked.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  const busy = await w.addCheckout();
+  busy.order.status = "expired";
+  busy.order.hold_until = null;
+  busy.order.stripe_payment_intent = "replacing:" + Date.now();
+  w.sessions.get(busy.session_id).status = "expired";
+  const settled = await settleOwnedCheckouts({ tokens: [first.token, busy.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "busy");
+  assert.equal(settled.claimed.length, 1);
+  assert.equal(w.orders.get(first.order.id).status, "expired");
+  await w.deps.clearOwnMarker(settled.claimed[0].id, settled.claimed[0].stamp);
+  assert.equal(w.orders.get(first.order.id).stripe_payment_intent, null);
+}
+
 // Clearing a claim matches only that request's own marker.
 {
   const w = world();
@@ -432,7 +482,10 @@ assert.match(tickets, /STRIPE_SECRET_KEY/);
 assert.match(tickets, /settleOwnedCheckouts/);
 assert.match(tickets, /checkout\/sessions\/" \+ sessionId \+ "\/expire"/);
 assert.match(tickets, /\.eq\("status", "pending"\)/);
+assert.match(tickets, /if \(settled\.kind === "busy"\) \{\s*await clearOwnClaims\(settled\.claimed \|\| \[\], retryDeps\);/);
 assert.match(tickets, /clearOwnClaims/);
+assert.match(front, /dropResume\(p\.session_id\)/);
+assert.doesNotMatch(front, /p\.paid && p\.session_id\) \{ going = false; clearResume\(\)/);
 assert.match(tickets, /\.eq\("stripe_payment_intent", stamp\)/);
 assert.doesNotMatch(tickets, /like\("stripe_payment_intent", "replacing:%"\)/);
 assert.doesNotMatch(tickets, /catch \(e\) \{[\s\S]*noteReplacements/);

@@ -188,6 +188,11 @@ async function followReplacementChain(startOrder, eventId, secret, deps) {
     if (next.status === "paid" || next.status === "comp") {
       return { kind: "paid", session_id: next.stripe_session_id || startOrder.stripe_session_id };
     }
+    // A refunded order can still look paid in Stripe. Skip that session and keep following replacements.
+    if (next.status === "refunded") {
+      if (replacementId(next)) { order = next; continue; }
+      return { kind: "continue" };
+    }
     if (next.status === "pending" && !next.stripe_session_id) return { kind: "busy" };
 
     if (next.stripe_session_id) {
@@ -271,7 +276,8 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     if (order.status === "paid" || order.status === "comp") {
       return { kind: "paid", session_id: order.stripe_session_id, claimed: [] };
     }
-    if (order.stripe_session_id) {
+    // Refunded orders stay refunded even though Stripe still reports the session as paid.
+    if (order.status !== "refunded" && order.stripe_session_id) {
       const { session, error } = await readSession(order, deps);
       if (!error && session) {
         if (sessionIsPaid(order, session)) return { kind: "paid", session_id: order.stripe_session_id, claimed: [] };
