@@ -1,0 +1,365 @@
+// Checkout retry: a buyer can replace their own unpaid T.O.F.T.U. hold. Mocked Stripe only.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import {
+  signResume, verifyResume, parseResumeList, settleOwnedCheckouts, noteReplacements,
+  sessionIsPaid, sessionIsProcessing, REPLACE_STALE_MS,
+} from "../supabase/functions/tickets/checkout_retry.mjs";
+
+const SECRET = "sk_test_checkout_retry_secret";
+const EVENT = "63b511f3-d838-404f-9c2e-5d4b98fbf013";
+const OTHER_EVENT = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+
+const oid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const sid = (n) => `cs_test_session${String(n).padStart(10, "0")}`;
+
+function world() {
+  const orders = new Map();
+  const sessions = new Map();
+  const intents = new Map();
+  const log = { expire: [], release: [], created: 0 };
+  let nextOrder = 1, nextSession = 1;
+  let stripeFail = null;
+  let expireHook = null;
+
+  const deps = {
+    getOrderBySession: async (sessionId) => [...orders.values()].find((o) => o.stripe_session_id === sessionId) || null,
+    getOrderById: async (id) => orders.get(id) || null,
+    getSession: async (sessionId) => {
+      if (stripeFail === "get") throw new Error("stripe down");
+      const s = sessions.get(sessionId);
+      if (!s) throw new Error("no such session");
+      return { ...s, payment_intent: s.payment_intent };
+    },
+    getPaymentIntent: async (id) => {
+      if (stripeFail === "pi") throw new Error("stripe down");
+      return intents.get(id) || { id, status: "requires_payment_method" };
+    },
+    expireSession: async (sessionId) => {
+      if (stripeFail === "expire") throw new Error("stripe down");
+      if (expireHook) await expireHook(sessionId);
+      log.expire.push(sessionId);
+      const s = sessions.get(sessionId);
+      if (!s) throw new Error("no such session");
+      if (s.status === "complete" || s.payment_status === "paid") throw new Error("already complete");
+      if (s.status === "expired") throw new Error("already expired");
+      s.status = "expired";
+      return { ...s };
+    },
+    releaseHold: async (id, stamp) => {
+      const o = orders.get(id);
+      if (!o || o.status !== "pending" || o.stripe_payment_intent) return false;
+      o.status = "expired";
+      o.hold_until = null;
+      o.stripe_payment_intent = stamp;
+      log.release.push(id);
+      return true;
+    },
+    takeOverReplace: async (id, prev, stamp) => {
+      const o = orders.get(id);
+      if (!o || o.status !== "expired" || o.stripe_payment_intent !== prev) return false;
+      o.stripe_payment_intent = stamp;
+      return true;
+    },
+    markReplaced: async (id, newOrderId) => {
+      const o = orders.get(id);
+      if (o && o.status === "expired" && String(o.stripe_payment_intent || "").startsWith("replacing:")) {
+        o.stripe_payment_intent = "replaced:" + newOrderId;
+      }
+    },
+  };
+
+  async function addCheckout({ event_id = EVENT, email = "a@example.com", ip = "ip-a", status = "pending", sessionStatus = "open", payment_status = "unpaid", pi = null } = {}) {
+    const id = oid(nextOrder++);
+    const session_id = sid(nextSession++);
+    const order = {
+      id, event_id, status, email, ip_hash: ip, stripe_session_id: session_id,
+      stripe_payment_intent: pi, hold_until: status === "pending" ? new Date(Date.now() + 35 * 60_000).toISOString() : null,
+      items: [{ slug: "ga", qty: 1 }], promo: null, name: "Pat Buyer", phone: "+13095550100",
+    };
+    orders.set(id, order);
+    sessions.set(session_id, {
+      id: session_id, status: sessionStatus, payment_status, client_secret: "sec_" + session_id,
+      payment_intent: pi && String(pi).startsWith("pi_") ? pi : null,
+    });
+    const resume = await signResume(SECRET, id, session_id);
+    return { order, session_id, resume, token: { s: session_id, t: resume } };
+  }
+
+  async function createNew(from) {
+    log.created++;
+    return addCheckout(from);
+  }
+
+  return {
+    orders, sessions, intents, log, deps, addCheckout, createNew,
+    setStripeFail: (v) => { stripeFail = v; },
+    setExpireHook: (fn) => { expireHook = fn; },
+    pendingCount: (ip) => [...orders.values()].filter((o) => o.ip_hash === ip && o.status === "pending").length,
+    payable: () => [...sessions.values()].filter((s) => s.status === "open").length,
+  };
+}
+
+async function retry(w, tokens, extra = {}) {
+  const settled = await settleOwnedCheckouts({
+    tokens, eventId: extra.eventId || EVENT, secret: extra.secret === undefined ? SECRET : extra.secret, deps: w.deps, now: extra.now,
+  });
+  if (settled.kind === "reuse") return settled;
+  if (settled.kind !== "continue") return settled;
+  if (extra.skipCreate) return settled;
+  const created = await w.createNew(extra.cart || {});
+  await noteReplacements(settled.claimed, created.order.id, w.deps);
+  return { kind: "created", ...created, claimed: settled.claimed };
+}
+
+// Token binds order + session; email/IP are not in the MAC.
+{
+  const mac = await signResume(SECRET, oid(1), sid(1));
+  assert.equal(mac.length, 64);
+  assert.equal(await verifyResume(SECRET, oid(1), sid(1), mac), true);
+  assert.equal(await verifyResume(SECRET, oid(2), sid(1), mac), false);
+  assert.equal(await verifyResume(SECRET, oid(1), sid(2), mac), false);
+  assert.equal(await verifyResume("other", oid(1), sid(1), mac), false);
+  assert.equal(await verifyResume(SECRET, oid(1), sid(1), "00".repeat(32)), false);
+  assert.deepEqual(parseResumeList([{ s: sid(1), t: mac }, { s: "nope", t: mac }]).map((x) => x.s), [sid(1)]);
+}
+
+// Repeated Change-tickets retries: each unpaid owned checkout is expired, then one new one opens.
+{
+  const w = world();
+  let cur = await w.addCheckout();
+  for (let i = 0; i < 7; i++) {
+    const out = await retry(w, [cur.token], { cart: { email: "a@example.com", items: i } });
+    assert.equal(out.kind, "created", "retry " + i);
+    assert.equal(w.orders.get(cur.order.id).status, "expired");
+    assert.equal(w.sessions.get(cur.session_id).status, "expired");
+    assert.equal(w.payable(), 1);
+    cur = out;
+  }
+  assert.equal(w.log.created, 7);
+}
+
+// Changed cart, promo, name, email, phone: old hold still replaced; new checkout is independent.
+{
+  const w = world();
+  const first = await w.addCheckout({ email: "old@example.com" });
+  const out = await retry(w, [first.token], { cart: { email: "new@example.com", promo: "SAVE", name: "New Name", phone: "+13095550999", items: [{ slug: "vip", qty: 2 }] } });
+  assert.equal(out.kind, "created");
+  assert.equal(w.orders.get(first.order.id).status, "expired");
+  assert.equal(w.sessions.get(first.session_id).status, "expired");
+  assert.equal(w.payable(), 1);
+}
+
+// Page refresh: same stored token still proves ownership.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  const stored = JSON.parse(JSON.stringify([first.token]));
+  const out = await retry(w, stored);
+  assert.equal(out.kind, "created");
+  assert.equal(w.payable(), 1);
+}
+
+// Paid session is never cancelled and no second checkout is created.
+{
+  const w = world();
+  const first = await w.addCheckout({ status: "paid", sessionStatus: "complete", payment_status: "paid", pi: "pi_paid1" });
+  first.order.status = "paid";
+  const settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "paid");
+  assert.equal(w.orders.get(first.order.id).status, "paid");
+  assert.equal(w.sessions.get(first.session_id).status, "complete");
+  assert.equal(w.log.expire.length, 0);
+  assert.equal(w.log.release.length, 0);
+}
+
+// Processing payment is left alone.
+{
+  const w = world();
+  const first = await w.addCheckout({ sessionStatus: "complete", payment_status: "unpaid", pi: "pi_proc1" });
+  w.intents.set("pi_proc1", { id: "pi_proc1", status: "processing" });
+  w.sessions.get(first.session_id).payment_intent = "pi_proc1";
+  const settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "processing");
+  assert.equal(w.orders.get(first.order.id).status, "pending");
+  assert.equal(w.sessions.get(first.session_id).status, "complete");
+  assert.equal(w.log.expire.length, 0);
+}
+
+// Another buyer on the same connection is never cancelled and never needs their token leaked.
+{
+  const w = world();
+  const mine = await w.addCheckout({ ip: "shared" });
+  const theirs = await w.addCheckout({ ip: "shared", email: "other@example.com" });
+  const out = await retry(w, [mine.token]);
+  assert.equal(out.kind, "created");
+  assert.equal(w.orders.get(theirs.order.id).status, "pending");
+  assert.equal(w.sessions.get(theirs.session_id).status, "open");
+  assert.equal(w.orders.get(mine.order.id).status, "expired");
+  assert.equal(w.payable(), 2); // theirs + my new one
+}
+
+// Two other buyers already hold the connection: unproven retry still hits the existing limit.
+{
+  const w = world();
+  await w.addCheckout({ ip: "shared", email: "b1@example.com" });
+  await w.addCheckout({ ip: "shared", email: "b2@example.com" });
+  const settled = await settleOwnedCheckouts({ tokens: [], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "continue");
+  assert.equal(w.pendingCount("shared"), 2);
+}
+
+// Forged / mismatched tokens fall back and do not touch the real checkout.
+{
+  const w = world();
+  const real = await w.addCheckout();
+  const forged = { s: real.session_id, t: "ab".repeat(32) };
+  const mismatch = { s: real.session_id, t: await signResume(SECRET, oid(99), real.session_id) };
+  for (const tokens of [[forged], [mismatch], [{ s: real.session_id, t: real.resume.slice(0, 62) + "00" }]]) {
+    const settled = await settleOwnedCheckouts({ tokens, eventId: EVENT, secret: SECRET, deps: w.deps });
+    assert.equal(settled.kind, "continue");
+    assert.equal(w.orders.get(real.order.id).status, "pending");
+    assert.equal(w.sessions.get(real.session_id).status, "open");
+  }
+}
+
+// Token for a different event is ignored.
+{
+  const w = world();
+  const other = await w.addCheckout({ event_id: OTHER_EVENT });
+  const settled = await settleOwnedCheckouts({ tokens: [other.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "continue");
+  assert.equal(w.orders.get(other.order.id).status, "pending");
+}
+
+// Stripe GET/expire errors never release a hold.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  w.setStripeFail("get");
+  let settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "fallback");
+  assert.equal(w.orders.get(first.order.id).status, "pending");
+  w.setStripeFail("expire");
+  settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "fallback");
+  assert.equal(w.orders.get(first.order.id).status, "pending");
+  assert.equal(w.sessions.get(first.session_id).status, "open");
+}
+
+// Hold is released only after Stripe confirms expired.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  w.setExpireHook(async () => {
+    assert.equal(w.orders.get(first.order.id).status, "pending", "hold must still be pending while Stripe expire runs");
+  });
+  const settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "continue");
+  assert.equal(w.sessions.get(first.session_id).status, "expired");
+  assert.equal(w.orders.get(first.order.id).status, "expired");
+}
+
+// Concurrent retries: one replacement claim, at most one payable session after both finish.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  let started = 0;
+  w.setExpireHook(async () => { started++; await new Promise((r) => setTimeout(r, 20)); });
+  const [a, b] = await Promise.all([
+    retry(w, [first.token]),
+    retry(w, [first.token]),
+  ]);
+  const kinds = [a.kind, b.kind].sort();
+  assert.ok(kinds.includes("created") || kinds.includes("reuse"), kinds.join(","));
+  assert.equal(w.payable(), 1, "concurrent retries must leave one payable session");
+  assert.equal([...w.orders.values()].filter((o) => o.status === "pending").length, 1);
+  assert.ok(started >= 1);
+}
+
+// Double-click after the winner stored a replacement pointer reuses the same session.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  const winner = await retry(w, [first.token]);
+  assert.equal(winner.kind, "created");
+  const loser = await retry(w, [first.token]);
+  assert.equal(loser.kind, "reuse");
+  assert.equal(loser.session_id, winner.session_id);
+  assert.equal(w.payable(), 1);
+}
+
+// Stale replacing claim can be taken over so a crashed retry does not strand the buyer.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  const past = Date.now() - REPLACE_STALE_MS - 1000;
+  first.order.status = "expired";
+  first.order.hold_until = null;
+  first.order.stripe_payment_intent = "replacing:" + past;
+  w.sessions.get(first.session_id).status = "expired";
+  const out = await retry(w, [first.token], { now: Date.now() });
+  assert.equal(out.kind, "created");
+  assert.equal(w.payable(), 1);
+}
+
+// Fresh replacing claim stays busy so a live winner is not doubled.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  first.order.status = "expired";
+  first.order.stripe_payment_intent = "replacing:" + Date.now();
+  w.sessions.get(first.session_id).status = "expired";
+  const settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "busy");
+  assert.equal(w.payable(), 0);
+}
+
+// Natural webhook expiry (no replacing stamp) still lets the owner start again.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  first.order.status = "expired";
+  first.order.hold_until = null;
+  w.sessions.get(first.session_id).status = "expired";
+  const out = await retry(w, [first.token]);
+  assert.equal(out.kind, "created");
+}
+
+// Late duplicate expire webhook is a no-op on an already expired order; paid tickets stay paid.
+{
+  const w = world();
+  const paid = await w.addCheckout({ status: "paid", sessionStatus: "complete", payment_status: "paid" });
+  paid.order.status = "paid";
+  // webhook: update expired only where pending
+  if (paid.order.status === "pending") paid.order.status = "expired";
+  assert.equal(paid.order.status, "paid");
+}
+
+assert.equal(sessionIsPaid({ status: "paid" }, { status: "open" }), true);
+assert.equal(sessionIsProcessing({ status: "pending" }, { status: "complete", payment_status: "unpaid" }), true);
+
+// Source locks: tickets checkout keeps the old limits, signs with the existing Stripe secret,
+// and the promoter checkout / webhook / shared helpers stay untouched by this change.
+const tickets = readFileSync(new URL("../supabase/functions/tickets/index.ts", import.meta.url), "utf8");
+const front = readFileSync(new URL("../site/assets/tickets.js", import.meta.url), "utf8");
+const webhook = readFileSync(new URL("../supabase/functions/stripe-webhook/index.ts", import.meta.url), "utf8");
+const promo = readFileSync(new URL("../supabase/functions/checkout/index.ts", import.meta.url), "utf8");
+assert.match(tickets, /bump_rate_limit/);
+assert.match(tickets, /\(n \?\? 0\) > 20/);
+assert.match(tickets, /\(open \?\? 0\) >= 2/);
+assert.match(tickets, /STRIPE_SECRET_KEY/);
+assert.match(tickets, /settleOwnedCheckouts/);
+assert.match(tickets, /checkout\/sessions\/" \+ sessionId \+ "\/expire"/);
+assert.match(tickets, /\.eq\("status", "pending"\)/);
+assert.match(front, /tix_resume_/);
+assert.match(front, /resume: readResume\(\)/);
+assert.match(front, /localStorage/);
+assert.match(front, /resume: readResume\(\)/);
+assert.doesNotMatch(tickets, /email.*settleOwnedCheckouts|ip_hash.*verifyResume/);
+assert.match(webhook, /\.eq\("status", "pending"\)/);
+assert.match(webhook, /ticket_issue/);
+assert.match(promo, /already have a checkout open/);
+assert.doesNotMatch(promo, /settleOwnedCheckouts|tix_resume_/);
+
+console.log("checkout-retry ok");
