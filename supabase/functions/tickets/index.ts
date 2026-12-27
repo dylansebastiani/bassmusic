@@ -183,7 +183,10 @@ Deno.serve(async (req) => {
     },
   };
   const settled = await settleOwnedCheckouts({ tokens: b.resume, eventId: ev.id, secret: resumeSecret, deps: retryDeps });
-  if (settled.kind === "paid") return json({ error: paidMessage(), paid: true, session_id: settled.session_id }, 409);
+  if (settled.kind === "paid") {
+    await clearOwnClaims(settled.claimed || [], retryDeps);
+    return json({ error: paidMessage(), paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
+  }
   if (settled.kind === "processing") return json({ error: processingMessage(), processing: true, session_id: settled.session_id }, 409);
   if (settled.kind === "busy") {
     await clearOwnClaims(settled.claimed || [], retryDeps);

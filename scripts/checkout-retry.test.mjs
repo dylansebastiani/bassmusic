@@ -1,6 +1,7 @@
 // Checkout retry: a buyer can replace their own unpaid T.O.F.T.U. hold. Mocked Stripe only.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import {
   signResume, verifyResume, parseResumeList, settleOwnedCheckouts, noteReplacements,
   sessionIsPaid, sessionIsProcessing, REPLACE_STALE_MS,
@@ -484,13 +485,15 @@ assert.match(tickets, /checkout\/sessions\/" \+ sessionId \+ "\/expire"/);
 assert.match(tickets, /\.eq\("status", "pending"\)/);
 assert.match(tickets, /if \(settled\.kind === "busy"\) \{\s*await clearOwnClaims\(settled\.claimed \|\| \[\], retryDeps\);/);
 assert.match(tickets, /clearOwnClaims/);
-assert.match(front, /dropResume\(p\.session_id\)/);
+assert.match(front, /dropPaid\(p\)/);
+assert.match(front, /slice\(-4\)/);
+assert.doesNotMatch(front, /slice\(0, 4\)/);
 assert.doesNotMatch(front, /p\.paid && p\.session_id\) \{ going = false; clearResume\(\)/);
 assert.match(tickets, /\.eq\("stripe_payment_intent", stamp\)/);
 assert.doesNotMatch(tickets, /like\("stripe_payment_intent", "replacing:%"\)/);
 assert.doesNotMatch(tickets, /catch \(e\) \{[\s\S]*noteReplacements/);
 assert.match(front, /tix_resume_/);
-assert.match(front, /resume: readResume\(\)/);
+assert.match(front, /resume: sent/);
 assert.match(front, /localStorage/);
 assert.match(front, /list\.push\(\{ s: j\.session_id, t: j\.resume \}\)/);
 assert.match(front, /saveResume\(j\);/);
@@ -500,5 +503,257 @@ assert.match(webhook, /\.eq\("status", "pending"\)/);
 assert.match(webhook, /ticket_issue/);
 assert.match(promo, /already have a checkout open/);
 assert.doesNotMatch(promo, /settleOwnedCheckouts|tix_resume_/);
+
+function el() {
+  return {
+    value: "", hidden: false, textContent: "", innerHTML: "", open: false, disabled: false, src: "",
+    classList: { toggle() {}, contains() { return false; } },
+    addEventListener(type, fn) { this._on = this._on || {}; this._on[type] = fn; },
+    focus() {}, scrollIntoView() {},
+  };
+}
+
+async function bootTickets({ storage, search, server }) {
+  const nodes = {};
+  const document = {
+    getElementById(id) { return nodes[id] || (nodes[id] = el()); },
+    querySelector() { return null; },
+    createElement() { return { set src(_) {}, onload: null, onerror: null }; },
+    head: { appendChild(s) { if (s.onload) s.onload(); } },
+    title: "",
+  };
+  const localStorage = {
+    getItem: (k) => (k in storage ? storage[k] : null),
+    setItem: (k, v) => { storage[k] = String(v); },
+    removeItem: (k) => { delete storage[k]; },
+  };
+  const windowObj = {
+    STACK: { supabaseUrl: "https://example.test" },
+    Stripe: Object.assign(() => ({
+      initEmbeddedCheckout: async () => ({ mount() {}, destroy() {} }),
+    }), {}),
+    document,
+  };
+  windowObj.Stripe = function () {
+    return { initEmbeddedCheckout: async () => ({ mount() {}, destroy() {} }) };
+  };
+  const context = {
+    window: windowObj,
+    document,
+    location: { search, pathname: "/tickets.html" },
+    localStorage,
+    sessionStorage: { getItem() { return null; }, setItem() {} },
+    fetch: (url, opts) => server(String(url), opts || {}),
+    URLSearchParams,
+    Promise,
+    setTimeout,
+    console,
+    history: { replaceState() {} },
+  };
+  context.window.Stripe = windowObj.Stripe;
+  vm.createContext(context);
+  vm.runInContext(readFileSync(new URL("../site/assets/tickets.js", import.meta.url), "utf8"), context);
+  for (let i = 0; i < 40 && !(nodes.types && nodes.types.innerHTML); i++) await new Promise((r) => setTimeout(r, 10));
+  ["bname", "bemail", "bphone", "bpromo"].forEach((id) => { nodes[id] || (nodes[id] = el()); });
+  return {
+    nodes,
+    storage,
+    pick() {
+      nodes.types._on.click({ target: { closest: () => ({ getAttribute: (k) => (k === "data-s" ? "ga" : "1") }) } });
+    },
+    fill() {
+      nodes.bname.value = "Pat Buyer";
+      nodes.bemail.value = "pat@example.com";
+      nodes.bphone.value = "3095550100";
+      nodes.bpromo.value = "";
+    },
+    async checkout() {
+      nodes.buy._on.submit({ preventDefault() {} });
+      await new Promise((r) => setTimeout(r, 30));
+    },
+    back() { nodes.back._on.click(); },
+    tokens() {
+      try { return JSON.parse(storage.tix_resume_underground || "[]"); } catch { return []; }
+    },
+  };
+}
+
+function jsonRes(body, status = 200) {
+  return Promise.resolve({ ok: status < 400, status, json: async () => body });
+}
+
+// End-to-end: actual tickets.js + settleOwnedCheckouts. Start, change tickets, pay, confirm, buy again.
+{
+  const w = world();
+  const storage = {};
+  let lastSession = null;
+  const server = async (url, opts) => {
+    if (!opts.method || opts.method === "GET") {
+      if (url.includes("a=order")) {
+        const sid = new URL(url).searchParams.get("s");
+        const order = [...w.orders.values()].find((o) => o.stripe_session_id === sid);
+        return jsonRes({ status: order?.status || "pending", email: "pat@example.com", total_cents: 1000, tickets: order?.status === "paid" ? [{ code: "ABCD1234", token: "t", type: "GA" }] : [] });
+      }
+      return jsonRes({
+        event: { slug: "underground", name: "Show", sales_open: true, max_per_order: 8, location_secret: true, city: "Peoria" },
+        nights: [{ id: "n1", label: "Fri", starts_at: null, ends_at: null, lineup: [] }],
+        types: [{ slug: "ga", name: "GA", blurb: "", night_ids: ["n1"], sold_out: false, left: 20, tier: { name: "GA", price_cents: 1000, left: 20 }, next_tier: null, tier_count: 1 }],
+        stripe_key: "pk_test",
+      });
+    }
+    const body = JSON.parse(opts.body);
+    const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
+    if (settled.kind === "paid") return jsonRes({ error: "paid", paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
+    if (settled.kind === "reuse") return jsonRes({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume });
+    if (settled.kind !== "continue") return jsonRes({ error: settled.kind }, 409);
+    const created = await w.createNew();
+    await noteReplacements(settled.claimed, created.order.id, w.deps);
+    lastSession = created.session_id;
+    return jsonRes({ client_secret: "sec", session_id: created.session_id, resume: created.resume });
+  };
+
+  const page = await bootTickets({ storage, search: "?e=underground", server });
+  page.pick(); page.fill();
+  await page.checkout();
+  const first = lastSession;
+  assert.equal(page.tokens().length, 1);
+  for (let i = 0; i < 3; i++) {
+    page.back();
+    page.pick();
+    await page.checkout();
+  }
+  assert.equal(page.tokens().length, 1, "replaced tokens are dropped when a new checkout starts");
+  assert.notEqual(page.tokens()[0].s, first);
+
+  const paidSid = lastSession;
+  const paidOrder = [...w.orders.values()].find((o) => o.stripe_session_id === paidSid);
+  paidOrder.status = "paid";
+  w.sessions.get(paidSid).status = "complete";
+  w.sessions.get(paidSid).payment_status = "paid";
+
+  const confirm = await bootTickets({ storage, search: "?e=underground&s=" + paidSid, server });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(confirm.tokens().some((t) => t.s === paidSid), false);
+  assert.equal(confirm.tokens().some((t) => t.s === first), false);
+
+  const again = await bootTickets({ storage, search: "?e=underground", server });
+  again.pick(); again.fill();
+  await again.checkout();
+  assert.equal(again.nodes.bmsg.textContent, "");
+  assert.equal(again.tokens().length, 1);
+  assert.notEqual(again.tokens()[0].s, paidSid);
+}
+
+// Missed confirmation: paid response drops the stale chain so the next purchase works.
+{
+  const w = world();
+  const storage = {};
+  let lastSession = null;
+  const server = async (url, opts) => {
+    if (!opts.method || opts.method === "GET") {
+      if (url.includes("a=order")) {
+        const sid = new URL(url).searchParams.get("s");
+        const order = [...w.orders.values()].find((o) => o.stripe_session_id === sid);
+        return jsonRes({ status: order?.status || "pending", email: "pat@example.com", total_cents: 1000, tickets: order?.status === "paid" ? [{ code: "ABCD1234", token: "t", type: "GA" }] : [] });
+      }
+      return jsonRes({
+        event: { slug: "underground", name: "Show", sales_open: true, max_per_order: 8, location_secret: true, city: "Peoria" },
+        nights: [{ id: "n1", label: "Fri", starts_at: null, ends_at: null, lineup: [] }],
+        types: [{ slug: "ga", name: "GA", blurb: "", night_ids: ["n1"], sold_out: false, left: 20, tier: { name: "GA", price_cents: 1000, left: 20 }, next_tier: null, tier_count: 1 }],
+        stripe_key: "pk_test",
+      });
+    }
+    const body = JSON.parse(opts.body);
+    const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
+    if (settled.kind === "paid") return jsonRes({ error: "paid", paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
+    if (settled.kind !== "continue" && settled.kind !== "reuse") return jsonRes({ error: settled.kind }, 409);
+    if (settled.kind === "reuse") return jsonRes({ client_secret: settled.client_secret, session_id: settled.session_id, resume: settled.resume });
+    const created = await w.createNew();
+    await noteReplacements(settled.claimed, created.order.id, w.deps);
+    lastSession = created.session_id;
+    return jsonRes({ client_secret: "sec", session_id: created.session_id, resume: created.resume });
+  };
+  const page = await bootTickets({ storage, search: "?e=underground", server });
+  page.pick(); page.fill();
+  await page.checkout();
+  page.back(); page.pick(); await page.checkout();
+  const paidSid = lastSession;
+  const paidOrder = [...w.orders.values()].find((o) => o.stripe_session_id === paidSid);
+  paidOrder.status = "paid";
+  w.sessions.get(paidSid).status = "complete";
+  w.sessions.get(paidSid).payment_status = "paid";
+  // Leave a stale replaced token as an older cached page would.
+  const stale = [...w.orders.values()].find((o) => o.stripe_session_id !== paidSid);
+  storage.tix_resume_underground = JSON.stringify([
+    { s: stale.stripe_session_id, t: await signResume(SECRET, stale.id, stale.stripe_session_id) },
+    { s: paidSid, t: await signResume(SECRET, paidOrder.id, paidSid) },
+  ]);
+  const missed = await bootTickets({ storage, search: "?e=underground", server });
+  missed.pick(); missed.fill();
+  await missed.checkout();
+  assert.equal(missed.tokens().length, 0, "paid response drops the stale chain");
+  missed.pick(); missed.fill();
+  await missed.checkout();
+  assert.equal(missed.tokens().length, 1);
+}
+
+// Refund after pay: saved refunded token does not block a new purchase.
+{
+  const w = world();
+  const storage = {};
+  const refunded = await w.addCheckout({ status: "refunded", sessionStatus: "complete", payment_status: "paid" });
+  refunded.order.status = "refunded";
+  storage.tix_resume_underground = JSON.stringify([refunded.token]);
+  let created = 0;
+  const server = async (url, opts) => {
+    if (!opts.method || opts.method === "GET") {
+      return jsonRes({
+        event: { slug: "underground", name: "Show", sales_open: true, max_per_order: 8, location_secret: true, city: "Peoria" },
+        nights: [{ id: "n1", label: "Fri", starts_at: null, ends_at: null, lineup: [] }],
+        types: [{ slug: "ga", name: "GA", blurb: "", night_ids: ["n1"], sold_out: false, left: 20, tier: { name: "GA", price_cents: 1000, left: 20 }, next_tier: null, tier_count: 1 }],
+        stripe_key: "pk_test",
+      });
+    }
+    const body = JSON.parse(opts.body);
+    const settled = await settleOwnedCheckouts({ tokens: body.resume, eventId: EVENT, secret: SECRET, deps: w.deps });
+    if (settled.kind === "paid") return jsonRes({ error: "paid", paid: true, session_id: settled.session_id, drop_sessions: settled.drop_sessions || [] }, 409);
+    const next = await w.createNew();
+    created++;
+    return jsonRes({ client_secret: "sec", session_id: next.session_id, resume: next.resume });
+  };
+  const page = await bootTickets({ storage, search: "?e=underground", server });
+  page.pick(); page.fill();
+  await page.checkout();
+  assert.equal(created, 1);
+  assert.equal(page.tokens().some((t) => t.s === refunded.session_id), false);
+}
+
+// Two tabs: paying one checkout keeps the other tab's unpaid token.
+{
+  const w = world();
+  const storage = {};
+  const a = await w.addCheckout();
+  const b = await w.addCheckout();
+  storage.tix_resume_underground = JSON.stringify([a.token, b.token]);
+  a.order.status = "paid";
+  w.sessions.get(a.session_id).status = "complete";
+  w.sessions.get(a.session_id).payment_status = "paid";
+  const server = async (url, opts) => {
+    if (String(url).includes("a=order")) {
+      return jsonRes({ status: "paid", email: "pat@example.com", total_cents: 1000, tickets: [{ code: "ABCD1234", token: "t", type: "GA" }] });
+    }
+    return jsonRes({
+      event: { slug: "underground", name: "Show", sales_open: true, max_per_order: 8, location_secret: true, city: "Peoria" },
+      nights: [{ id: "n1", label: "Fri", starts_at: null, ends_at: null, lineup: [] }],
+      types: [{ slug: "ga", name: "GA", blurb: "", night_ids: ["n1"], sold_out: false, left: 20, tier: { name: "GA", price_cents: 1000, left: 20 }, next_tier: null, tier_count: 1 }],
+      stripe_key: "pk_test",
+    });
+  };
+  const page = await bootTickets({ storage, search: "?e=underground&s=" + a.session_id, server });
+  await new Promise((r) => setTimeout(r, 30));
+  const left = page.tokens().map((t) => t.s);
+  assert.equal(left.includes(a.session_id), false);
+  assert.equal(left.includes(b.session_id), true);
+}
 
 console.log("checkout-retry ok");

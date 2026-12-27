@@ -22,7 +22,7 @@ export function busyMessage() { return BUSY_MSG; }
 export function parseResumeList(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
-  for (const item of raw.slice(0, MAX_RESUME)) {
+  for (const item of raw.slice(-MAX_RESUME)) {
     if (!item || typeof item !== "object") continue;
     const s = typeof item.s === "string" ? item.s.trim() : "";
     const t = typeof item.t === "string" ? item.t.trim().toLowerCase() : "";
@@ -233,6 +233,43 @@ async function followReplacementChain(startOrder, eventId, secret, deps) {
   return { kind: "continue" };
 }
 
+async function sessionsLeadingToPaid(owned, paidSessionId, eventId, deps) {
+  const drop = new Set();
+  if (paidSessionId) drop.add(paidSessionId);
+  for (const order of owned) {
+    if (!order.stripe_session_id) continue;
+    if (order.stripe_session_id === paidSessionId) {
+      drop.add(order.stripe_session_id);
+      continue;
+    }
+    const path = [order.stripe_session_id];
+    let cur = order;
+    const seen = new Set([order.id]);
+    let reached = order.status === "paid" || order.status === "comp";
+    for (let i = 0; i < MAX_CHAIN && !reached; i++) {
+      const nextId = replacementId(cur);
+      if (!nextId || seen.has(nextId)) break;
+      seen.add(nextId);
+      const next = await deps.getOrderById(nextId);
+      if (!next || next.event_id !== eventId) break;
+      if (next.stripe_session_id) path.push(next.stripe_session_id);
+      if (next.stripe_session_id === paidSessionId || next.status === "paid" || next.status === "comp") reached = true;
+      cur = next;
+    }
+    if (reached) path.forEach((id) => drop.add(id));
+  }
+  return [...drop];
+}
+
+async function paidSettle(owned, sessionId, eventId, deps, claimed = []) {
+  return {
+    kind: "paid",
+    session_id: sessionId,
+    claimed,
+    drop_sessions: await sessionsLeadingToPaid(owned, sessionId, eventId, deps),
+  };
+}
+
 async function settleExpiredOwned(order, eventId, secret, deps, now) {
   const followed = await followReplacementChain(order, eventId, secret, deps);
   if (followed.kind !== "continue") return followed;
@@ -251,7 +288,7 @@ async function settleExpiredOwned(order, eventId, secret, deps, now) {
  * @typedef {{ kind: "continue", claimed: Claim[] }
  *   | { kind: "fallback", claimed: Claim[] }
  *   | { kind: "busy", claimed: Claim[] }
- *   | { kind: "paid", session_id: string | null, claimed: Claim[] }
+ *   | { kind: "paid", session_id: string | null, claimed: Claim[], drop_sessions?: string[] }
  *   | { kind: "processing", session_id: string | null, claimed: Claim[] }
  *   | { kind: "reuse", client_secret: string, session_id: string, resume: string, order_id: string, claimed: Claim[] }
  * } SettleResult
@@ -265,6 +302,7 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
   const list = parseResumeList(tokens);
   if (!secret || !list.length) return { kind: "continue", claimed: [] };
 
+
   const owned = [];
   for (const token of list) {
     const order = await loadOwned(token, secret, eventId, deps);
@@ -274,18 +312,19 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
 
   for (const order of owned) {
     if (order.status === "paid" || order.status === "comp") {
-      return { kind: "paid", session_id: order.stripe_session_id, claimed: [] };
+      return paidSettle(owned, order.stripe_session_id, eventId, deps);
     }
     // Refunded orders stay refunded even though Stripe still reports the session as paid.
     if (order.status !== "refunded" && order.stripe_session_id) {
       const { session, error } = await readSession(order, deps);
       if (!error && session) {
-        if (sessionIsPaid(order, session)) return { kind: "paid", session_id: order.stripe_session_id, claimed: [] };
+        if (sessionIsPaid(order, session)) return paidSettle(owned, order.stripe_session_id, eventId, deps);
         if (sessionIsProcessing(order, session)) return { kind: "processing", session_id: order.stripe_session_id, claimed: [] };
       }
     }
     const followed = await followReplacementChain(order, eventId, secret, deps);
-    if (followed.kind === "paid" || followed.kind === "processing" || followed.kind === "reuse" || followed.kind === "busy") {
+    if (followed.kind === "paid") return paidSettle(owned, followed.session_id, eventId, deps);
+    if (followed.kind === "processing" || followed.kind === "reuse" || followed.kind === "busy") {
       return { ...followed, claimed: [] };
     }
   }
@@ -296,6 +335,7 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     if (order.status === "expired") {
       const settled = await settleExpiredOwned(order, eventId, secret, deps, now);
       if (settled.kind === "claimed") { claimed.push({ id: settled.id, stamp: settled.stamp }); continue; }
+      if (settled.kind === "paid") return paidSettle(owned, settled.session_id, eventId, deps, claimed);
       if (settled.kind !== "continue") return { ...settled, claimed };
       continue;
     }
@@ -307,13 +347,13 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     catch { return { kind: "fallback", claimed }; }
     if (!session) return { kind: "fallback", claimed };
 
-    if (sessionIsPaid(order, session)) return { kind: "paid", session_id: order.stripe_session_id, claimed };
+    if (sessionIsPaid(order, session)) return paidSettle(owned, order.stripe_session_id, eventId, deps, claimed);
     if (sessionIsProcessing(order, session)) return { kind: "processing", session_id: order.stripe_session_id, claimed };
 
     const expired = session.status === "expired"
       ? { kind: "expired", session }
       : await expireOpenSession(order.stripe_session_id, deps);
-    if (expired.kind === "paid") return { kind: "paid", session_id: order.stripe_session_id, claimed };
+    if (expired.kind === "paid") return paidSettle(owned, order.stripe_session_id, eventId, deps, claimed);
     if (expired.kind === "processing") return { kind: "processing", session_id: order.stripe_session_id, claimed };
     if (expired.kind !== "expired") return { kind: "fallback", claimed };
 
@@ -324,12 +364,13 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
       const latest = await deps.getOrderById(order.id);
       if (!latest) return { kind: "fallback", claimed };
       if (latest.status === "paid" || latest.status === "comp") {
-        return { kind: "paid", session_id: latest.stripe_session_id, claimed };
+        return paidSettle(owned, latest.stripe_session_id, eventId, deps, claimed);
       }
       if (latest.status === "pending") return { kind: "fallback", claimed };
       // Webhook may have marked the order expired before releaseHold. That is not a conflict.
       const settled = await settleExpiredOwned(latest, eventId, secret, deps, now);
       if (settled.kind === "claimed") { claimed.push({ id: settled.id, stamp: settled.stamp }); continue; }
+      if (settled.kind === "paid") return paidSettle(owned, settled.session_id, eventId, deps, claimed);
       if (settled.kind !== "continue") return { ...settled, claimed };
       continue;
     }

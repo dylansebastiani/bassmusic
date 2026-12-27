@@ -174,7 +174,7 @@
   function readResume() {
     try {
       var raw = JSON.parse(localStorage.getItem(RESUME_KEY) || "[]");
-      return Array.isArray(raw) ? raw.filter(function (x) { return x && x.s && x.t; }).slice(0, 4) : [];
+      return Array.isArray(raw) ? raw.filter(function (x) { return x && x.s && x.t; }).slice(-4) : [];
     } catch (e) { return []; }
   }
   function saveResume(j) {
@@ -190,14 +190,21 @@
       else localStorage.removeItem(RESUME_KEY);
     } catch (e) {}
   }
+  function dropPaid(p) {
+    var ids = (p && p.drop_sessions) || [];
+    if (p && p.session_id) ids = ids.concat([p.session_id]);
+    ids.forEach(dropResume);
+  }
 
   function startCheckout(items, name, email, phone, tries) {
     $("go").disabled = true; $("bmsg").textContent = "Holding your tickets...";
+    var sent = readResume();
     Promise.all([
       fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null, resume: readResume() }) })
+        body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null, resume: sent }) })
         .then(function (r) { return r.json().then(function (j) {
           if (!r.ok) { var er = new Error(j.error || "Something went wrong."); er.payload = j; throw er; }
+          sent.forEach(function (x) { if (x.s !== j.session_id) dropResume(x.s); });
           saveResume(j);
           return j;
         }); }),
@@ -210,7 +217,7 @@
       c.mount("#checkout"); $("payWrap").scrollIntoView({ behavior: "smooth" });
     }).catch(function (err) {
       var p = err.payload || {};
-      if (p.paid && p.session_id) { going = false; dropResume(p.session_id); showDone(p.session_id); return; }
+      if (p.paid && p.session_id) { going = false; dropPaid(p); showDone(p.session_id); return; }
       if (p.retry && tries < 3) { setTimeout(function () { startCheckout(items, name, email, phone, tries + 1); }, 400); return; }
       going = false; $("bmsg").textContent = err.message; $("go").disabled = false;
       load().then(function (d) { data = d; renderTypes(); }).catch(function () {});
