@@ -179,7 +179,9 @@
   }
   function saveResume(j) {
     if (!j || !j.session_id || !j.resume) return;
-    try { localStorage.setItem(RESUME_KEY, JSON.stringify([{ s: j.session_id, t: j.resume }])); } catch (e) {}
+    var list = readResume().filter(function (x) { return x.s !== j.session_id; });
+    list.push({ s: j.session_id, t: j.resume });
+    try { localStorage.setItem(RESUME_KEY, JSON.stringify(list.slice(-4))); } catch (e) {}
   }
   function clearResume() { try { localStorage.removeItem(RESUME_KEY); } catch (e) {} }
 
@@ -190,11 +192,11 @@
         body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null, resume: readResume() }) })
         .then(function (r) { return r.json().then(function (j) {
           if (!r.ok) { var er = new Error(j.error || "Something went wrong."); er.payload = j; throw er; }
+          saveResume(j);
           return j;
         }); }),
       loadStripe(),
     ]).then(function (res) {
-      saveResume(res[0]);
       var secret = res[0].client_secret, stripe = window.Stripe(data.stripe_key);
       return stripe.initEmbeddedCheckout({ fetchClientSecret: function () { return Promise.resolve(secret); } });
     }).then(function (c) {

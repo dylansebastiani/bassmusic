@@ -7,6 +7,7 @@ export const REPLACE_PREFIX = "replaced:";
 export const REPLACING_PREFIX = "replacing:";
 export const REPLACE_STALE_MS = 45_000;
 export const MAX_RESUME = 4;
+export const MAX_CHAIN = 8;
 export const SESSION_RE = /^cs_(test|live)_[A-Za-z0-9]{10,200}$/;
 export const ORDER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,6 +33,7 @@ export function parseResumeList(raw) {
   return out;
 }
 
+/** @returns {Promise<string | null>} */
 export async function signResume(secret, orderId, sessionId) {
   if (!secret || !ORDER_RE.test(orderId) || !SESSION_RE.test(sessionId)) return null;
   const key = await crypto.subtle.importKey(
@@ -67,16 +69,17 @@ export function sessionIsPaid(order, session) {
   if (order && (order.status === "paid" || order.status === "comp")) return true;
   if (!session) return false;
   if (session.payment_status === "paid") return true;
-  if (session.status === "complete" && session.payment_status === "paid") return true;
   const pi = piStatus(session);
   return !!(pi && (pi.status === "succeeded" || pi.status === "requires_capture"));
 }
 
+// requires_action / requires_confirmation are not "processing": the session is still open
+// and can be expired so the buyer can retry after backing out of bank authentication.
 export function sessionIsProcessing(order, session) {
   if (sessionIsPaid(order, session)) return false;
   if (!session) return false;
   const pi = piStatus(session);
-  if (pi && (pi.status === "processing" || pi.status === "requires_action" || pi.status === "requires_confirmation")) return true;
+  if (pi && pi.status === "processing") return true;
   return session.status === "complete" && session.payment_status !== "paid";
 }
 
@@ -140,7 +143,6 @@ async function expireOpenSession(sessionId, deps) {
 
   try { await deps.expireSession(sessionId); }
   catch {
-    // Expire can lose a race with payment or with a parallel retry. Re-read; never guess.
     try { session = await hydrateSession(await deps.getSession(sessionId), deps); }
     catch { return { kind: "stripe_error" }; }
     if (!session) return { kind: "stripe_error" };
@@ -160,51 +162,100 @@ async function expireOpenSession(sessionId, deps) {
   return { kind: "expired", session: confirmed.session };
 }
 
-async function reuseReplacement(oldOrder, eventId, secret, deps) {
-  const nextId = replacementId(oldOrder);
-  if (!nextId) return { kind: "continue" };
-  const next = await deps.getOrderById(nextId);
-  if (!next || next.event_id !== eventId) return { kind: "continue" };
-  if (next.status === "paid" || next.status === "comp") {
-    return { kind: "paid", session_id: next.stripe_session_id || oldOrder.stripe_session_id };
+async function readSession(order, deps) {
+  if (!order || !order.stripe_session_id) return { session: null, error: false };
+  try {
+    const session = await hydrateSession(await deps.getSession(order.stripe_session_id), deps);
+    return { session, error: !session };
+  } catch {
+    return { session: null, error: true };
   }
-  if (next.status !== "pending" || !next.stripe_session_id) return { kind: "busy" };
+}
 
-  let session;
-  try { session = await hydrateSession(await deps.getSession(next.stripe_session_id), deps); }
-  catch { return { kind: "busy" }; }
-  if (!session) return { kind: "busy" };
-  if (sessionIsPaid(next, session)) return { kind: "paid", session_id: next.stripe_session_id };
-  if (sessionIsProcessing(next, session)) return { kind: "processing", session_id: next.stripe_session_id };
-  if (session.status === "expired") return { kind: "continue" };
-  if (session.status !== "open" || !session.client_secret) return { kind: "busy" };
+// Follow replaced: pointers. Detect paid/processing anywhere on the chain.
+// Reuse a still-open replacement. Allow a new checkout only after earlier sessions cannot be paid.
+async function followReplacementChain(startOrder, eventId, secret, deps) {
+  let order = startOrder;
+  const seen = new Set([startOrder.id]);
+  for (let i = 0; i < MAX_CHAIN; i++) {
+    const nextId = replacementId(order);
+    if (!nextId) return { kind: "continue" };
+    if (seen.has(nextId)) return { kind: "continue" };
+    seen.add(nextId);
+    const next = await deps.getOrderById(nextId);
+    if (!next || next.event_id !== eventId) return { kind: "continue" };
 
-  const resume = await signResume(secret, next.id, next.stripe_session_id);
-  if (!resume) return { kind: "busy" };
-  return {
-    kind: "reuse",
-    client_secret: session.client_secret,
-    session_id: next.stripe_session_id,
-    resume,
-    order_id: next.id,
-  };
+    if (next.status === "paid" || next.status === "comp") {
+      return { kind: "paid", session_id: next.stripe_session_id || startOrder.stripe_session_id };
+    }
+    if (next.status === "pending" && !next.stripe_session_id) return { kind: "busy" };
+
+    if (next.stripe_session_id) {
+      const { session, error } = await readSession(next, deps);
+      if (error || !session) return { kind: "busy" };
+      if (sessionIsPaid(next, session)) return { kind: "paid", session_id: next.stripe_session_id };
+      if (sessionIsProcessing(next, session)) return { kind: "processing", session_id: next.stripe_session_id };
+      if (session.status === "complete") {
+        return { kind: session.payment_status === "paid" ? "paid" : "processing", session_id: next.stripe_session_id };
+      }
+      if (next.status === "pending" && session.status === "open" && session.client_secret) {
+        const resume = await signResume(secret, next.id, next.stripe_session_id);
+        if (!resume) return { kind: "busy" };
+        return {
+          kind: "reuse",
+          client_secret: session.client_secret,
+          session_id: next.stripe_session_id,
+          resume,
+          order_id: next.id,
+        };
+      }
+      if (session.status === "open") {
+        const expired = await expireOpenSession(next.stripe_session_id, deps);
+        if (expired.kind === "paid") return { kind: "paid", session_id: next.stripe_session_id };
+        if (expired.kind === "processing") return { kind: "processing", session_id: next.stripe_session_id };
+        if (expired.kind !== "expired") return { kind: "busy" };
+      } else if (session.status !== "expired") {
+        return { kind: "busy" };
+      }
+      if (next.status === "pending") {
+        await deps.releaseHold(next.id, replacingStamp());
+      }
+    }
+
+    if (replacementId(next)) { order = next; continue; }
+    return { kind: "continue" };
+  }
+  return { kind: "continue" };
 }
 
 async function settleExpiredOwned(order, eventId, secret, deps, now) {
-  const reused = await reuseReplacement(order, eventId, secret, deps);
-  if (reused.kind !== "continue") return reused;
+  const followed = await followReplacementChain(order, eventId, secret, deps);
+  if (followed.kind !== "continue") return followed;
 
   const started = replacingAt(order);
   if (started == null) return { kind: "continue" };
   if (now - started < REPLACE_STALE_MS) return { kind: "busy" };
 
-  // Previous retry died after claiming. This proven owner may take the claim over.
-  const taken = await deps.takeOverReplace(order.id, order.stripe_payment_intent, replacingStamp(now));
-  return taken ? { kind: "claimed", id: order.id } : { kind: "busy" };
+  const stamp = replacingStamp(now);
+  const taken = await deps.takeOverReplace(order.id, order.stripe_payment_intent, stamp);
+  return taken ? { kind: "claimed", id: order.id, stamp } : { kind: "busy" };
 }
 
-// Prove ownership, then expire + confirm + release each unpaid owned checkout.
-// Returns continue (caller may open a new hold), reuse, paid, processing, busy, or fallback.
+/**
+ * @typedef {{ id: string, stamp: string }} Claim
+ * @typedef {{ kind: "continue", claimed: Claim[] }
+ *   | { kind: "fallback", claimed: Claim[] }
+ *   | { kind: "busy", claimed: Claim[] }
+ *   | { kind: "paid", session_id: string | null, claimed: Claim[] }
+ *   | { kind: "processing", session_id: string | null, claimed: Claim[] }
+ *   | { kind: "reuse", client_secret: string, session_id: string, resume: string, order_id: string, claimed: Claim[] }
+ * } SettleResult
+ */
+
+/**
+ * @param {{ tokens: unknown, eventId: string, secret: string, deps: Record<string, Function>, now?: number }} args
+ * @returns {Promise<SettleResult>}
+ */
 export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now = Date.now() }) {
   const list = parseResumeList(tokens);
   if (!secret || !list.length) return { kind: "continue", claimed: [] };
@@ -220,6 +271,17 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     if (order.status === "paid" || order.status === "comp") {
       return { kind: "paid", session_id: order.stripe_session_id, claimed: [] };
     }
+    if (order.stripe_session_id) {
+      const { session, error } = await readSession(order, deps);
+      if (!error && session) {
+        if (sessionIsPaid(order, session)) return { kind: "paid", session_id: order.stripe_session_id, claimed: [] };
+        if (sessionIsProcessing(order, session)) return { kind: "processing", session_id: order.stripe_session_id, claimed: [] };
+      }
+    }
+    const followed = await followReplacementChain(order, eventId, secret, deps);
+    if (followed.kind === "paid" || followed.kind === "processing" || followed.kind === "reuse" || followed.kind === "busy") {
+      return { ...followed, claimed: [] };
+    }
   }
 
   const claimed = [];
@@ -227,7 +289,7 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     if (order.status === "refunded") continue;
     if (order.status === "expired") {
       const settled = await settleExpiredOwned(order, eventId, secret, deps, now);
-      if (settled.kind === "claimed") { claimed.push(settled.id); continue; }
+      if (settled.kind === "claimed") { claimed.push({ id: settled.id, stamp: settled.stamp }); continue; }
       if (settled.kind !== "continue") return { ...settled, claimed };
       continue;
     }
@@ -249,10 +311,9 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
     if (expired.kind === "processing") return { kind: "processing", session_id: order.stripe_session_id, claimed };
     if (expired.kind !== "expired") return { kind: "fallback", claimed };
 
-    // Inventory stays held until Stripe has confirmed the old session cannot be paid.
     const stamp = replacingStamp(now);
     const released = await deps.releaseHold(order.id, stamp);
-    if (released) claimed.push(order.id);
+    if (released) claimed.push({ id: order.id, stamp });
     else {
       const latest = await deps.getOrderById(order.id);
       if (!latest) return { kind: "fallback", claimed };
@@ -260,17 +321,25 @@ export async function settleOwnedCheckouts({ tokens, eventId, secret, deps, now 
         return { kind: "paid", session_id: latest.stripe_session_id, claimed };
       }
       if (latest.status === "pending") return { kind: "fallback", claimed };
+      // Webhook may have marked the order expired before releaseHold. That is not a conflict.
       const settled = await settleExpiredOwned(latest, eventId, secret, deps, now);
-      if (settled.kind === "claimed") { claimed.push(settled.id); continue; }
+      if (settled.kind === "claimed") { claimed.push({ id: settled.id, stamp: settled.stamp }); continue; }
       if (settled.kind !== "continue") return { ...settled, claimed };
-      return { kind: "busy", claimed };
+      continue;
     }
   }
 
   return { kind: "continue", claimed };
 }
 
+/** @param {Claim[]} claimed */
 export async function noteReplacements(claimed, newOrderId, deps) {
   if (!claimed || !claimed.length || !ORDER_RE.test(newOrderId)) return;
-  for (const id of claimed) await deps.markReplaced(id, newOrderId);
+  for (const c of claimed) await deps.markReplaced(c.id, newOrderId, c.stamp);
+}
+
+/** @param {Claim[]} claimed */
+export async function clearOwnClaims(claimed, deps) {
+  if (!claimed || !claimed.length || !deps.clearOwnMarker) return;
+  for (const c of claimed) await deps.clearOwnMarker(c.id, c.stamp);
 }

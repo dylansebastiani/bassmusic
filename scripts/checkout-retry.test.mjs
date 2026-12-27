@@ -61,11 +61,15 @@ function world() {
       o.stripe_payment_intent = stamp;
       return true;
     },
-    markReplaced: async (id, newOrderId) => {
+    markReplaced: async (id, newOrderId, stamp) => {
       const o = orders.get(id);
-      if (o && o.status === "expired" && String(o.stripe_payment_intent || "").startsWith("replacing:")) {
+      if (o && o.status === "expired" && o.stripe_payment_intent === stamp) {
         o.stripe_payment_intent = "replaced:" + newOrderId;
       }
+    },
+    clearOwnMarker: async (id, stamp) => {
+      const o = orders.get(id);
+      if (o && o.status === "expired" && o.stripe_payment_intent === stamp) o.stripe_payment_intent = null;
     },
   };
 
@@ -338,6 +342,82 @@ async function retry(w, tokens, extra = {}) {
 
 assert.equal(sessionIsPaid({ status: "paid" }, { status: "open" }), true);
 assert.equal(sessionIsProcessing({ status: "pending" }, { status: "complete", payment_status: "unpaid" }), true);
+assert.equal(sessionIsProcessing({ status: "pending" }, { status: "open", payment_intent: { status: "requires_action" } }), false);
+assert.equal(sessionIsProcessing({ status: "pending" }, { status: "open", payment_intent: { status: "requires_confirmation" } }), false);
+
+// requires_action on an open session can be expired so the buyer can retry.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  w.intents.set("pi_3ds", { id: "pi_3ds", status: "requires_action" });
+  w.sessions.get(first.session_id).payment_intent = "pi_3ds";
+  const out = await retry(w, [first.token]);
+  assert.equal(out.kind, "created");
+  assert.equal(w.sessions.get(first.session_id).status, "expired");
+  assert.equal(w.orders.get(first.order.id).status, "expired");
+}
+
+// Replacement expired or never got a session: owner can start again.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  const failed = await w.addCheckout();
+  first.order.status = "expired";
+  first.order.stripe_payment_intent = "replaced:" + failed.order.id;
+  w.sessions.get(first.session_id).status = "expired";
+  failed.order.status = "expired";
+  failed.order.stripe_session_id = null;
+  const out = await retry(w, [first.token]);
+  assert.equal(out.kind, "created");
+}
+
+// Paid order two replacements down the chain is detected.
+{
+  const w = world();
+  const a = await w.addCheckout();
+  const b = await w.addCheckout();
+  const c = await w.addCheckout({ status: "paid", sessionStatus: "complete", payment_status: "paid", pi: "pi_chain" });
+  a.order.status = "expired";
+  a.order.stripe_payment_intent = "replaced:" + b.order.id;
+  w.sessions.get(a.session_id).status = "expired";
+  b.order.status = "expired";
+  b.order.stripe_payment_intent = "replaced:" + c.order.id;
+  w.sessions.get(b.session_id).status = "expired";
+  c.order.status = "paid";
+  const settled = await settleOwnedCheckouts({ tokens: [a.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "paid");
+  assert.equal(w.orders.get(c.order.id).status, "paid");
+}
+
+// Expire webhook before releaseHold: continue, do not busy.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  const origRelease = w.deps.releaseHold;
+  w.deps.releaseHold = async (id, stamp) => {
+    const o = w.orders.get(id);
+    o.status = "expired";
+    o.hold_until = null;
+    return origRelease(id, stamp);
+  };
+  const settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "continue");
+}
+
+// Clearing a claim matches only that request's own marker.
+{
+  const w = world();
+  const first = await w.addCheckout();
+  const settled = await settleOwnedCheckouts({ tokens: [first.token], eventId: EVENT, secret: SECRET, deps: w.deps });
+  assert.equal(settled.kind, "continue");
+  assert.equal(settled.claimed.length, 1);
+  const stamp = settled.claimed[0].stamp;
+  w.orders.get(first.order.id).stripe_payment_intent = "replacing:999";
+  await w.deps.clearOwnMarker(first.order.id, stamp);
+  assert.equal(w.orders.get(first.order.id).stripe_payment_intent, "replacing:999");
+  await w.deps.markReplaced(first.order.id, oid(50), stamp);
+  assert.equal(w.orders.get(first.order.id).stripe_payment_intent, "replacing:999");
+}
 
 // Source locks: tickets checkout keeps the old limits, signs with the existing Stripe secret,
 // and the promoter checkout / webhook / shared helpers stay untouched by this change.
@@ -352,10 +432,16 @@ assert.match(tickets, /STRIPE_SECRET_KEY/);
 assert.match(tickets, /settleOwnedCheckouts/);
 assert.match(tickets, /checkout\/sessions\/" \+ sessionId \+ "\/expire"/);
 assert.match(tickets, /\.eq\("status", "pending"\)/);
+assert.match(tickets, /clearOwnClaims/);
+assert.match(tickets, /\.eq\("stripe_payment_intent", stamp\)/);
+assert.doesNotMatch(tickets, /like\("stripe_payment_intent", "replacing:%"\)/);
+assert.doesNotMatch(tickets, /catch \(e\) \{[\s\S]*noteReplacements/);
 assert.match(front, /tix_resume_/);
 assert.match(front, /resume: readResume\(\)/);
 assert.match(front, /localStorage/);
-assert.match(front, /resume: readResume\(\)/);
+assert.match(front, /list\.push\(\{ s: j\.session_id, t: j\.resume \}\)/);
+assert.match(front, /saveResume\(j\);/);
+assert.ok(front.indexOf("saveResume(j)") < front.indexOf("loadStripe(),"), "resume token is stored before Stripe.js loads");
 assert.doesNotMatch(tickets, /email.*settleOwnedCheckouts|ip_hash.*verifyResume/);
 assert.match(webhook, /\.eq\("status", "pending"\)/);
 assert.match(webhook, /ticket_issue/);
