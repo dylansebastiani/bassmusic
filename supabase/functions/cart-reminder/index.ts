@@ -7,7 +7,7 @@
 // Env: BREVO_API_KEY, FROM_EMAIL, CART_REMINDER_LOOKBACK_DAYS (default 14), CART_REMINDER_MIN_CREATED_AT (optional ISO date).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { sameSecret } from "../_shared/secret.ts";
-import { MAX_ATTEMPTS, RETRY_AFTER_MS, SITE, TOKEN_RE, brevoBody, firstName, norm, renderReminder, runReminders } from "./logic.mjs";
+import { BOTH_NIGHTS_ART, MAX_ATTEMPTS, RETRY_AFTER_MS, SITE, TOKEN_RE, brevoBody, firstName, norm, pickArt, renderReminder, runReminders } from "./logic.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -49,14 +49,13 @@ async function run(dryRun: boolean) {
     },
     event: async (id: string) => {
       if (shows.has(id)) return shows.get(id);
-      const ev = must(await db.from("events").select("name,slug,sales_open,review_status,poster_url").eq("id", id).maybeSingle());
+      const ev = must(await db.from("events").select("name,slug,sales_open,review_status,poster_url,share_url").eq("id", id).maybeSingle());
       const nights = must(await db.from("ticket_nights").select("id,starts_at,ends_at,flyer_url").eq("event_id", id).order("sort")) || [];
       const show: Show | null = ev?.slug ? {
         name: ev.name, slug: ev.slug, open: !!ev.sales_open && ev.review_status === "approved",
         // A show with no date yet counts as not upcoming.
         upcoming: nights.some((n) => new Date(n.ends_at || n.starts_at || 0).getTime() > now),
-        // The flyer for the night they picked, else the show's poster.
-        flyer: (items) => nights.find((n) => n.flyer_url && items.some((it) => types[it.type_id]?.night_ids?.includes(n.id)))?.flyer_url || ev.poster_url,
+        flyer: (items) => pickArt(items, types, nights, BOTH_NIGHTS_ART[ev.slug as keyof typeof BOTH_NIGHTS_ART] || ev.share_url || ev.poster_url),
       } : null;
       shows.set(id, show);
       return show;

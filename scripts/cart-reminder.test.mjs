@@ -1,6 +1,7 @@
 // Abandoned-checkout reminder rules, with a fake database and a fake Brevo.
 import assert from "node:assert/strict";
-import { BANNED, brevoBody, calmName, isTestEmail, renderReminder, runReminders, ticketWords } from "../supabase/functions/cart-reminder/logic.mjs";
+import { existsSync } from "node:fs";
+import { BANNED, BOTH_NIGHTS_ART, brevoBody, calmName, isTestEmail, pickArt, renderReminder, runReminders, ticketWords } from "../supabase/functions/cart-reminder/logic.mjs";
 
 const NOW = Date.parse("2026-12-28T18:00:00Z"), ago = (h) => new Date(NOW - h * 3600_000).toISOString();
 const TYPES = { t1: { name: "Sat Jan 9" }, t2: { name: "Test ticket" }, t3: { name: "Guest list" }, t4: { name: "2-Day Pass" } };
@@ -69,6 +70,12 @@ for (const o of [{ bought: true }, { blocked: true }, { blocked: "error" }, { ev
   const w = world([order({ email: "a@x.com" }), order({ email: "b@x.com" })], { send: () => full ? { ok: false, rateLimited: true } : { ok: true } });
   assert.equal((await run(w)).stopped, true); assert.deepEqual([w.sent.length, w.rows.size], [1, 0]);
   full = false; assert.equal((await run(w)).sent, 2);
+}
+{ // one night gets its flyer, a pass or two single nights get the whole show's art
+  const T = { f: { night_ids: ["n1"] }, s: { night_ids: ["n2"] }, p: { night_ids: ["n1", "n2"] } }, N = [{ id: "n1", flyer_url: "fri" }, { id: "n2", flyer_url: "sat" }];
+  const art = (...t) => pickArt(t.map((type_id) => ({ type_id, qty: 1 })), T, N, "both");
+  assert.deepEqual([art("f"), art("s"), art("p"), art("f", "s"), pickArt([{ type_id: "p" }], T, N, null)], ["fri", "sat", "both", "both", null]);
+  for (const u of Object.values(BOTH_NIGHTS_ART)) assert.ok(existsSync(new URL("../site" + new URL(u).pathname, import.meta.url)), u);
 }
 // Wording
 assert.equal(ticketWords([{ type_id: "t1", qty: 1 }], TYPES).list, "a Sat Jan 9 ticket");

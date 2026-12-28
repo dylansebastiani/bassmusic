@@ -52,6 +52,15 @@ export function ticketWords(items, types = {}) {
   return { list, one: count === 1, short: count === 1 ? only : "tickets" };
 }
 
+// The picture on top. One night: that night's flyer. More than one night: the whole show's art, never one day's flyer.
+// nights: [{id, flyer_url}], showArt: art that covers every night, if the show has any.
+export function pickArt(items, types, nights, showArt) {
+  const ids = new Set((items || []).flatMap((it) => types[it.type_id]?.night_ids || []));
+  const picked = nights.filter((n) => ids.has(n.id));
+  return picked.length === 1 ? picked[0].flyer_url || showArt || null : showArt || null;
+}
+export const BOTH_NIGHTS_ART = { underground: SITE + "/assets/email/toftu-both-nights.jpg" };
+
 // Words the email must never contain (the site's voice rules).
 export const BANNED = [/—/, /–/, /;/, /\?/, /follow(ing)?[- ]?up/i];
 
@@ -64,7 +73,7 @@ export function renderReminder({ name, eventName, items, types, eventUrl, stopUr
   const subject = t.one ? `Your ${t.short} isn't locked in yet` : "Your tickets aren't locked in yet";
   const hi = firstName(name) ? `Hey ${firstName(name)},` : "Hey,";
   const what = `You picked out ${t.list} for ${show}, but the checkout never finished. Nothing was charged and nothing is on hold.`;
-  const go = t.one ? "Get my ticket" : "Get my tickets";
+  const go = !t.one ? "Get my tickets" : /pass$/i.test(t.short) ? "Get my pass" : "Get my ticket";
   const still = "If you still want in, you can grab it here.".replace("it", t.one ? "it" : "them");
   const help = `If something went wrong at checkout, just reply to this email and we'll sort it out.`;
   const why = "You got this one reminder because you started a ticket checkout on subduction.art.";
