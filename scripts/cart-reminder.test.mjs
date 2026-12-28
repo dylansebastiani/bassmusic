@@ -78,7 +78,7 @@ assert.equal(calmName("THIS ONE IS FOR THE UNDERGROUND"), "This One Is For The U
 assert.equal(calmName("T.O.F.T.U."), "T.O.F.T.U.");
 for (const signer of ["Dylan", "Subduction"]) for (const name of ["Sam Fan", null]) for (const qty of [1, 2]) {
   const stopUrl = "https://x.co/f?a=stop&t=1", m = renderReminder({ name, eventName: "Bass <Night>", items: [{ type_id: "t1", qty }], types: TYPES, eventUrl: "https://subduction.art/show", stopUrl, address: "1 Main St", signer });
-  const seen = m.html.replace(/<head>[\s\S]*<\/head>/, "").replace(/<[^>]*>/g, " ").replace(/&(lt|gt|amp|quot|#39);/g, "");
+  const seen = m.html.replace(/<head>[\s\S]*<\/head>/, "").replace(/<[^>]*>/g, " ").replace(/&(lt|gt|amp|quot|nbsp|#39);/g, "");
   for (const re of BANNED) for (const s of [m.subject, m.text.replaceAll(stopUrl, ""), seen]) assert.ok(!re.test(s), `${re} in: ${s}`);
   for (const s of [m.html, m.text]) assert.ok(s.includes("https://subduction.art/show") && s.includes("1 Main St") && s.includes("Stop these reminders"));
   assert.ok(m.html.includes("Bass &lt;Night&gt;") && !m.html.includes("<Night>") && m.text.startsWith(name ? "Hey Sam," : "Hey,"));
