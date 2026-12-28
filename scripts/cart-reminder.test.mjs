@@ -76,13 +76,14 @@ assert.equal(ticketWords([{ type_id: "t4", qty: 2 }, { type_id: "t1", qty: 1 }],
 assert.equal(ticketWords([{ name: "GA", qty: 3 }]).list, "3 GA tickets");
 assert.equal(calmName("THIS ONE IS FOR THE UNDERGROUND"), "This One Is For The Underground");
 assert.equal(calmName("T.O.F.T.U."), "T.O.F.T.U.");
-for (const signer of ["Dylan", "Subduction"]) for (const name of ["Sam Fan", null]) for (const qty of [1, 2]) {
-  const stopUrl = "https://x.co/f?a=stop&t=1", m = renderReminder({ name, eventName: "Bass <Night>", items: [{ type_id: "t1", qty }], types: TYPES, eventUrl: "https://subduction.art/show", stopUrl, address: "1 Main St", signer });
+for (const name of ["Sam Fan", null]) for (const qty of [1, 2]) {
+  const stopUrl = "https://x.co/f?a=stop&t=1", m = renderReminder({ name, eventName: "Bass <Night>", items: [{ type_id: "t1", qty }], types: TYPES, eventUrl: "https://subduction.art/show", stopUrl, address: "1 Main St" });
   const seen = m.html.replace(/<head>[\s\S]*<\/head>/, "").replace(/<[^>]*>/g, " ").replace(/&(lt|gt|amp|quot|nbsp|#39);/g, "");
   for (const re of BANNED) for (const s of [m.subject, m.text.replaceAll(stopUrl, ""), seen]) assert.ok(!re.test(s), `${re} in: ${s}`);
   for (const s of [m.html, m.text]) assert.ok(s.includes("https://subduction.art/show") && s.includes("1 Main St") && s.includes("Stop these reminders"));
   assert.ok(m.html.includes("Bass &lt;Night&gt;") && !m.html.includes("<Night>") && m.text.startsWith(name ? "Hey Sam," : "Hey,"));
   const b = brevoBody(m, { from: "a@b.c", to: "f@x.co", name: "", stopUrl });
+  assert.ok(!/dylan/i.test(JSON.stringify(b)), "no personal name anywhere in the email");
   assert.ok(b.headers["List-Unsubscribe"].startsWith(`<${stopUrl}>`) && b.headers["List-Unsubscribe-Post"]);
 }
 console.log("cart-reminder tests passed");

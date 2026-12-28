@@ -4,7 +4,7 @@ export const DAY_MS = 24 * 3600 * 1000;
 export const MAX_ATTEMPTS = 3;
 export const RETRY_AFTER_MS = 3600 * 1000;
 export const SITE = "https://subduction.art";
-export const REPLY_TO = "dylan@subduction.art";
+export const REPLY_TO = "hello@subduction.art";
 export const TOKEN_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export const norm = (e) => String(e || "").trim().toLowerCase();
@@ -52,24 +52,24 @@ export function ticketWords(items, types = {}) {
   return { list, one: count === 1, short: count === 1 ? only : "tickets" };
 }
 
-// Words the email must never contain (Dylan's voice rules).
+// Words the email must never contain (the site's voice rules).
 export const BANNED = [/—/, /–/, /;/, /\?/, /follow(ing)?[- ]?up/i];
 
 const F = "font-family:Arial,Helvetica,sans-serif";
 const BIG = "font-family:Impact,'Arial Narrow',sans-serif;font-weight:bold;text-transform:uppercase";
 
-// signer: Dylan signs his own show. Another promoter's buyers hear from Subduction.
-export function renderReminder({ name, eventName, items, types, eventUrl, stopUrl, flyerUrl, address, signer = "Subduction" }) {
-  const t = ticketWords(items, types), show = calmName(eventName), mine = signer !== "Subduction";
+// Signed by Subduction on every show, never by a person (Dylan, Dec 28 2026).
+export function renderReminder({ name, eventName, items, types, eventUrl, stopUrl, flyerUrl, address }) {
+  const t = ticketWords(items, types), show = calmName(eventName);
   const subject = t.one ? `Your ${t.short} isn't locked in yet` : "Your tickets aren't locked in yet";
   const hi = firstName(name) ? `Hey ${firstName(name)},` : "Hey,";
   const what = `You picked out ${t.list} for ${show}, but the checkout never finished. Nothing was charged and nothing is on hold.`;
   const go = t.one ? "Get my ticket" : "Get my tickets";
   const still = "If you still want in, you can grab it here.".replace("it", t.one ? "it" : "them");
-  const help = `If something went wrong at checkout, just reply to this email and ${mine ? "I'll" : "we'll"} sort it out.`;
+  const help = `If something went wrong at checkout, just reply to this email and we'll sort it out.`;
   const why = "You got this one reminder because you started a ticket checkout on subduction.art.";
   const foot = "Subduction" + (address ? ", " + address : "");
-  const text = [hi, "", what, "", still, eventUrl, "", help, "", signer, "", "--", why, "Stop these reminders: " + stopUrl, foot].join("\n");
+  const text = [hi, "", what, "", still, eventUrl, "", help, "", "Subduction", "", "--", why, "Stop these reminders: " + stopUrl, foot].join("\n");
   const p = (s, pad = "14px 24px 0") => `<tr><td align="center" style="padding:${pad};${F};font-size:16px;line-height:1.6;color:#cfc9c5">${esc(s)}</td></tr>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(subject)}</title></head>
 <body bgcolor="#000000" style="margin:0;padding:0;background:#000000">
@@ -81,7 +81,7 @@ ${/^https:\/\//.test(flyerUrl || "") ? `<tr><td align="center" style="padding:0 
 <tr><td align="center" style="padding:0 24px 8px;${BIG};font-size:36px;line-height:1.08;color:#f4f1ee">Your ${esc(t.short)} ${t.one ? "isn't" : "aren't"} <span style="color:#b6ff00">locked in&nbsp;yet</span></td></tr>
 ${p(hi)}${p(what)}${p(still)}
 <tr><td style="padding:24px 24px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#b6ff00" style="background:#b6ff00"><a href="${esc(eventUrl)}" style="display:block;padding:17px 12px;${F};font-size:17px;font-weight:bold;color:#000000;text-decoration:none">${go}</a></td></tr></table></td></tr>
-${p(help)}${p(signer, "14px 24px 30px")}
+${p(help)}${p("Subduction", "14px 24px 30px")}
 <tr><td align="center" style="padding:20px 24px 0;border-top:1px solid #2a2627;${F};font-size:12px;line-height:1.7;color:#9a9490">${esc(why)}<br><a href="${esc(stopUrl)}" style="color:#f4f1ee">Stop these reminders</a><br>${esc(foot)}</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, html, text };
@@ -99,7 +99,7 @@ export function brevoBody(mail, { from, to, name, stopUrl }) {
 
 // One pass. deps, all async:
 //   listOrders() expired and still-open orders | types() -> {id: {name, on_sale, night_ids}}
-//   event(id) -> {name, slug, open, upcoming, flyer(items), signer} | null | available(items) -> any of them still for sale
+//   event(id) -> {name, slug, open, upcoming, flyer(items)} | null | available(items) -> any of them still for sale
 //   blocked(email) unsubscribed or asked us to stop | alreadyBought(eventId, email) | reminded(eventId, email)
 //   claim(eventId, email, orderId) -> stop token, or null if someone else has it
 //   finish(eventId, email, "sent" | "failed" | "unknown", error) | release(eventId, email)

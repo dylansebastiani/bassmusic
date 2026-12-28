@@ -17,7 +17,7 @@ const ADDRESS = "802 South Morris Avenue, Bloomington, IL 61701";
 type Item = { type_id: string; qty: number; name?: string };
 type Order = { id: string; event_id: string; email: string; name: string | null; items: Item[] };
 type TypeRow = { id: string; name: string; on_sale: boolean; night_ids: string[]; tiers: { qty: number }[] };
-type Show = { name: string; slug: string; open: boolean; upcoming: boolean; signer: string; flyer: (items: Item[]) => string | null };
+type Show = { name: string; slug: string; open: boolean; upcoming: boolean; flyer: (items: Item[]) => string | null };
 
 // A failed read stops that order instead of guessing, so a database hiccup never emails the wrong person.
 function must<T>(r: { data: T; error: { message: string } | null }): T {
@@ -55,7 +55,6 @@ async function run(dryRun: boolean) {
         name: ev.name, slug: ev.slug, open: !!ev.sales_open && ev.review_status === "approved",
         // A show with no date yet counts as not upcoming.
         upcoming: nights.some((n) => new Date(n.ends_at || n.starts_at || 0).getTime() > now),
-        signer: ev.slug === "underground" ? "Dylan" : "Subduction",
         // The flyer for the night they picked, else the show's poster.
         flyer: (items) => nights.find((n) => n.flyer_url && items.some((it) => types[it.type_id]?.night_ids?.includes(n.id)))?.flyer_url || ev.poster_url,
       } : null;
@@ -114,7 +113,7 @@ async function run(dryRun: boolean) {
       const key = Deno.env.get("BREVO_API_KEY");
       if (!key) return { ok: false, error: "BREVO_API_KEY not set", rateLimited: true };
       const stopUrl = `${FN}?a=stop&t=${token}`;
-      const mail = renderReminder({ name: o.name, eventName: ev.name, items: o.items, types: all, eventUrl: `${SITE}/${ev.slug}`, stopUrl, flyerUrl: ev.flyer(o.items), address, signer: ev.signer });
+      const mail = renderReminder({ name: o.name, eventName: ev.name, items: o.items, types: all, eventUrl: `${SITE}/${ev.slug}`, stopUrl, flyerUrl: ev.flyer(o.items), address });
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST", headers: { "api-key": key, "Content-Type": "application/json", Accept: "application/json" }, signal: AbortSignal.timeout(20_000),
         body: JSON.stringify(brevoBody(mail, { from: Deno.env.get("FROM_EMAIL") || "hello@subduction.art", to: norm(o.email), name: firstName(o.name), stopUrl })),
