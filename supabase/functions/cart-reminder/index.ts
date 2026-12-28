@@ -1,13 +1,14 @@
-// One reminder email, 24 hours after an unpaid ticket checkout. A database timer calls this every 10 minutes.
+// Up to three reminder emails after an unpaid ticket checkout: 24 hours after, 72 hours after, and in the last
+// 48 hours before the show (the exact rules are dueStage in logic.mjs). A database timer calls this every 10 minutes.
 // It only reads orders, tickets, shows and members. Its own table, cart_reminders, is claimed before each send,
-// so one person gets at most one email per show even if two runs overlap.
+// so nobody gets the same reminder twice, even if two runs overlap.
 //   POST ?a=run      (x-runner-secret)  send whatever is due. Does nothing until settings.cart_reminders_on is true
 //   POST ?a=preview  (x-runner-secret)  list the orders that are due. Sends and saves nothing
 //   GET/POST ?a=stop&t=token            the "Stop these reminders" link (POST is the inbox app's one-click button)
-// Env: BREVO_API_KEY, FROM_EMAIL, CART_REMINDER_LOOKBACK_DAYS (default 14), CART_REMINDER_MIN_CREATED_AT (optional ISO date).
+// Env: BREVO_API_KEY, FROM_EMAIL, CART_REMINDER_LOOKBACK_DAYS (how old a checkout can be for the first email, default 14), CART_REMINDER_MIN_CREATED_AT (optional ISO date).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { sameSecret } from "../_shared/secret.ts";
-import { BOTH_NIGHTS_ART, MAX_ATTEMPTS, RETRY_AFTER_MS, SITE, TOKEN_RE, brevoBody, firstName, norm, pickArt, renderReminder, runReminders } from "./logic.mjs";
+import { BOTH_NIGHTS_ART, MAX_ATTEMPTS, SITE, TOKEN_RE, brevoBody, firstName, norm, pickArt, renderReminder, runReminders } from "./logic.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -17,7 +18,8 @@ const ADDRESS = "802 South Morris Avenue, Bloomington, IL 61701";
 type Item = { type_id: string; qty: number; name?: string };
 type Order = { id: string; event_id: string; email: string; name: string | null; items: Item[] };
 type TypeRow = { id: string; name: string; on_sale: boolean; night_ids: string[]; tiers: { qty: number }[] };
-type Show = { name: string; slug: string; open: boolean; upcoming: boolean; flyer: (items: Item[]) => string | null };
+type Night = { id: string; starts_at: string | null; flyer_url: string | null };
+type Show = { name: string; slug: string; open: boolean; nights: Night[]; flyer: (items: Item[]) => string | null };
 
 // A failed read stops that order instead of guessing, so a database hiccup never emails the wrong person.
 function must<T>(r: { data: T; error: { message: string } | null }): T {
@@ -40,9 +42,18 @@ async function run(dryRun: boolean) {
   let types: Record<string, TypeRow> = {};
 
   return await runReminders({
-    listOrders: async () => must(await db.from("ticket_orders").select("id,event_id,status,email,name,items,total_cents,comp_list,created_at")
-      .in("status", ["expired", "pending"]).not("email", "is", null).gte("created_at", new Date(now - lookbackDays * 86400000).toISOString())
-      .order("created_at", { ascending: false }).limit(1000)),
+    // Every unpaid checkout for a show that still has a night to come, page by page.
+    listOrders: async () => {
+      const ahead = must(await db.from("ticket_nights").select("event_id").gt("starts_at", new Date(now).toISOString())) || [];
+      const ids = [...new Set(ahead.map((n) => n.event_id))], all = [];
+      for (let from = 0; ids.length; from += 500) {
+        const page = must(await db.from("ticket_orders").select("id,event_id,status,email,name,items,total_cents,comp_list,created_at")
+          .in("event_id", ids).in("status", ["expired", "pending"]).not("email", "is", null).order("created_at").order("id").range(from, from + 499)) || [];
+        all.push(...page);
+        if (page.length < 500) break;
+      }
+      return all;
+    },
     types: async () => {
       const rows = must(await db.from("ticket_types").select("id,name,on_sale,night_ids,tiers")) as TypeRow[];
       return types = Object.fromEntries(rows.map((t) => [t.id, t]));
@@ -50,11 +61,10 @@ async function run(dryRun: boolean) {
     event: async (id: string) => {
       if (shows.has(id)) return shows.get(id);
       const ev = must(await db.from("events").select("name,slug,sales_open,review_status,poster_url,share_url").eq("id", id).maybeSingle());
-      const nights = must(await db.from("ticket_nights").select("id,starts_at,ends_at,flyer_url").eq("event_id", id).order("sort")) || [];
+      const nights = must(await db.from("ticket_nights").select("id,starts_at,flyer_url").eq("event_id", id).order("sort")) || [];
       const show: Show | null = ev?.slug ? {
         name: ev.name, slug: ev.slug, open: !!ev.sales_open && ev.review_status === "approved",
-        // A show with no date yet counts as not upcoming.
-        upcoming: nights.some((n) => new Date(n.ends_at || n.starts_at || 0).getTime() > now),
+        nights,
         flyer: (items) => pickArt(items, types, nights, BOTH_NIGHTS_ART[ev.slug as keyof typeof BOTH_NIGHTS_ART] || ev.share_url || ev.poster_url),
       } : null;
       shows.set(id, show);
@@ -83,36 +93,33 @@ async function run(dryRun: boolean) {
       const s = must(await db.from("cart_reminders").select("id").eq("email_lower", email).not("stopped_at", "is", null).limit(1));
       return !!(m?.length || s?.length);
     },
-    // Sent, being sent, or out of tries. A failed one is open again after an hour.
-    reminded: async (eventId: string, email: string) => {
-      const r = must(await db.from("cart_reminders").select("status,attempts,updated_at").eq("event_id", eventId).eq("email_lower", email).maybeSingle());
-      return !!r && !(r.status === "failed" && r.attempts < MAX_ATTEMPTS && new Date(r.updated_at).getTime() < now - RETRY_AFTER_MS);
-    },
+    history: async (eventId: string, email: string) =>
+      must(await db.from("cart_reminders").select("stage,status,attempts,updated_at").eq("event_id", eventId).eq("email_lower", email)) || [],
     // The insert wins once. A failed row is taken over by matching its exact try number, so two runs can't both get it.
-    claim: async (eventId: string, email: string, orderId: string) => {
-      const ins = await db.from("cart_reminders").insert({ event_id: eventId, email_lower: email, order_id: orderId }).select("stop_token");
+    claim: async (eventId: string, email: string, stage: string, orderId: string) => {
+      const ins = await db.from("cart_reminders").insert({ event_id: eventId, email_lower: email, stage, order_id: orderId }).select("stop_token");
       if (!ins.error) return ins.data?.[0]?.stop_token ?? null;
       if (ins.error.code !== "23505") throw new Error(ins.error.message);
-      const old = must(await db.from("cart_reminders").select("id,attempts").eq("event_id", eventId).eq("email_lower", email).eq("status", "failed").maybeSingle());
+      const old = must(await db.from("cart_reminders").select("id,attempts").eq("event_id", eventId).eq("email_lower", email).eq("stage", stage).eq("status", "failed").maybeSingle());
       if (!old || old.attempts >= MAX_ATTEMPTS) return null;
       const up = must(await db.from("cart_reminders").update({ status: "sending", order_id: orderId, attempts: old.attempts + 1, updated_at: new Date().toISOString() })
         .eq("id", old.id).eq("status", "failed").eq("attempts", old.attempts).select("stop_token"));
       return up?.[0]?.stop_token ?? null;
     },
     // "unknown" (Brevo never answered) stays marked as sending and is never retried, since the email may have gone out.
-    finish: async (eventId: string, email: string, result: "sent" | "failed" | "unknown", error: string | null) => {
+    finish: async (eventId: string, email: string, stage: string, result: "sent" | "failed" | "unknown", error: string | null) => {
       const at = new Date().toISOString();
       must(await db.from("cart_reminders").update({ status: result === "unknown" ? "sending" : result, sent_at: result === "sent" ? at : null, last_error: error, updated_at: at })
-        .eq("event_id", eventId).eq("email_lower", email));
+        .eq("event_id", eventId).eq("email_lower", email).eq("stage", stage));
     },
-    release: async (eventId: string, email: string) => {
-      must(await db.from("cart_reminders").delete().eq("event_id", eventId).eq("email_lower", email).eq("status", "sending"));
+    release: async (eventId: string, email: string, stage: string) => {
+      must(await db.from("cart_reminders").delete().eq("event_id", eventId).eq("email_lower", email).eq("stage", stage).eq("status", "sending"));
     },
-    send: async (o: Order, ev: Show, all: Record<string, TypeRow>, token: string) => {
+    send: async (o: Order, ev: Show, all: Record<string, TypeRow>, token: string, stage: string) => {
       const key = Deno.env.get("BREVO_API_KEY");
       if (!key) return { ok: false, error: "BREVO_API_KEY not set", rateLimited: true };
       const stopUrl = `${FN}?a=stop&t=${token}`;
-      const mail = renderReminder({ name: o.name, eventName: ev.name, items: o.items, types: all, eventUrl: `${SITE}/${ev.slug}`, stopUrl, flyerUrl: ev.flyer(o.items), address });
+      const mail = renderReminder({ name: o.name, eventName: ev.name, items: o.items, types: all, eventUrl: `${SITE}/${ev.slug}`, stopUrl, flyerUrl: ev.flyer(o.items), address, stage });
       const r = await fetch("https://api.brevo.com/v3/smtp/email", {
         method: "POST", headers: { "api-key": key, "Content-Type": "application/json", Accept: "application/json" }, signal: AbortSignal.timeout(20_000),
         body: JSON.stringify(brevoBody(mail, { from: Deno.env.get("FROM_EMAIL") || "hello@subduction.art", to: norm(o.email), name: firstName(o.name), stopUrl })),

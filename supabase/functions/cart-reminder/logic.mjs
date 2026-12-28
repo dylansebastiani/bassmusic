@@ -22,10 +22,32 @@ export function isTestOrder(order, types = {}) {
   return (order.items || []).some((it) => /test ticket|guest list/i.test(`${types[it.type_id]?.name || ""} ${it.name || ""}`));
 }
 
-export function inWindow(order, now, { lookbackDays = 14, minCreatedAt = null } = {}) {
-  const age = now - new Date(order.created_at).getTime();
-  if (!(age >= DAY_MS && age <= lookbackDays * DAY_MS)) return false;
-  return !(minCreatedAt && new Date(order.created_at) < new Date(minCreatedAt));
+// Three emails at most, per person per show (Dylan, Dec 28 2026):
+//   day1  24 hours after the checkout
+//   day3  72 hours after the checkout, and never within 48 hours of the first one
+//   last  in the 48 hours before the first night they picked, and never within 24 hours of another one
+// rows: what already went out, [{stage, status, attempts, updated_at}]. startsAt: when that first night starts.
+// Returns the stage due now, or null. Inside the last 48 hours only "last" can go, so nobody gets a pile at the end.
+export const STAGES = ["day1", "day3", "last"];
+export function dueStage({ createdAt, startsAt, rows = [], now, lookbackDays = 14, minCreatedAt = null }) {
+  const created = new Date(createdAt).getTime(), age = now - created, left = new Date(startsAt || 0).getTime() - now;
+  if (!(age >= DAY_MS) || !(left > 0) || (minCreatedAt && created < new Date(minCreatedAt).getTime())) return null;
+  const row = (s) => rows.find((r) => r.stage === s);
+  const again = (r) => r.status === "failed" && r.attempts < MAX_ATTEMPTS;
+  const open = (s) => !row(s) || again(row(s));
+  const ready = (s) => !row(s) || now - new Date(row(s).updated_at).getTime() > RETRY_AFTER_MS;
+  const since = now - Math.max(0, ...rows.filter((r) => r.status !== "failed").map((r) => new Date(r.updated_at).getTime()));
+  let stage = null;
+  if (left <= 2 * DAY_MS) stage = open("last") && since >= DAY_MS ? "last" : null;
+  else if (open("day1")) stage = age <= lookbackDays * DAY_MS ? "day1" : null;
+  else if (open("day3")) stage = age >= 3 * DAY_MS && since >= 2 * DAY_MS ? "day3" : null;
+  return stage && ready(stage) ? stage : null;
+}
+// When the first night they picked starts. A pass counts from its first night.
+export function firstStart(items, types, nights) {
+  const ids = new Set((items || []).flatMap((it) => types[it.type_id]?.night_ids || []));
+  const at = nights.filter((n) => n.starts_at && (!ids.size || ids.has(n.id))).map((n) => new Date(n.starts_at).getTime());
+  return at.length ? new Date(Math.min(...at)).toISOString() : null;
 }
 
 export const firstName = (name) => {
@@ -68,26 +90,33 @@ const F = "font-family:Arial,Helvetica,sans-serif";
 const BIG = "font-family:Impact,'Arial Narrow',sans-serif;font-weight:bold;text-transform:uppercase";
 
 // Signed by Subduction on every show, never by a person (Dylan, Dec 28 2026).
-export function renderReminder({ name, eventName, items, types, eventUrl, stopUrl, flyerUrl, address }) {
+export function renderReminder({ name, eventName, items, types, eventUrl, stopUrl, flyerUrl, address, stage = "day1" }) {
   const t = ticketWords(items, types), show = calmName(eventName);
-  const subject = t.one ? `Your ${t.short} isn't locked in yet` : "Your tickets aren't locked in yet";
+  const be = t.one ? "is" : "are", it = t.one ? "it" : "them", no = t.one ? "isn't" : "aren't";
+  const say = {
+    day1: { subject: `Your ${t.short} ${no} locked in yet`, head: [`Your ${t.short} ${no}`, "locked in yet"],
+      what: `You picked out ${t.list} for ${show}, but the checkout never finished. Nothing was charged and nothing is on hold.`, still: `If you still want in, you can grab ${it} here.` },
+    day3: { subject: `Your ${t.short} ${be} still available`, head: [`Your ${t.short} ${be}`, "still available"],
+      what: `A few days ago you picked out ${t.list} for ${show}. Good news, you can still get ${it}, but nothing is on hold for you.`, still: `Grab ${it} here before ${t.one ? "it's" : "they're"} gone.` },
+    last: { subject: `${show} is almost here`, head: ["The show is", "almost here"],
+      what: `${show} starts in less than 48 hours, and you still don't have your ${t.short}. You can still get ${it} right now.`, still: "This is the last reminder we'll send you for this show." },
+  }[stage];
+  const subject = say.subject, what = say.what, still = say.still;
   const hi = firstName(name) ? `Hey ${firstName(name)},` : "Hey,";
-  const what = `You picked out ${t.list} for ${show}, but the checkout never finished. Nothing was charged and nothing is on hold.`;
   const go = !t.one ? "Get my tickets" : /pass$/i.test(t.short) ? "Get my pass" : "Get my ticket";
-  const still = "If you still want in, you can grab it here.".replace("it", t.one ? "it" : "them");
   const help = `If something went wrong at checkout, just reply to this email and we'll sort it out.`;
-  const why = "You got this one reminder because you started a ticket checkout on subduction.art.";
+  const why = "You got this reminder because you started a ticket checkout on subduction.art.";
   const foot = "Subduction" + (address ? ", " + address : "");
   const text = [hi, "", what, "", still, eventUrl, "", help, "", "Subduction", "", "--", why, "Stop these reminders: " + stopUrl, foot].join("\n");
   const p = (s, pad = "14px 24px 0") => `<tr><td align="center" style="padding:${pad};${F};font-size:16px;line-height:1.6;color:#cfc9c5">${esc(s)}</td></tr>`;
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(subject)}</title></head>
 <body bgcolor="#000000" style="margin:0;padding:0;background:#000000">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#000000">Nothing was charged. You can still grab ${t.one ? "it" : "them"}.</div>
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#000000">${stage === "day1" ? "Nothing was charged. " : ""}You can still grab ${it}.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#000000" style="background:#000000"><tr><td align="center" style="padding:28px 0 36px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px">
 <tr><td align="center" style="padding:0 24px 22px"><img src="${SITE}/assets/mail-logo.png" width="40" height="40" alt="Subduction" style="display:block;border:0"></td></tr>
 ${/^https:\/\//.test(flyerUrl || "") ? `<tr><td align="center" style="padding:0 24px 26px"><a href="${esc(eventUrl)}"><img src="${esc(flyerUrl)}" width="300" alt="${esc(show)} flyer" style="display:block;width:100%;max-width:300px;height:auto;border:0"></a></td></tr>` : ""}
-<tr><td align="center" style="padding:0 24px 8px;${BIG};font-size:36px;line-height:1.08;color:#f4f1ee">Your ${esc(t.short)} ${t.one ? "isn't" : "aren't"} <span style="color:#b6ff00">locked in&nbsp;yet</span></td></tr>
+<tr><td align="center" style="padding:0 24px 8px;${BIG};font-size:36px;line-height:1.08;color:#f4f1ee">${esc(say.head[0])} <span style="color:#b6ff00">${esc(say.head[1]).replace(/ (\S+)$/, "&nbsp;$1")}</span></td></tr>
 ${p(hi)}${p(what)}${p(still)}
 <tr><td style="padding:24px 24px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#b6ff00" style="background:#b6ff00"><a href="${esc(eventUrl)}" style="display:block;padding:17px 12px;${F};font-size:17px;font-weight:bold;color:#000000;text-decoration:none">${go}</a></td></tr></table></td></tr>
 ${p(help)}${p("Subduction", "14px 24px 30px")}
@@ -108,15 +137,16 @@ export function brevoBody(mail, { from, to, name, stopUrl }) {
 
 // One pass. deps, all async:
 //   listOrders() expired and still-open orders | types() -> {id: {name, on_sale, night_ids}}
-//   event(id) -> {name, slug, open, upcoming, flyer(items)} | null | available(items) -> any of them still for sale
-//   blocked(email) unsubscribed or asked us to stop | alreadyBought(eventId, email) | reminded(eventId, email)
-//   claim(eventId, email, orderId) -> stop token, or null if someone else has it
-//   finish(eventId, email, "sent" | "failed" | "unknown", error) | release(eventId, email)
-//   send(order, event, types, token) -> {ok, error, rateLimited, unknown}
+//   event(id) -> {name, slug, open, nights, flyer(items)} | null | available(items) -> any of them still for sale
+//   blocked(email) unsubscribed or asked us to stop | alreadyBought(eventId, email)
+//   history(eventId, email) -> rows already sent or tried
+//   claim(eventId, email, stage, orderId) -> stop token, or null if someone else has it
+//   finish(eventId, email, stage, "sent" | "failed" | "unknown", error) | release(eventId, email, stage)
+//   send(order, event, types, token, stage) -> {ok, error, rateLimited, unknown}
 // dryRun lists who is due and changes nothing. One bad order never stops the rest.
 /** @param {any} deps @param {{now?: number, lookbackDays?: number, minCreatedAt?: string | null, limit?: number, dryRun?: boolean}} [opts] */
 export async function runReminders(deps, { now = Date.now(), lookbackDays = 14, minCreatedAt = null, limit = 25, dryRun = false } = {}) {
-  /** @type {{sent: number, failed: number, skipped: number, stopped: boolean, due: string[]}} */
+  /** @type {{sent: number, failed: number, skipped: number, stopped: boolean, due: {order: string, stage: string}[]}} */
   const out = { sent: 0, failed: 0, skipped: 0, stopped: false, due: [] };
   const types = await deps.types();
   // Only someone's newest try at a show counts, so a person who came back an hour ago is left alone for now.
@@ -131,20 +161,20 @@ export async function runReminders(deps, { now = Date.now(), lookbackDays = 14, 
     if (tried >= limit) break;
     const email = norm(o.email);
     try {
-      const ev = o.status === "expired" && inWindow(o, now, { lookbackDays, minCreatedAt }) ? await deps.event(o.event_id) : null;
-      if (!ev?.open || !ev.upcoming || await deps.reminded(o.event_id, email) || await deps.blocked(email)
-        || await deps.alreadyBought(o.event_id, email) || !(await deps.available(o.items || []))) { out.skipped++; continue; }
-      if (dryRun) { out.due.push(o.id); continue; }
-      const token = await deps.claim(o.event_id, email, o.id);
+      const ev = o.status === "expired" && now - new Date(o.created_at).getTime() >= DAY_MS ? await deps.event(o.event_id) : null;
+      const stage = ev?.open ? dueStage({ createdAt: o.created_at, startsAt: firstStart(o.items, types, ev.nights), rows: await deps.history(o.event_id, email), now, lookbackDays, minCreatedAt }) : null;
+      if (!stage || await deps.blocked(email) || await deps.alreadyBought(o.event_id, email) || !(await deps.available(o.items || []))) { out.skipped++; continue; }
+      if (dryRun) { out.due.push({ order: o.id, stage }); continue; }
+      const token = await deps.claim(o.event_id, email, stage, o.id);
       if (!token) { out.skipped++; continue; }
       tried++;
       let r;
-      try { r = await deps.send(o, ev, types, token); } catch (e) { r = { ok: false, unknown: true, error: String(e?.message || e) }; }
-      if (r.ok) { out.sent++; await deps.finish(o.event_id, email, "sent", null); continue; }
+      try { r = await deps.send(o, ev, types, token, stage); } catch (e) { r = { ok: false, unknown: true, error: String(e?.message || e) }; }
+      if (r.ok) { out.sent++; await deps.finish(o.event_id, email, stage, "sent", null); continue; }
       out.failed++;
       // Brevo is out of sends for now: nothing went out, so give the claim back and try on a later run.
-      if (r.rateLimited) { await deps.release(o.event_id, email); out.stopped = true; break; }
-      await deps.finish(o.event_id, email, r.unknown ? "unknown" : "failed", String(r.error || "send failed").slice(0, 300));
+      if (r.rateLimited) { await deps.release(o.event_id, email, stage); out.stopped = true; break; }
+      await deps.finish(o.event_id, email, stage, r.unknown ? "unknown" : "failed", String(r.error || "send failed").slice(0, 300));
     } catch (e) { out.failed++; console.error("cart-reminder", o.id, String(e?.message || e)); }
   }
   return out;
