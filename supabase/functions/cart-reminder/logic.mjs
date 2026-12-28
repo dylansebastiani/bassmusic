@@ -104,7 +104,7 @@ export function renderReminder({ name, eventName, items, types, eventUrl, stopUr
   const subject = say.subject, what = say.what, still = say.still;
   const hi = firstName(name) ? `Hey ${firstName(name)},` : "Hey,";
   const go = !t.one ? "Get my tickets" : /pass$/i.test(t.short) ? "Get my pass" : "Get my ticket";
-  const help = `If something went wrong at checkout, just reply to this email and we'll sort it out.`;
+  const help = `If something went wrong at checkout, email ${REPLY_TO} and we'll sort it out.`;   // the sender is a noreply address, so never ask for a reply
   const why = "You got this reminder because you started a ticket checkout on subduction.art.";
   const foot = "Subduction" + (address ? ", " + address : "");
   const text = [hi, "", what, "", still, eventUrl, "", help, "", "Subduction", "", "--", why, "Stop these reminders: " + stopUrl, foot].join("\n");
@@ -119,7 +119,7 @@ ${/^https:\/\//.test(flyerUrl || "") ? `<tr><td align="center" style="padding:0 
 <tr><td align="center" style="padding:0 24px 8px;${BIG};font-size:36px;line-height:1.08;color:#f4f1ee">${esc(say.head[0])} <span style="color:#b6ff00">${esc(say.head[1]).replace(/ (\S+)$/, "&nbsp;$1")}</span></td></tr>
 ${p(hi)}${p(what)}${p(still)}
 <tr><td style="padding:24px 24px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#b6ff00" style="background:#b6ff00"><a href="${esc(eventUrl)}" style="display:block;padding:17px 12px;${F};font-size:17px;font-weight:bold;color:#000000;text-decoration:none">${go}</a></td></tr></table></td></tr>
-${p(help)}${p("Subduction", "14px 24px 30px")}
+${p(help).replace(REPLY_TO, `<a href="mailto:${REPLY_TO}" style="color:#f4f1ee">${REPLY_TO}</a>`)}${p("Subduction", "14px 24px 30px")}
 <tr><td align="center" style="padding:20px 24px 0;border-top:1px solid #2a2627;${F};font-size:12px;line-height:1.7;color:#9a9490">${esc(why)}<br><a href="${esc(stopUrl)}" style="color:#f4f1ee">Stop these reminders</a><br>${esc(foot)}</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, html, text };

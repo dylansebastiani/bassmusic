@@ -121,6 +121,7 @@ for (const stage of ["day1", "day3", "last"]) for (const name of ["Sam Fan", nul
   const seen = m.html.replace(/<head>[\s\S]*<\/head>/, "").replace(/<[^>]*>/g, " ").replace(/&(lt|gt|amp|quot|nbsp|#39);/g, "");
   for (const re of BANNED) for (const s of [m.subject, m.text.replaceAll(stopUrl, ""), seen]) assert.ok(!re.test(s), `${re} in: ${s}`);
   for (const s of [m.html, m.text]) assert.ok(s.includes("https://subduction.art/show") && s.includes("1 Main St") && s.includes("Stop these reminders"));
+  assert.ok(!/reply/i.test(m.text + seen) && m.text.includes("email hello@subduction.art") && m.html.includes("mailto:hello@subduction.art"), "noreply sender: point to a real address");
   assert.ok(m.html.includes("Bass &lt;Night&gt;") && !m.html.includes("<Night>") && m.text.startsWith(name ? "Hey Sam," : "Hey,"));
   const b = brevoBody(m, { from: "a@b.c", to: "f@x.co", name: "", stopUrl });
   assert.ok(!/dylan/i.test(JSON.stringify(b)), "no personal name anywhere in the email");
