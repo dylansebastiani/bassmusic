@@ -1,6 +1,9 @@
 -- One abandoned-checkout reminder per person per show. The cart-reminder function claims a row here
 -- before it sends, so two runs can never email the same buyer twice. RLS on with no policies:
 -- only the service role (inside the function) touches it. Then a 10 minute timer, same as crm-sync.
+-- Nothing sends until the switch is turned on:
+--   insert into public.settings (key, value) values ('cart_reminders_on', 'true') on conflict (key) do update set value = 'true';
+-- Set it to 'false' the same way to stop.
 create table if not exists public.cart_reminders (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.events(id) on delete cascade,
@@ -10,6 +13,8 @@ create table if not exists public.cart_reminders (
   attempts int not null default 1,
   sent_at timestamptz,
   last_error text,
+  stop_token uuid not null default gen_random_uuid() unique,
+  stopped_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (event_id, email_lower)
