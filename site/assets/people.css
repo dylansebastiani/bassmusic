@@ -329,3 +329,6 @@ body.ui .finder input{text-transform:none;letter-spacing:0}
 body.ui .need .nb,body.ui .need.top .nb{background:none!important;width:auto;min-width:44px;height:auto;justify-content:flex-start}
 body.ui .need.top .nb{color:var(--hot)!important}
 body.ui .show .n>span:not(.bar){font:400 13px var(--ui)!important;letter-spacing:0!important;text-transform:none!important;color:var(--mute)}
+body.ui .from.prof div{align-items:baseline;gap:16px}
+body.ui .from.prof span{flex:none}
+body.ui .from.prof b{font:500 15px/1.4 var(--ui);text-align:right}

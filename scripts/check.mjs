@@ -76,5 +76,6 @@ execSync("node scripts/checkout-retry.test.mjs", { cwd: root, stdio: "inherit" }
 execSync("node scripts/cart-reminder.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/show-steps.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/pixel-links.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/fan-levels.test.mjs", { cwd: root, stdio: "inherit" });
 if (bad) { console.error(`${bad} problem(s)`); process.exit(1); }
 console.log("check passed");

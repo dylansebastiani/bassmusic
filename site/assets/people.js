@@ -34,10 +34,10 @@
       head: ["Show", "Date", "Whose", "Tickets", "Sold", "Your fee"],
       row: function (r) { return '<td class="who"><b>' + esc(r.name) + "</b><span>" + esc(r.city || "") + "</span></td>" + td(day(r.starts_at), "dim num") + td(r.belongs_to) + td(r.tickets, "num") + td(usd(r.gross), "num") + td(usd(r.fees), "num"); },
       csv: ["name", "city", "starts_at", "belongs_to", "tickets", "guest_list", "artist_passes", "orders", "gross", "fees", "link"] },
-    fans: { label: "Fans", what: "Everyone on the member list. \"Came from\" is how they joined. \"Whose\" is the promoter whose show brought them in, or Subduction.",
-      head: ["Who", "Came from", "Show", "Whose", "Status", "Joined"],
-      row: function (r) { return who(r) + td(r.from) + td(r.show, "dim") + td(r.belongs_to) + "<td>" + tag(r.status, r.status === "Confirmed") + "</td>" + td(day(r.when), "dim num"); },
-      csv: ["name", "email", "phone", "zip", "from", "show", "belongs_to", "status", "when"] },
+    fans: { label: "Fans", what: "Everyone on the member list. \"Came from\" is how they joined. \"Whose\" is the promoter whose show brought them in, or Subduction. Loyal means two shows in 12 months, or a ticket and a friend they brought.",
+      head: ["Who", "Level", "Came from", "Show", "Whose", "Status", "Joined"],
+      row: function (r) { return who(r) + "<td>" + tag(r.level, r.level === "Loyal") + "</td>" + td(r.from) + td(r.show, "dim") + td(r.belongs_to) + "<td>" + tag(r.status, r.status === "Confirmed") + "</td>" + td(day(r.when), "dim num"); },
+      csv: ["name", "email", "phone", "zip", "level", "tickets_bought", "spent", "shows_total", "friends", "unlocked", "downloaded", "texts", "last_active", "from", "show", "belongs_to", "status", "when"] },
     buyers: { label: "Ticket holders", what: "Every order that holds tickets: bought, guest list and artist passes. \"Whose\" is the promoter running that show.",
       head: ["Who", "Type", "Came from", "Show", "Whose", "Tickets", "Paid", "Your fee", "When"],
       row: function (r) { return who(r) + "<td>" + tag(r.kind, r.kind === "Bought") + "</td>" + td(r.from, "dim") + td(r.show) + td(r.belongs_to) + td(r.tickets, "num") + td(usd(r.paid), "num") + td(usd(r.fee), "num") + td(day(r.when), "dim num"); },
@@ -73,7 +73,7 @@
 
   // Quick filters: one row of chips per list, built from the data.
   var GROUP = {
-    fans: function (r) { return String(r.from || "Homepage").split(" · ")[0]; },
+    fans: function (r) { return r.level || String(r.from || "Homepage").split(" · ")[0]; },
     buyers: function (r) { return r.kind; },
     promoters: function (r) { return r.stripe === "on" ? "Stripe connected" : r.stripe === "legacy" ? "Original Stripe" : "No Stripe"; },
     artists: function (r) { return r.status; },
@@ -305,7 +305,7 @@
         '<div class="sh-stats">' + stat(esc(r.status), "Pass") + stat(r.guest_spots == null ? "0" : r.guest_spots, "Guest spots") + stat(esc(r.belongs_to), "Booked by") + "</div>" +
         '<div class="sh-acts">' + (r.slug ? staffBtn("Manage pass", { show: r.slug, tab: "artists" }, "hot") + staffBtn("Their guests on the Door List", { show: r.slug, tab: "guests", q: r.name }) : "") + contactActs(r, "custom") + "</div>" + timeline(r);
     },
-    fans: function (r) { return person("Fan · joined " + day(r.when), r, '<div class="sh-stats">' + stat(esc(r.from || "Homepage"), "Came from") + stat(esc(r.status), "Status") + stat(esc(r.belongs_to), "Whose") + "</div>"); },
+    fans: function (r) { return person((r.level || "Fan") + " · joined " + day(r.when), r, profile(r) + '<div class="sh-stats">' + stat(esc(r.from || "Homepage"), "Came from") + stat(esc(r.status), "Status") + stat(esc(r.belongs_to), "Whose") + "</div>"); },
     buyers: function (r) { return person(r.kind + " · " + day(r.when), r, '<div class="sh-stats">' + stat(esc(r.show || ""), "Show") + stat(r.tickets, "Tickets") + stat(money(r.paid), "Paid") + stat(esc(r.from || ""), "Came from") + "</div>"); },
     referrals: function (r) {
       return head("Referral credit · " + r.status, r.name, contactLine(r)) +
@@ -313,6 +313,19 @@
         '<p class="sh-p">Marking it paid happens in the promoter dashboard. This page sends no money.</p>' + '<div class="sh-acts">' + contactActs(r, "custom") + "</div>" + timeline(r);
     }
   };
+  // One fan, answered in plain lines: do they buy, come, love the music, bring people, and can we reach them.
+  function profile(r) {
+    if (!r.level) return "";
+    var many = function (n, one, more) { return n + " " + (n === 1 ? one : more); }, L = [];
+    L.push(["Buys", r.tickets_bought ? many(r.tickets_bought, "ticket", "tickets") + ", " + money(r.spent) + (r.two_day ? ", 2-Day Pass" : "") + (r.days_early != null ? ", up to " + many(r.days_early, "day", "days") + " early" : "") : "Nothing yet"]);
+    L.push(["Comes", r.shows_total ? many(r.shows_total, "show", "shows") : "No show yet"]);
+    L.push(["Music", r.unlocked || r.downloaded ? many(r.unlocked, "track unlocked", "tracks unlocked") + ", " + r.downloaded + " downloaded" : "Nothing yet"]);
+    if (r.links) L.push(["Bought through", r.links]);
+    L.push(["Brings", r.friends ? many(r.friends, "friend", "friends") : "Nobody yet"]);
+    L.push(["Reach", [r.status === "Unsubscribed" ? "No email" : "Email", r.texts && r.phone ? "Texts" : "No texts", r.zip ? "ZIP " + r.zip : "No ZIP"].join(", ")]);
+    if (r.last_active) L.push(["Last active", day(r.last_active)]);
+    return '<p class="sh-p">' + esc(r.why || "") + '</p><h3 class="sh-h">What they do</h3><div class="from prof">' + L.map(function (x) { return "<div><span>" + esc(x[0]) + "</span><b>" + esc(x[1]) + "</b></div>"; }).join("") + "</div>";
+  }
   function person(kick, r, stats) {
     var os = ordersOf(r.email);
     return head(kick, r.name || r.full_name || "(no name)", contactLine(r)) + stats +

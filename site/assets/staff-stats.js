@@ -25,8 +25,14 @@
   function counts(o) {
     var t = o && o.analytics ? o.analytics.totals : null; if (!t) return "";
     var tile = function (n, label, sub, href) { return '<a class="st-tile" href="' + href + '"><b>' + num(n) + "</b><span>" + esc(label) + "</span>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</a>"; };
-    return '<div class="st-tiles">' + tile(t.artists, "Artists", num(t.waitlist) + " on waitlist", "people.html#artists") + tile(t.shows, "Shows", num(t.shows_upcoming) + " coming up", "people.html#shows") +
+    return loyal(o.analytics.loyalty) + '<div class="st-tiles">' + tile(t.artists, "Artists", num(t.waitlist) + " on waitlist", "people.html#artists") + tile(t.shows, "Shows", num(t.shows_upcoming) + " coming up", "people.html#shows") +
       tile(t.promoters, "Promoters", num(t.leads) + " leads", "people.html#promoters") + tile(t.members, "Fans", o.analytics.traffic ? num(o.analytics.traffic.joined30) + " new in 30 days" : "", "people.html#fans") + "</div>";
+  }
+  // The number that matters: loyal fans out of 1,000, and how far along everyone else is.
+  function loyal(l) {
+    if (!l) return "";
+    return '<a class="st-loyal" href="people.html#fans"><span class="st-lt"><b>' + num(l.Loyal) + "</b><span>of " + num(l.goal) + ' loyal fans</span></span><i><u style="width:' + Math.min(100, l.Loyal ? Math.max(1, 100 * l.Loyal / l.goal) : 0) + '%"></u></i>' +
+      "<small>" + num(l.Buyer) + (l.Buyer === 1 ? " buyer" : " buyers") + " · " + num(l.Active) + " active · " + num(l.New) + " new</small><small>Loyal means two shows in 12 months, or a ticket and a friend they brought.</small></a>";
   }
   function top(o) {
     var list = o && o.analytics ? o.analytics.top_shows.slice(0, 3) : null;
