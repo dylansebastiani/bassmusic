@@ -312,6 +312,11 @@
 .adminbody .st-jump a:hover{color:var(--hot)}
 .adminbody .st-h{font:400 clamp(30px,7vw,44px)/1 var(--disp);text-transform:uppercase;letter-spacing:.01em;margin:58px 0 8px;text-align:center}
 .adminbody .st-hs{max-width:520px;margin:0 auto 6px}
+.adminbody .st-steps .ui-row>span:first-child{flex:1;min-width:0}
+.adminbody .st-steps i{display:block;height:6px;background:#2A2627;margin-top:9px}
+.adminbody .st-steps u{display:block;height:6px;background:var(--chrome,#CFC9C5)}
+.adminbody .st-steps .leak u{background:var(--hot)}
+.adminbody .st-steps .leak b{color:var(--hot)}
 .adminbody .st-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center}
 @media (max-width:560px){.adminbody .st-nums{grid-template-columns:repeat(2,1fr);row-gap:18px}}
 .adminbody section[id^="an-"]{scroll-margin-top:100px}

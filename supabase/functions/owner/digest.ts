@@ -43,7 +43,14 @@ export async function digest(db: SupabaseClient) {
     soft(db.from("email_queue").select("id", { count: "exact", head: true }).eq("status", "failed").gte("created_at", dayAgo)),
     soft(db.from("companies").select("id", { count: "exact", head: true }).eq("legacy_stripe", false).eq("stripe_charges_enabled", false).neq("status", "suspended")),
   ]);
+  // Buyers who hit a real problem on a show page since yesterday (not a typo in the form). Two or more people, so one bad signal is quiet.
+  let stuck = 0;
+  try {
+    const { data } = await db.from("show_steps").select("visit").eq("step", "error").in("detail", ["connection", "load", "other"]).gte("created_at", dayAgo).limit(1000);
+    stuck = new Set((data || []).map((r) => r.visit)).size;
+  } catch { /* table not there yet */ }
   const needs = [
+    stuck > 1 && `${stuck} people hit an error on a show page`,
     shows && `${shows} promoter show${shows === 1 ? "" : "s"} waiting for a yes`,
     listings && `${listings} listing${listings === 1 ? "" : "s"} waiting for a yes`,
     leads && `${leads} new promoter lead${leads === 1 ? "" : "s"}`,
