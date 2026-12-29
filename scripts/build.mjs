@@ -29,6 +29,8 @@ cpSync(join(root, "site"), out, { recursive: true });
 
 // ---- Ad and analytics tags (Meta Pixel, Google Analytics, TikTok Pixel) ----
 // Two separate sets of IDs. Only pages on the lists below get a snippet; every other page gets nothing.
+// Meta and TikTok read the whole address, so they only load when every part of the link is on the OK list below: ad, share
+// and promo code tags. Anything else (sign-in tokens, order ids, Brevo's _se tag with an email in it) keeps them off.
 // full: the Subduction set stays off T.O.F.T.U. pages. ev: the page can send view, checkout and purchase (value only).
 const TAGS = {
   subduction: { full: true, ev: true, meta: "2127463657899244", ga: "G-X6VM4P4QXW", tt: "DC4UH0RC77U703IGPCMG" },
@@ -48,6 +50,7 @@ var q=new URLSearchParams(location.search),first=location.pathname.split("/")[1]
 if(q.get("preview")==="1"||q.get("test")==="1")return;
 if(FULL&&(first==="underground"||q.get("e")==="underground"))return;
 var OK={e:1,ref:1,src:1,utm_source:1,utm_medium:1,utm_campaign:1,utm_content:1,utm_term:1,fbclid:1,gclid:1,ttclid:1};
+"code utm_id utm_source_platform utm_creative_format utm_marketing_tactic igsh igshid mibextid campaign_id adset_id ad_id gbraid wbraid gad_source gad_campaignid srsltid msclkid twclid ScCid".split(" ").forEach(function(k){OK[k]=1});
 function bad(k,v){return !OK[k]||/@|cs_/i.test(v)}
 function isClean(){q=new URLSearchParams(location.search);var ok=true;q.forEach(function(v,k){if(bad(k,v))ok=false});
 if(/[=@]/.test(location.hash))ok=false;
