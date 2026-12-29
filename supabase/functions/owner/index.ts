@@ -9,6 +9,7 @@ import { campaigns } from "./campaigns.ts";
 import { buildRecap, eventFromToken, sendRecap } from "./recap.ts";
 import { activity, digest, sameSecret } from "./digest.ts";
 import { staffEmail } from "./mail.ts";
+import { DID, fanProfiles } from "./fans.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const CORS = {
@@ -48,6 +49,18 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SEND_KINDS = ["nudge_stripe", "invite", "pitch", "custom"];
 const LOG_KINDS = ["contacted", "note", "stop"];
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+// The database hands back at most 1,000 rows at a time, so the lists that grow with every fan are read page by page.
+async function every<T>(q: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>, cap = 100000) {
+  const data: T[] = [];
+  for (let from = 0; from < cap; from += 1000) {
+    const r = await q(from, from + 999);
+    if (r.error) return { data: null, error: r.error };
+    data.push(...(r.data ?? []));
+    if ((r.data ?? []).length < 1000) break;
+  }
+  return { data, error: null };
+}
 
 // Only people already in the system can be emailed from here.
 async function knownContact(email: string) {
@@ -150,9 +163,9 @@ Deno.serve(async (req) => {
   }
 
   const [subs, orders, tix, invites, cos, staff, events, wait, demo, types, promos] = await Promise.all([
-    db.from("subscribers").select("id,email,first_name,phone,zip,source,event_id,referred_by,utm_source,utm_campaign,status,email_confirmed_at,created_at").neq("status", "deleted").order("created_at", { ascending: false }).limit(10000),
-    db.from("ticket_orders").select("id,event_id,company_id,status,email,name,phone,total_cents,platform_fee_cents,comp_list,ref,promo_id,artist_invite_id,created_at,paid_at").in("status", ["paid", "comp"]).order("created_at", { ascending: false }).limit(10000),
-    db.from("tickets").select("order_id,type_id,status,is_comp").limit(50000),
+    every((f, t) => db.from("subscribers").select("id,email,first_name,phone,zip,source,event_id,referred_by,utm_source,utm_campaign,status,email_confirmed_at,sms_consent,crm_role,created_at").neq("status", "deleted").order("created_at", { ascending: false }).order("id").range(f, t)),
+    every((f, t) => db.from("ticket_orders").select("id,event_id,company_id,status,email,name,phone,total_cents,platform_fee_cents,comp_list,ref,promo_id,artist_invite_id,created_at,paid_at").in("status", ["paid", "comp"]).order("created_at", { ascending: false }).order("id").range(f, t)),
+    every((f, t) => db.from("tickets").select("id,order_id,type_id,status,is_comp").order("id").range(f, t)),
     db.from("artist_invites").select("id,event_id,name,full_name,email,phone,guest_spots,claimed_at,revoked_at,created_at").order("created_at", { ascending: false }).limit(5000),
     db.from("companies").select("id,slug,name,status,contact_email,stripe_charges_enabled,legacy_stripe,platform_fee_cents,created_at").order("created_at", { ascending: false }).limit(1000),
     db.from("company_staff").select("company_id,subscriber_id,role").limit(5000),
@@ -177,7 +190,21 @@ Deno.serve(async (req) => {
   const count: Record<string, number> = {};
   for (const t of tix.data ?? []) count[t.order_id] = (count[t.order_id] || 0) + 1;
 
+  // Fan levels and the count toward 1,000. Soft: if a read fails, the lists still load without levels.
+  let fan: ReturnType<typeof fanProfiles> | null = null;
+  try {
+    const [scans, acts, adm] = await Promise.all([
+      every((f, t) => db.from("ticket_scans").select("ticket_id,scanned_at").order("id").range(f, t)),
+      every((f, t) => db.from("engagement_events").select("subscriber_id,type,created_at").in("type", DID).order("id").range(f, t)),
+      db.from("settings").select("value").eq("key", "admin_emails").maybeSingle(),
+    ]);
+    if (scans.error || acts.error || adm.error) throw new Error((scans.error || acts.error || adm.error)!.message);
+    fan = fanProfiles({ subs: subs.data ?? [], orders: orders.data ?? [], tickets: tix.data ?? [], types: types.data ?? [], events: events.data ?? [], scans: scans.data ?? [], acts: acts.data ?? [],
+      invites: invites.data ?? [], waitlist: wait.data ?? [], staff: staff.data ?? [], companies: cos.data ?? [], admins: Array.isArray(adm.data?.value) ? adm.data!.value : [] });
+  } catch (e) { console.error("owner fans", (e as Error).message); }
+
   const fans = (subs.data ?? []).map((s) => ({
+    ...(fan?.profiles.get(s.id) ?? {}),
     name: s.first_name, email: s.email, phone: s.phone, zip: s.zip,
     from: [SRC[s.source as string] || (s.source ? s.source : "Homepage"), s.referred_by && sub.get(s.referred_by) ? "invited by " + sub.get(s.referred_by)!.email : null, s.utm_campaign ? "campaign " + s.utm_campaign : null].filter(Boolean).join(" · "),
     show: showName(s.event_id), belongs_to: ownerOf(s.event_id) || "Subduction",
@@ -368,6 +395,7 @@ Deno.serve(async (req) => {
     traffic: { views30, views7, visitors30, visitors7, visitors_by_day: Object.entries(visitorDays).map(([d, n]) => ({ d, n })), regions: topOf(regions, 8), by_day: Object.entries(trafficDays).map(([d, n]) => ({ d, n })), pages: topOf(pages, 8), sources: topOf(refs, 8), campaigns: topOf(camps, 6),
       joined30: fans.filter((f) => new Date(f.when).getTime() >= since(30)).length },
     steps,
+    loyalty: fan?.loyalty ?? null,
     by_day: Object.entries(days).map(([d, v]) => ({ d, ...v })),
     members_by_week: wk.map((d) => ({ d, n: weeks[d] })),
     member_sources: Object.entries(srcCount).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([label, n]) => ({ label, n })),
