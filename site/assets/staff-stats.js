@@ -60,10 +60,36 @@
   function list(title, rows, empty) { return '<p class="ui-lab">' + esc(title) + '</p><div class="ui-glass">' + (rows.length ? rows.join("") : row(empty)) + "</div>"; }
   function section(t, sub) { return '<h2 class="st-h">' + esc(t) + "</h2>" + (sub ? '<p class="ui-note st-hs">' + esc(sub) + "</p>" : ""); }
   function share(n, all) { return all ? Math.round(100 * n / all) + "%" : ""; }
+  // Where people leave each show page. Percentages wait for 50 visits, because a handful of visits proves nothing.
+  var STEP = [["opened", "Opened the page"], ["tickets", "Saw the tickets"], ["picked", "Picked a ticket"], ["form", "Started the form"], ["pay", "Reached payment"], ["paid", "Bought"]];
+  var LEFT = { tickets: "leave before they reach the tickets", picked: "see the tickets but don't pick one", form: "pick a ticket but don't start the form", pay: "start the form but don't reach payment", paid: "reach payment but don't buy" };
+  var OOPS = { name: "Didn't give a full name", email: "Email didn't look right", phone: "Phone didn't look right", max: "Wanted more than the order limit", soldout: "Ticket sold out on them", connection: "Checkout didn't load", load: "The page didn't load", other: "Checkout error" };
+  function biggestLeak(s) {
+    if (s.opened < 50) return null;
+    var best = null;
+    for (var i = 1; i < STEP.length; i++) {
+      var from = s[STEP[i - 1][0]], lost = from - s[STEP[i][0]];
+      if (from >= 20 && lost > 0 && (!best || lost / from > best.rate)) best = { key: STEP[i][0], lost: lost, from: from, rate: lost / from };
+    }
+    return best;
+  }
+  function stepsBlock(list0) {
+    if (!list0) return "";
+    return '<section id="an-steps">' + section("Where people leave", "How far each visit gets on a show page, last 30 days. Staff visits are left out.") +
+      (list0.length ? list0.map(function (s) {
+        var leak = biggestLeak(s);
+        return '<p class="ui-lab">' + esc(s.name) + '</p><p class="ui-note st-hs">' + (leak ? "Biggest leak: " + Math.round(100 * leak.rate) + "% " + LEFT[leak.key] + "." : s.opened < 50 ? num(s.opened) + " of the 50 visits needed to call a leak." : "No clear leak.") + "</p>" +
+          '<div class="ui-glass st-steps">' + STEP.map(function (k) {
+            var n = s[k[0]], w = s.opened ? Math.max(n ? 1 : 0, Math.round(100 * n / s.opened)) : 0;
+            return '<div class="ui-row' + (leak && leak.key === k[0] ? " leak" : "") + '"><span><b>' + k[1] + '</b><i><u style="width:' + w + '%"></u></i></span><span class="st-r"><b>' + num(n) + "</b>" + (s.opened >= 50 ? "<small>" + share(n, s.opened) + "</small>" : "") + "</span></div>";
+          }).join("") + "</div>" +
+          ((s.errors || []).length ? '<p class="ui-lab">What got in their way</p><div class="ui-glass">' + s.errors.map(function (e) { return row(OOPS[e.k] || e.k, "", [num(e.n), e.n === 1 ? "visit" : "visits"]); }).join("") + "</div>" : "");
+      }).join("") : '<p class="ui-note st-hs">Nothing counted yet. The first visits show up here within a minute.</p>') + "</section>";
+  }
   function analytics(box, o) {
     if (!o || !o.analytics) { box.innerHTML = '<p class="ui-note">Loading...</p>'; return; }
     var a = o.analytics, t = a.totals, m30 = (o.today && o.today.money[1]) || {}, m7 = (o.today && o.today.money[0]) || {}, tr = a.traffic || { views30: 0, views7: 0, by_day: [], pages: [], sources: [], campaigns: [], joined30: 0 };
-    var nav = '<nav class="st-jump">' + [["money", "Money"], ["web", "Website"], ["fans", "Fans"], ["shows", "Shows"], ["artists", "Artists"]].map(function (x) { return '<a href="#an-' + x[0] + '" data-jump="an-' + x[0] + '">' + x[1] + "</a>"; }).join("") + "</nav>";
+    var nav = '<nav class="st-jump">' + [["money", "Money"], ["web", "Website"]].concat(a.steps ? [["steps", "Leaks"]] : [], [["fans", "Fans"], ["shows", "Shows"], ["artists", "Artists"]]).map(function (x) { return '<a href="#an-' + x[0] + '" data-jump="an-' + x[0] + '">' + x[1] + "</a>"; }).join("") + "</nav>";
     box.innerHTML = nav +
       '<div class="ui-stat"><b>' + usd(t.fees) + '</b><span>our fees,<br>all time</span></div>' + counts(o) +
       // Money
@@ -80,7 +106,7 @@
       (tr.regions && tr.regions.length ? list("Where visitors are", tr.regions.map(function (p) { return row(p.label, share(p.n, tr.visitors30) + " of visitors", [num(p.n)]); }), "") : "") +
       list("Top pages", tr.pages.map(function (p) { return row(p.label === "/" ? "Homepage" : p.label, share(p.n, tr.views30) + " of views", [num(p.n)]); }), "No views logged yet.") +
       list("Where visitors come from", tr.sources.map(function (p) { return row(p.label === "direct" ? "Typed it in or a saved link" : p.label, share(p.n, tr.views30) + " of views", [num(p.n)]); }), "No views logged yet.") +
-      (tr.campaigns.length ? list("Campaign links", tr.campaigns.map(function (p) { return row(p.label, "Views from links tagged with this campaign", [num(p.n)]); }), "") : "") + "</section>" +
+      (tr.campaigns.length ? list("Campaign links", tr.campaigns.map(function (p) { return row(p.label, "Views from links tagged with this campaign", [num(p.n)]); }), "") : "") + "</section>" + stepsBlock(a.steps) +
       // Fans
       '<section id="an-fans">' + section("Fans", num(t.members) + " people on the list right now.") +
       '<p class="ui-lab">New fans per week</p>' + bars(a.members_by_week, "n", function (v, ax) { return ax ? String(Math.round(v)) : num(v) + " joined"; }, "joined in 12 weeks") +
@@ -95,5 +121,5 @@
       '<p class="ui-note">' + usd(t.gross) + " in ticket sales across every show, all time.</p>";
   }
 
-  window.StaffStats = { money: money, counts: counts, top: top, analytics: analytics, usd: usd };
+  window.StaffStats = { biggestLeak: biggestLeak, money: money, counts: counts, top: top, analytics: analytics, usd: usd };
 })();

@@ -352,6 +352,12 @@ Deno.serve(async (req) => {
       }
     }
   } catch (e) { console.error("owner traffic", (e as Error).message); }
+  // How far visits get on each show page. Null until the 0066 table exists, and the Analytics block stays hidden.
+  let steps: Record<string, unknown>[] | null = null;
+  try {
+    const { data, error } = await db.rpc("show_step_counts", { p_days: 30 });
+    if (!error) steps = ((data ?? []) as { event_slug: string }[]).slice(0, 8).map((r) => ({ ...r, name: (events.data ?? []).find((e) => e.slug === r.event_slug)?.name || r.event_slug }));
+  } catch (e) { console.error("owner steps", (e as Error).message); }
   const topOf = (o: Record<string, number>, n: number) => Object.entries(o).sort((x, y) => y[1] - x[1]).slice(0, n).map(([label, n]) => ({ label, n }));
   const artistNames = new Set((invites.data ?? []).filter((i) => !i.revoked_at).map((i) => String(i.name || "").trim().toLowerCase()).filter(Boolean));
   const analytics = {
@@ -361,6 +367,7 @@ Deno.serve(async (req) => {
       shows_upcoming: (events.data ?? []).filter((e) => e.starts_at && new Date(e.ends_at || e.starts_at).getTime() > Date.now()).length, artists: artistNames.size, waitlist: waitlist.length, leads: leads.length },
     traffic: { views30, views7, visitors30, visitors7, visitors_by_day: Object.entries(visitorDays).map(([d, n]) => ({ d, n })), regions: topOf(regions, 8), by_day: Object.entries(trafficDays).map(([d, n]) => ({ d, n })), pages: topOf(pages, 8), sources: topOf(refs, 8), campaigns: topOf(camps, 6),
       joined30: fans.filter((f) => new Date(f.when).getTime() >= since(30)).length },
+    steps,
     by_day: Object.entries(days).map(([d, v]) => ({ d, ...v })),
     members_by_week: wk.map((d) => ({ d, n: weeks[d] })),
     member_sources: Object.entries(srcCount).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([label, n]) => ({ label, n })),

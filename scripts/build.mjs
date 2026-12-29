@@ -34,6 +34,7 @@ const TAGS = {
   subduction: { full: true, ev: true, meta: "2127463657899244", ga: "G-X6VM4P4QXW", tt: "DC4UH0RC77U703IGPCMG" },
   toftu: { full: false, ev: true, meta: "1459347406264279", ga: "G-1062B0ZQEK", tt: "DC4UIFRC77U0A5LSPRQG" },
 };
+const STEP_PAGES = ["show.html", "tickets.html"];
 const TAG_PAGES = { "index.html": "subduction", "artists.html": "subduction", "fees.html": "subduction", "privacy.html": "subduction",
   "terms.html": "subduction", "show.html": "subduction", "t.html": "subduction", "tickets.html": "toftu" };
 function trackingSnippet(kind) {
@@ -115,6 +116,8 @@ for (const f of readdirSync(out)) {
   // (otherwise a phone can pair a fresh page with a cached old script and the form breaks).
   // Shared public header and footer (issue #71): only pages that carry the markers get them.
   const html = securityTags(f, withChrome(readFileSync(p, "utf8"), cfg)).replace("<!--CONFIG-->", () => inject + bar + trackingSnippet(TAG_PAGES[f]))
+    // Step counting on show pages (Dylan OK'd T.O.F.T.U. too, Dec 28). Added to the built copies only, after the page's own scripts.
+    .replace("</body>", () => (STEP_PAGES.includes(f) ? '<script src="assets/steps.js" defer></script>\n' : "") + "</body>")
     .replace(/(src|href)="(\/?assets\/[^"?#]+\.(?:js|css))"/g, (m, attr, path) => {
       try { return `${attr}="${path}?v=${createHash("sha256").update(readFileSync(join(out, path.replace(/^\//, "")))).digest("hex").slice(0, 10)}"`; }
       catch { return m; }
