@@ -1,6 +1,6 @@
 // Locks the search pass: which built pages go in the sitemap, canonical links and the homepage Organization block.
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { indexable, orgSchema, sitemapUrls, sitemapXml, withCanonical } from "./seo.mjs";
@@ -47,6 +47,41 @@ for (const f of ["site/index.html", "site/shows.html", "site/fees.html", "site/a
   for (const m of head.matchAll(/<(?:title>([^<]*)<\/title|meta (?:name|property)="(?:description|og:title|og:description)" content="([^"]*)")/g)) {
     const t = m[1] || m[2];
     assert.doesNotMatch(t, /—|;/, `${f}: ${t}`);
+  }
+}
+// Guards on the real build in dist/ (npm run check builds first). Added after the redirecting-sitemap and blank-page incidents.
+{
+  const dist = new URL("../dist/", import.meta.url).pathname;
+  if (!existsSync(join(dist, "sitemap.xml"))) {
+    console.log("dist/ not built, skipping dist guards (npm run check builds first)");
+  } else {
+    const problems = [];
+    const sitemap = readFileSync(join(dist, "sitemap.xml"), "utf8");
+    const locs = [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<"));
+    assert.ok(locs.length > 0, "sitemap has no URLs");
+    const attr = (html, re) => (html.match(re) || [])[1];
+    for (const url of locs) {
+      const path = new URL(url).pathname;
+      const rel = path.replace(/^\//, "");
+      let file;
+      if (path === "/") file = "index.html";
+      else if (path.endsWith("/")) file = rel + "index.html";
+      else if (existsSync(join(dist, rel + ".html"))) file = rel + ".html";
+      else if (existsSync(join(dist, rel, "index.html"))) { problems.push(`${url}: folder page listed without a trailing slash (would redirect)`); continue; }
+      else file = rel;
+      if (!existsSync(join(dist, file))) { problems.push(`${url}: no built file ${file}`); continue; }
+      const html = readFileSync(join(dist, file), "utf8");
+      const canon = attr(html, /<link rel="canonical" href="([^"]*)"/);
+      const ogUrl = attr(html, /<meta property="og:url" content="([^"]*)"/);
+      if (canon !== undefined && canon !== url) problems.push(`${url}: canonical is ${canon}`);
+      if (ogUrl !== undefined && ogUrl !== url) problems.push(`${url}: og:url is ${ogUrl}`);
+    }
+    const walkFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((d) => d.isDirectory() ? walkFiles(join(dir, d.name)) : [join(dir, d.name)]);
+    for (const f of walkFiles(dist)) {
+      if (/\.(html|js|css)$/.test(f) && statSync(f).size === 0) problems.push(`${f.slice(dist.length)}: empty file`);
+    }
+    assert.deepEqual(problems, [], "dist guards failed:\n" + problems.join("\n"));
+    console.log(`dist guards passed (${locs.length} sitemap URLs)`);
   }
 }
 console.log("seo checks passed");
