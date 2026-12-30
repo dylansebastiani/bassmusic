@@ -1,6 +1,7 @@
 // One public header and footer for the marketing pages (issue #71). scripts/build.mjs swaps these in for
 // <!--SITE-NAV--> and <!--SITE-FOOT-->. Variants: <!--SITE-NAV:over--> floats over a full-bleed hero, and
 // <!--SITE-NAV:bleed--> / <!--SITE-FOOT:bleed--> reach past the 18px body padding of app.css pages.
+// <!--SITE-FOOT:short--> and <!--SITE-FOOT:bleed-short--> leave out the closing headline and buttons, on pages that already end on their own.
 // Never used on a show page, T.O.F.T.U., tickets, the door or any staff tool. Styles live in site/assets/chrome.css.
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -32,13 +33,14 @@ export function siteFoot(cfg, variant) {
   const mail = /^[^@\s"<>]+@[^@\s"<>]+$/.test((cfg && cfg.contactEmail) || "") ? "mailto:" + cfg.contactEmail : "/privacy.html";
   const name = esc((cfg && cfg.labelName) || "Subduction");
   const link = ([t, h, cls]) => `<a href="${esc(h)}"${cls ? ` class="${cls}"` : ""}>${t}</a>`;
-  // A closing block (headline and two buttons), one row of links, one small legal row, then the giant wordmark.
-  return `<footer class="sx-foot${variant ? " sx-" + variant : ""}" id="foot">
+  const bleed = /^bleed/.test(variant || ""), short = /short$/.test(variant || "");
+  // A closing block (headline and two buttons, not on short pages), one row of links, one small legal row, then the giant wordmark.
+  return `<footer class="sx-foot${bleed ? " sx-bleed" : ""}${short ? " sx-short" : ""}" id="foot">${short ? "" : `
   <div class="sx-close">
     <p class="sx-kick">Dubstep ticketing</p>
     <p class="sx-big">Run the night.<br>Keep the <em>money.</em></p>
     <div class="sx-ctas"><a class="sx-cta" href="${SELL[1]}">${SELL[0]}</a><a class="sx-ghost" href="/shows">Find a show</a></div>
-  </div>
+  </div>`}
   <nav class="sx-links" aria-label="Footer">${[["Shows", "/shows"], ["My account", "/me.html"], ["My collection", "/collection.html"], ["Sell tickets", "/promoter.html"], ["Fees", "/fees.html"], ["Try a test ticket", "/demo.html"], ["Artist waitlist", "/artists.html"]].map(link).join("")}</nav>
   <div class="sx-base">
     <nav class="sx-legal" aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="${esc(mail)}" class="contact">Contact</a></nav>
@@ -51,5 +53,5 @@ export function siteFoot(cfg, variant) {
 
 // Swap the markers in one page. Pages without markers come back unchanged.
 export function withChrome(html, cfg) {
-  return html.replace(/<!--SITE-NAV(?::(over|bleed))?-->/, (m, v) => siteNav(v || "")).replace(/<!--SITE-FOOT(?::(bleed))?-->/, (m, v) => siteFoot(cfg, v || ""));
+  return html.replace(/<!--SITE-NAV(?::(over|bleed))?-->/, (m, v) => siteNav(v || "")).replace(/<!--SITE-FOOT(?::(bleed-short|bleed|short))?-->/, (m, v) => siteFoot(cfg, v || ""));
 }

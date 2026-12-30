@@ -6,6 +6,7 @@ import { join } from "node:path";
 // Top-level pages worth indexing, with the address people and links already use.
 export const ROOT_PAGES = {
   "index.html": "/",
+  "promoter.html": "/promoter.html",
   "fees.html": "/fees.html",
   "artists.html": "/artists.html",
   "demo.html": "/demo.html",

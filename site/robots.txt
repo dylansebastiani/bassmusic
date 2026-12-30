@@ -3,7 +3,6 @@ Disallow: /admin
 Disallow: /door
 Disallow: /people
 Disallow: /studio
-Disallow: /promoter
 Disallow: /pass
 Disallow: /ticket.html
 Disallow: /in.html
