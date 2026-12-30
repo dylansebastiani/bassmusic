@@ -23,4 +23,22 @@ for (const [f, path] of [["dist/underground/index.html", "/underground/"], ["dis
     assert.equal(v.page.includes("?"), false, "Google gets a clean address for " + no);
   }
 }
+// Pages whose links can carry a key (promoter invite, test ticket, stop-alerts): with one in the address, nothing loads, Google included.
+const silent = (html, path, search, hash = "") => {
+  const code = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((c) => c.includes("window.Trk={}"));
+  assert.ok(code, "tag snippet not found on " + path);
+  let loaded = 0;
+  const el = () => ({ parentNode: { insertBefore() { loaded++; } } });
+  const w = { location: { pathname: path, search, hash, origin: "https://subduction.art", href: "https://subduction.art" + path + search + hash }, localStorage: { getItem: () => null }, URLSearchParams, Date,
+    document: { referrer: "", title: "t", createElement: el, getElementsByTagName: () => [el()], head: { appendChild() { loaded++; } } } };
+  w.window = w; vm.runInNewContext(code, w);
+  return loaded === 0 && !(w.dataLayer || []).length;
+};
+for (const [f, path, search, hash] of [["promoter.html", "/promoter.html", "", "#invite=ab-12.34"], ["demo.html", "/demo.html", "?t=0123456789abcdef0123456789abcdef&k=aa11", ""], ["shows.html", "/shows", "?unalert=abc", ""]]) {
+  const h = read("dist/" + f);
+  assert.equal(silent(h, path, search, hash), true, f + " must load nothing with a key in the link");
+  assert.equal(silent(h, path, "?utm_source=ig", ""), false, f + " counts an ad visit");
+}
+assert.match(read("dist/a.html"), /window\.Trk=\{\}/, "artist pages carry the tags");
+for (const f of ["me.html", "collection.html", "admin.html", "people.html", "door.html"]) assert.doesNotMatch(read("dist/" + f), /window\.Trk=\{\}/, f + " stays free of ad tags");
 console.log("pixel links ok");

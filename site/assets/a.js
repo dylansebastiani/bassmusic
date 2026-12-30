@@ -8,6 +8,7 @@
   var slug = ((m && m[1]) || q.get("n") || window.__ARTIST || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
   // Arrived through the fallback page (/a.html?n=name): show the real address.
   if (!m && slug) { try { history.replaceState(null, "", "/a/" + slug + location.hash); } catch (e) {} }
+  if (slug && window.Stack) Stack.pageview("/a/" + slug);
   var LABEL = { instagram: "Instagram", soundcloud: "SoundCloud", spotify: "Spotify", tiktok: "TikTok", youtube: "YouTube", website: "Website" };
   var ICON = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>',

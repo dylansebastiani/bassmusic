@@ -1,7 +1,7 @@
 // The demo funnel (subduction.art/demo): a promoter gets a test ticket by email, opens it, and "scans" it,
 // so they see the whole thing from the fan's side and their own. Every sign-up is a sales lead in demo_leads.
 // Self-contained on purpose (no shared imports). Makes no real tickets, orders or charges.
-//   POST {a:"start", name, crew, email, phone}   save the lead + email the test ticket
+//   POST {a:"start", email, name?, crew?, phone?} save the lead + email the test ticket (only the email is needed)
 //   GET  ?t=token                                the test ticket (for the link in the email)
 //   GET  ?a=qr&t=token                           its QR code
 //   GET or POST ?a=unsub&t=token                 unsubscribe link and one-click List-Unsubscribe: blocks the email in Brevo
@@ -253,21 +253,18 @@ Deno.serve(async (req) => {
   const email = clean(b.email, 254).toLowerCase(), name = clean(b.name, 80), crew = clean(b.crew, 80);
   const pref = clean(String(b.referral_code || ""), 16).toLowerCase();
   const referral_code = /^[a-z0-9]{8}$/.test(pref) ? pref : null;
-  if (!name || name.split(/\s+/).length < 2) return no("Enter your full name (first and last).");
-  if (!crew) return no("Enter your crew or promoter name.");
   if (!EMAIL_RE.test(email)) return no("Enter the email your test ticket should go to.");
   const digits = String(b.phone ?? "").replace(/\D/g, "");
   const phone = digits.length === 10 ? "+1" + digits : digits.length === 11 && digits[0] === "1" ? "+" + digits : digits.length >= 11 && digits.length <= 15 ? "+" + digits : "";
-  if (!phone) return no("Enter a phone number we can reach you at.");
 
   let { data: l } = await db.from("demo_leads").select("*").eq("email", email).maybeSingle();
   // An address already on file is left exactly as it is: no name, crew, phone or referral change, no new email,
   // and no token in the answer. Anyone can type anyone's address here, so the answer must be the same for everyone.
   if (l) return json({ sent: true });
   {
-    let ins = await db.from("demo_leads").insert({ email, full_name: name, crew, phone, token: hex(16), code: newCode(), ip_hash: ip, referral_code }).select("*").single();
+    let ins = await db.from("demo_leads").insert({ email, full_name: name || null, crew: crew || null, phone: phone || null, token: hex(16), code: newCode(), ip_hash: ip, referral_code }).select("*").single();
     if (ins.error && /referral_code/.test(ins.error.message || "")) {
-      ins = await db.from("demo_leads").insert({ email, full_name: name, crew, phone, token: hex(16), code: newCode(), ip_hash: ip }).select("*").single();
+      ins = await db.from("demo_leads").insert({ email, full_name: name || null, crew: crew || null, phone: phone || null, token: hex(16), code: newCode(), ip_hash: ip }).select("*").single();
     }
     if (ins.error || !ins.data) { console.error("demo: insert failed", ins.error?.message); return no("Couldn't set that up. Try again.", 500); }
     l = ins.data;

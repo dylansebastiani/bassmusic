@@ -223,7 +223,6 @@ form[hidden]{display:none}
 .ui .send .lead{margin-inline:auto}
 .ui .send .btn{display:inline-block;width:auto;margin-top:22px;background:var(--glass-fill);color:var(--fg);padding:16px 26px}
 .ui .send .btn:hover{background:var(--fg);color:#000}
-.ui .send .hooks{margin-top:18px}
 @media (min-width:800px){.ui .wrap{padding-inline:40px}.ui .feat:has(.flyer.wide){display:flex}}
 
 /* Requests (staff): same 3D look as the rest of staff */

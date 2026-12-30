@@ -21,7 +21,9 @@ for (const f of WITH) {
   assert.deepEqual([...menu.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1]), ["Shows", "Artists", "My account", "Sell tickets"], f + ": phone menu");
   const foot = (html.match(/<footer class="sx-foot[^"]*" id="foot">([\s\S]*?)<\/footer>/) || [])[1];
   assert.ok(foot, f + ": shared footer");
-  assert.match(foot, /<a class="sx-cta" href="\/promoter\.html">Sell tickets<\/a><a class="sx-ghost" href="\/shows">Find a show<\/a>/, f + ": footer buttons");
+  // Pages that already end on their own form or steps skip the closing headline.
+  if (/^(shows|shows-send|demo|promoter)(\.html|\/)/.test(f)) assert.doesNotMatch(foot, /sx-close/, f + ": no closing block");
+  else assert.match(foot, /<a class="sx-cta" href="\/promoter\.html">Sell tickets<\/a><a class="sx-ghost" href="\/shows">Find a show<\/a>/, f + ": footer buttons");
   for (const l of ["Shows", "My account", "My collection", "Artist waitlist"]) assert.ok(foot.includes(`>${l}</a>`), f + ": footer link " + l);
   assert.match(foot, /<a href="\/promoter\.html">Sell tickets<\/a><a href="\/fees\.html">Fees<\/a><a href="\/demo\.html">Try a test ticket<\/a>/, f + ": crew links");
   assert.match(foot, /<nav class="sx-legal"[^>]*><a href="\/privacy\.html">Privacy<\/a><a href="\/terms\.html">Terms<\/a><a href="[^"]+" class="contact">Contact<\/a><\/nav>/, f + ": legal row");
@@ -51,12 +53,12 @@ for (const f of ["me.html", "collection.html", "t.html"]) {
 const showJs = readFileSync(new URL("../site/assets/show.js", import.meta.url), "utf8");
 assert.match(showJs, /function miss\(text\) \{\n[^\n]*\n[^\n]*href="\/shows">Find a show<\/a><a class="home" href="\/">Back home<\/a>/);
 assert.match(showJs, /"That show isn't here\."/);
-// Directory crew hook goes to /promoter.html, plus the artist waitlist line.
+// Directory crew hook goes to /promoter.html, and the footer carries the artist waitlist.
 assert.match(readFileSync(new URL("../site/assets/shows.js", import.meta.url), "utf8"), /Selling tickets for this\? <a href="\/promoter\.html">/);
-assert.match(built("shows.html"), /href="\/artists\.html">join the waitlist/);
+assert.match(built("shows.html"), /href="\/artists\.html">Artist waitlist/);
 // The single sign-in still lands on /me.html.
 for (const d of ["account", "login", "signin"]) assert.match(built(`${d}/index.html`), /location\.replace\("\/me\.html"/, d);
 // Sitemap.
 const map = built("sitemap.xml");
-for (const u of ["https://subduction.art/shows", "https://subduction.art/fees.html"]) assert.ok(map.includes(`<loc>${u}</loc>`), "sitemap " + u);
+for (const u of ["https://subduction.art/shows", "https://subduction.art/fees.html", "https://subduction.art/promoter.html"]) assert.ok(map.includes(`<loc>${u}</loc>`), "sitemap " + u);
 console.log("site-nav ok");

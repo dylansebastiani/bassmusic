@@ -38,8 +38,11 @@ const TAGS = {
 };
 const STEP_PAGES = ["show.html", "tickets.html"];
 const TAG_PAGES = { "index.html": "subduction", "artists.html": "subduction", "fees.html": "subduction", "privacy.html": "subduction",
-  "terms.html": "subduction", "show.html": "subduction", "t.html": "subduction", "tickets.html": "toftu" };
-function trackingSnippet(kind) {
+  "terms.html": "subduction", "show.html": "subduction", "t.html": "subduction", "tickets.html": "toftu",
+  "promoter.html": "subduction", "shows.html": "subduction", "a.html": "subduction", "demo.html": "subduction" };
+// Pages whose links can carry a sign-in or ticket key (promoter invite, test ticket, stop-alerts link): with one in the address, no tag loads at all.
+const STRICT_TAG_PAGES = new Set(["promoter.html", "shows.html", "a.html", "demo.html"]);
+function trackingSnippet(kind, strict) {
   const P = TAGS[kind];
   if (!P) return "";
   const cfg = JSON.stringify({ m: P.meta, g: P.ga, t: P.tt });
@@ -59,7 +62,7 @@ function cleanUrl(){var u=new URLSearchParams();q.forEach(function(v,k){if(!bad(
 var ref=document.referrer;if(ref.indexOf(location.origin)===0)ref=location.origin+ref.slice(location.origin.length).split(/[?#]/)[0];
 var slug=(first&&!/\./.test(first)?first:q.get("e")||"").replace(/[^a-z0-9-]/gi,"").toLowerCase()||"show";
 var gOn=false,pOn=false;
-window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+__STRICT__window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
 gtag("js",new Date());
 gtag("config",P.g,{send_page_view:false,allow_ad_personalization_signals:false});
 gtag("event","page_view",{page_location:cleanUrl(),page_referrer:ref,page_title:document.title});
@@ -82,7 +85,7 @@ T.purchase=function(cents){var v=Math.round(Number(cents)||0)/100;
 if(pOn){fbq("track","Purchase",{value:v,currency:"USD"});ttq.track("CompletePayment",{value:v,currency:"USD"})}
 gtag("event","purchase",{value:v,currency:"USD"})};
 }
-})();`.replace("__CFG__", cfg).replace("__FULL__", String(P.full)).replace("__EV__", String(!!P.ev));
+})();`.replace("__STRICT__", strict ? "if(!isClean())return;\n" : "").replace("__CFG__", cfg).replace("__FULL__", String(P.full)).replace("__EV__", String(!!P.ev));
   return `<script>${src}</script>`;
 }
 
@@ -118,7 +121,7 @@ for (const f of readdirSync(out)) {
   // Every script and stylesheet link gets ?v=<content hash>, so a page and its code always update together
   // (otherwise a phone can pair a fresh page with a cached old script and the form breaks).
   // Shared public header and footer (issue #71): only pages that carry the markers get them.
-  const html = securityTags(f, withChrome(readFileSync(p, "utf8"), cfg)).replace("<!--CONFIG-->", () => inject + bar + trackingSnippet(TAG_PAGES[f]))
+  const html = securityTags(f, withChrome(readFileSync(p, "utf8"), cfg)).replace("<!--CONFIG-->", () => inject + bar + trackingSnippet(TAG_PAGES[f], STRICT_TAG_PAGES.has(f)))
     // Step counting on show pages (Dylan OK'd T.O.F.T.U. too, Dec 28). Added to the built copies only, after the page's own scripts.
     .replace("</body>", () => (STEP_PAGES.includes(f) ? '<script src="assets/steps.js" defer></script>\n' : "") + "</body>")
     .replace(/(src|href)="(\/?assets\/[^"?#]+\.(?:js|css))"/g, (m, attr, path) => {
@@ -469,7 +472,7 @@ async function directoryPages() {
     let list = '<p class="loading">Loading.</p>';
     if (shows && c.n === 0) {
       const links = withShows.map(([p, o]) => `<a class="chip" href="/shows/${p}">${esc(o.city)}, ${esc(o.state)} <b>${o.n}</b></a>`).join("");
-      list = `<div class="quiet"><span class="laser" aria-hidden="true"></span><p class="disp">Nothing <em>up yet.</em></p><p>No shows listed in ${esc(c.city)} right now.</p><div class="actions"><a class="btn" href="/shows">See every show</a></div>${links ? `<p class="fine">Cities with shows</p><nav class="chips" aria-label="Cities with shows">${links}</nav>` : ""}<p class="soft hooks">Promoters: <a href="/shows-send">List a show free</a> or <a href="/promoter">Sell tickets on Subduction</a>.</p></div>`;
+      list = `<div class="quiet"><span class="laser" aria-hidden="true"></span><p class="disp">Nothing <em>up yet.</em></p><p>No shows listed in ${esc(c.city)} right now.</p><div class="actions"><a class="btn" href="/shows">See every show</a></div>${links ? `<p class="fine">Cities with shows</p><nav class="chips" aria-label="Cities with shows">${links}</nav>` : ""}</div>`;
     }
     let html = baseHtml
       .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`)

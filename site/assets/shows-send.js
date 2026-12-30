@@ -4,6 +4,7 @@
 (function () {
   var C = window.STACK || {};
   var FN = (C.supabaseUrl || "") + "/functions/v1/directory";
+  if (window.Stack) Stack.pageview("/shows-send");
   var $ = function (id) { return document.getElementById(id); };
   var SOUNDS = ["Dubstep", "Riddim", "DnB", "Bass house", "Warehouse", "Halftime", "Other"];
   var AGES = { all: "All ages", "18": "18+", "21": "21+" };

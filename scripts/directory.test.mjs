@@ -145,7 +145,7 @@ const ics = buildIcs(pub, "https://subduction.art");
 assert.match(ics, /LOCATION:Secret location\\, Peoria\\, IL/);
 assert.match(ics, /URL:https:\/\/subduction\.art\/underground\//);
 assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 2);
-assert.doesNotMatch(ics, /Hidden|123|address/i);
+assert.doesNotMatch(ics.replace(/^DTSTAMP:.*$/gm, ""), /Hidden|123|address/i); // DTSTAMP is today, and "1230" has a 123 in it
 const icsOut = buildIcs(publicCard(listed), "https://subduction.art");
 assert.match(icsOut, /URL:https:\/\/tickets\.example\/night/);
 assert.doesNotMatch(buildIcs(secretPub, "https://subduction.art"), /Real Venue/);
@@ -227,8 +227,8 @@ console.log("directory checks passed");
 assert.match(showsJs, /Just added/);
 assert.match(showsJs, /Tickets on Subduction/);
 assert.match(showsJs, /Nothing <em>up yet\.<\/em>/);
-assert.match(showsJs, /List a show free/);
-assert.match(showsJs, /Sell tickets on Subduction/);
+assert.match(readFileSync(new URL("../site/shows.html", import.meta.url), "utf8"), /href="\/shows-send"[^>]*>List a show free/);
+assert.doesNotMatch(showsJs, /class="soft hooks"/); // the promoter link lives in the page footer, once
 assert.match(showsJs, /loading="lazy"/);
 assert.doesNotMatch(showsJs, /\b(few left|selling fast|almost gone|sold out soon)\b/i);
 

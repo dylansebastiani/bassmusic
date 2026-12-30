@@ -26,6 +26,9 @@ assert.deepEqual([...promo.matchAll(/class="(?:btn|ghost)" href="([^"]+)"/g)].ma
 assert.doesNotMatch(src, /<section[^>]+id="artists"/, "artists has no section of its own");
 const fans = src.slice(src.indexOf('id="fans"'));
 assert.ok(fans.indexOf('id="f"') < fans.indexOf('href="artists.html">Join the waitlist'), "signup box comes before the artist line");
+// The hero leads with Sell tickets. The 4 steps live on the Sell tickets page only.
+assert.match(src, /<a class="btn" href="promoter\.html">Sell tickets<\/a><a class="ghost" href="demo\.html">Try a test ticket<\/a>/);
+assert.doesNotMatch(src, /class="steps"/, "no steps on the homepage");
 // The checklist moved to /fees.html.
 assert.match(readFileSync(new URL("../site/fees.html", import.meta.url), "utf8"), /Every show gets[\s\S]*Your buyer list, yours to export/);
 console.log("homepage-clean ok");

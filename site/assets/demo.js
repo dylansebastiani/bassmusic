@@ -1,9 +1,10 @@
-/* The demo funnel: a promoter gets a test ticket, sees the email, their own dashboard and the door scan, then signs up. */
+/* The test ticket: show page, ticket, door scan, the promoter's side. Everything runs on this page with a sample ticket.
+   An email is optional: it sends the same ticket for real and saves the lead. */
 (function () {
   var C = window.STACK || {}, FN = (C.supabaseUrl || "") + "/functions/v1/demo";
   if (window.Stack) Stack.pageview("/demo");
   var $ = function (id) { return document.getElementById(id); };
-  var KEY = "sub_demo", lead = null, claimKey = "";
+  var KEY = "sub_demo", lead = null, claimKey = "", sampleAt = "";
   var time = function (iso) { return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
 
   // The sample show's art: the neon light-burst, cyan up top and pink below.
@@ -17,7 +18,7 @@
   var reached = 1;
   function go(n) {
     reached = Math.max(reached, n);
-    [1, 2, 3, 4, 5].forEach(function (i) { $("s" + i).hidden = i !== n; });
+    [1, 2, 3, 4].forEach(function (i) { $("s" + i).hidden = i !== n; });
     Array.prototype.forEach.call($("steps").children, function (el, i) {
       el.className = i < n ? "on" : "";
       el.disabled = i + 1 > reached;
@@ -32,9 +33,9 @@
   function fill(l) {
     lead = l;
     try { localStorage.setItem(KEY, l.token); } catch (e) {}
-    $("toEmail").textContent = l.email; $("mFrom").textContent = (l.crew || "Your crew") + " Tickets"; $("tkBy").textContent = l.crew || ""; $("tkName").textContent = l.name || ""; $("tkCode").textContent = l.code;
+    $("tkBy").textContent = l.crew || "Your crew"; $("tkName").textContent = l.name || l.email; $("tkCode").textContent = l.code;
     $("qr").src = $("qr2").src = FN + "?a=qr&t=" + l.token;
-    $("dName").textContent = l.name || ""; $("dEmail").textContent = l.email; $("dPhone").textContent = l.phone || ""; $("dCode").textContent = "GA · " + l.code;
+    $("dName").textContent = l.name || "You"; $("dEmail").textContent = l.email; $("dCode").textContent = "GA · " + l.code;
     if (l.scanned_at) $("dIn").textContent = "1";
   }
   function post(body) {
@@ -44,18 +45,15 @@
 
   $("form").addEventListener("submit", function (e) {
     e.preventDefault();
-    var name = $("name").value.trim(), crew = $("crew").value.trim(), email = $("email").value.trim(), phone = $("phone").value.trim();
-    if (name.split(/\s+/).length < 2) { $("msg").textContent = "Add your full name (first and last)."; $("name").focus(); return; }
-    if (!crew) { $("msg").textContent = "Add your crew or promoter name."; $("crew").focus(); return; }
+    var email = $("email").value.trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { $("msg").textContent = "Check your email address."; $("email").focus(); return; }
-    if (phone.replace(/\D/g, "").length < 10) { $("msg").textContent = "Add a phone number we can reach you at."; $("phone").focus(); return; }
-    $("go").disabled = true; $("msg").textContent = "Making your ticket...";
+    $("go").disabled = true; $("msg").textContent = "Sending your ticket...";
     var pref = String((window.Stack && Stack.attr && Stack.attr.pref) || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8);
-    post({ a: "start", name: name, crew: crew, email: email, phone: phone, website: $("website").value, referral_code: /^[a-z0-9]{8}$/.test(pref) ? pref : null })
+    post({ a: "start", email: email, website: $("website").value, referral_code: /^[a-z0-9]{8}$/.test(pref) ? pref : null })
       .then(function (l) {
-        if (!l.token) { $("msg").textContent = "Thanks. Check your inbox."; return; }
-        fill(l); $("msg").textContent = "";
-        go(l.sent === false ? 3 : 2);   // if our email didn't go through, show the ticket right here instead
+        if (!l.token) { $("msg").textContent = "Check your inbox. If you've tried this before, use the ticket from your first email."; return; }
+        fill(l);
+        $("msg").textContent = l.sent === false ? "The email didn't go through. Your ticket is right here." : "Sent to " + l.email + ". That's the email every buyer gets.";
       })
       .catch(function (err) { $("msg").textContent = err.message; })
       .then(function () { $("go").disabled = false; });
@@ -63,19 +61,20 @@
   Array.prototype.forEach.call(document.querySelectorAll(".next"), function (b) { b.addEventListener("click", function () { go(Number(b.getAttribute("data-to"))); }); });
 
   $("scan").addEventListener("click", function () {
-    if (!lead) return;
     $("scan").disabled = true;
-    post({ a: "scan", t: lead.token }).then(function (r) {
+    // No email given: scan the sample right here. With one, the scan is saved on their test ticket.
+    var again = sampleAt; sampleAt = sampleAt || new Date().toISOString();
+    (lead ? post({ a: "scan", t: lead.token }) : Promise.resolve({ name: "Your fan", scanned_at: sampleAt, again: !!again })).then(function (r) {
       var d = $("door"), res = $("result");
       d.className = "screen door " + (r.again ? "dup" : "ok");
       res.hidden = false;
       res.innerHTML = r.again ? "<b>Already scanned</b><span></span><small></small>" : "<b>In</b><span></span><small></small>";
-      res.querySelector("span").textContent = (r.name || "") + " · General Admission";
+      res.querySelector("span").textContent = (r.name || (lead && lead.email) || "Your fan") + " · General Admission";
       res.querySelector("small").textContent = r.again ? "First scan was at " + time(r.scanned_at) + ". A screenshot can't get two people in." : "Checked in at " + time(r.scanned_at);
-      $("dIn").textContent = "1"; lead.scanned_at = r.scanned_at;
+      $("dIn").textContent = "1"; if (lead) lead.scanned_at = r.scanned_at;
       $("scan").textContent = "Scan it again";
       $("scan").className = "ghostbtn"; $("toSide").hidden = false;
-    }).catch(function () {}).then(function () { $("scan").disabled = false; });
+    }).catch(function (err) { $("smsg").textContent = err.message; }).then(function () { $("scan").disabled = false; });
   });
 
   // The last button: open their promoter account. From the email link they're signed straight in;
@@ -99,7 +98,7 @@
     fetch(FN + "?t=" + t).then(function (r) { return r.ok ? r.json() : null; }).then(function (l) {
       if (!l) return;
       // From the email button: they've opened their ticket, so that's where they land. A plain refresh picks up where they were.
-      fill(l); go(new URLSearchParams(location.search).get("t") ? 3 : l.scanned_at ? 5 : 2);
+      fill(l); go(new URLSearchParams(location.search).get("t") ? 2 : l.scanned_at ? 4 : 2);
       try { history.replaceState(null, "", location.pathname); } catch (e) {}
     }).catch(function () {});
   }

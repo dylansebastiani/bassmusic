@@ -114,11 +114,6 @@
       '<div id=sent hidden><div class=card><b id=senttitle>Got it</b><small id=sentmsg></small></div><button class=linkbtn type=button id=again>Send it again</button></div>' +
       '<p class=msg role=status></p><p class=lead>New or returning, same box. We email a button that signs you in. No passwords.</p>' +
       '<p class=note id=newhere><a href=demo.html>Try a test ticket first</a></p>' +
-      '<figure class=preview id=preview><ol class=pv>' +
-      '<li><span class=shot><img src="assets/pv-page.webp" width="296" height="530" alt="Sample show page for Fault Line with ticket prices" decoding="async" srcset="assets/pv-page.webp 1x, assets/pv-page-2x.webp 2x, assets/pv-page-3x.webp 3x"></span><div><b>Your page</b><span>Your flyer, lineup and prices.</span></div></li>' +
-      '<li><span class=shot><img src="assets/pv-ticket.webp" width="298" height="432" alt="Sample phone ticket with a QR code" decoding="async" srcset="assets/pv-ticket.webp 1x, assets/pv-ticket-2x.webp 2x, assets/pv-ticket-3x.webp 3x"></span><div><b>Their ticket</b><span>A QR code in their email.</span></div></li>' +
-      '<li><span class=shot><img src="assets/pv-door.webp" width="298" height="162" alt="Door check-in screen showing IN in green" decoding="async" srcset="assets/pv-door.webp 1x, assets/pv-door-2x.webp 2x, assets/pv-door-3x.webp 3x"></span><div><b>Your door</b><span>Scan it. Green means in.</span></div></li>' +
-      "</ol><figcaption>Sample show</figcaption></figure>" +
       "<h2 class=how>How it works</h2><ol class=hows><li><i>1</i><div><b>Sign up</b><small>Your email, then a button in your inbox.</small></div></li><li><i>2</i><div><b>Upload your kit</b><small>Logo, flyers, dates, lineup and ticket prices.</small></div></li>" +
       "<li><i>3</i><div><b>Go live</b><small>We build your page and check it.</small></div></li><li><i>4</i><div><b>Get paid</b><small>Every sale goes straight to your own Stripe.</small></div></li></ol></div>";
     var em = document.getElementById("em"); em.addEventListener("focus", loadTurnstile, { once: true });
