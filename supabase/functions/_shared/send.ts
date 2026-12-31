@@ -93,7 +93,7 @@ export async function sendTickets(orderId: string) {
   // Only an artist's own pass gets the address early.
   const loc = artistUrl ? artistLocation(ev) : { address: ev.address, venue: ev.venue, revealText: heldBack(ev), secretUntil: null };
   const r = renderTicketEmail({
-    comp: o.status === "comp", buyerName: greet, eventName: ev.name, age: ev.age, ...loc,
+    comp: o.status === "comp", finalSale: ev.slug === "underground", buyerName: greet, eventName: ev.name, age: ev.age, ...loc,
     nights: ns.map((n) => ({ label: n.label, doors: doorsText(n.starts_at, n.ends_at) })),
     tickets: tix.map((t) => {
       const ty = types?.find((x) => x.id === t.type_id);

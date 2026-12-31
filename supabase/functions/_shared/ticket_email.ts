@@ -31,9 +31,11 @@ export interface EmailData {
   mailingAddress: string;
   siteUrl: string;           // https://subduction.art (images live under /assets/toftu/email/)
   eventUrl: string;          // public event page
+  finalSale?: boolean;       // paid orders on a show where the buyer agreed all sales are final
   artistUrl?: string | null; // set on an artist's own pass: their private guest-list page
 }
 
+const FINAL_SALE = "All sales are final. No refunds unless the show is cancelled.";
 const GOLD = "#F2C14E", ORANGE = "#FF5A1F", VIOLET = "#AA6EFF", UV = "#2D1052", LAV = "#B5A1C8", CARD = "#0D0716";
 const SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 const HEAVY = "'Archivo Black','Arial Black',Arial,Helvetica,sans-serif";
@@ -118,6 +120,7 @@ export function renderTicketEmail(d: EmailData): { subject: string; html: string
 ${d.discountCents ? `<tr><td style="padding:4px 0;font:13px ${SANS};color:${LAV}">Promo code</td><td align="right" style="padding:4px 0;font:13px ${SANS};color:#E7E0F0">−${usd(d.discountCents)}</td></tr>` : ""}
 ${d.feeCents ? `<tr><td style="padding:4px 0;font:13px ${SANS};color:${LAV}">Card processing fee</td><td align="right" style="padding:4px 0;font:13px ${SANS};color:#E7E0F0">${usd(d.feeCents)}</td></tr>` : ""}
 <tr><td style="padding:8px 0 12px;font:400 15px ${HEAVY};color:#FFFFFF;text-transform:uppercase">Total paid</td><td align="right" style="padding:8px 0 12px;font:400 15px ${HEAVY};color:#FFFFFF">${usd(d.totalCents)}</td></tr>
+${d.finalSale ? `<tr><td colspan="2" style="padding:0 0 14px;font:13px/1.5 ${SANS};color:${LAV}">${FINAL_SALE}</td></tr>` : ""}
 </table></td></tr>`;
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(subject)}</title></head>
@@ -190,7 +193,7 @@ Questions or need a change? Reply to this email or write <a href="mailto:${esc(d
     d.age ? `${d.age} · Bring ID` : "",
     "",
     ...d.tickets.map((t) => `${t.typeName} (${t.nightLabels})${t.holder ? " · " + t.holder : ""}\nCode: ${t.code}\n${t.ticketUrl}`),
-    d.comp ? "" : `\nTotal paid: ${usd(d.totalCents)}${d.feeCents ? ` (incl. ${usd(d.feeCents)} card fee)` : ""}`,
+    d.comp ? "" : `\nTotal paid: ${usd(d.totalCents)}${d.feeCents ? ` (incl. ${usd(d.feeCents)} card fee)` : ""}${d.finalSale ? "\n" + FINAL_SALE : ""}`,
     "\nShow the QR code at the door. Each code works once per night.",
     "\nYour ticket also makes you a Subduction member: unreleased tracks and first word on shows, by email. Unsubscribe from those anytime.",
     `\nQuestions? ${d.contactEmail}${addr ? "\n" + addr : ""}`,

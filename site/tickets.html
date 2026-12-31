@@ -65,6 +65,7 @@ window.__tix=fetch((window.STACK||{}).supabaseUrl+"/functions/v1/tickets?e="+_e)
         <details class="promo" id="promoBox"><summary>Have a code?</summary>
           <label for="bpromo">Code</label><input type="text" id="bpromo" autocomplete="off" maxlength="30">
         </details>
+        <label class="agree" for="bfinal"><input type="checkbox" id="bfinal" required><span>All sales are final. No refunds unless the show is cancelled.</span></label>
         <button type="submit" class="btn" id="go">Checkout</button>
         <p class="msg" id="bmsg" role="status"></p>
         <p class="fineprint">21+ with ID. Prices shown are the total you pay, card processing fee included. Tickets are emailed right away with a QR code for the door. All sales final unless the show is cancelled. Your ticket also makes you a Subduction member: unreleased tracks and first word on shows by email. Unsubscribe anytime. <a href="privacy.html">Privacy</a>.</p>

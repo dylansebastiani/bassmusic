@@ -73,6 +73,7 @@ execSync("node scripts/sample-show.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/page-art.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/artist-page.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/checkout-retry.test.mjs", { cwd: root, stdio: "inherit" });
+execSync("node scripts/refunds.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/cart-reminder.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/show-steps.test.mjs", { cwd: root, stdio: "inherit" });
 execSync("node scripts/pixel-links.test.mjs", { cwd: root, stdio: "inherit" });

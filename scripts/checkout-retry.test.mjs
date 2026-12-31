@@ -556,7 +556,7 @@ async function bootTickets({ storage, search, server }) {
   vm.createContext(context);
   vm.runInContext(readFileSync(new URL("../site/assets/tickets.js", import.meta.url), "utf8"), context);
   for (let i = 0; i < 40 && !(nodes.types && nodes.types.innerHTML); i++) await new Promise((r) => setTimeout(r, 10));
-  ["bname", "bemail", "bphone", "bpromo"].forEach((id) => { nodes[id] || (nodes[id] = el()); });
+  ["bname", "bemail", "bphone", "bpromo", "bfinal"].forEach((id) => { nodes[id] || (nodes[id] = el()); });
   return {
     nodes,
     storage,
@@ -568,6 +568,7 @@ async function bootTickets({ storage, search, server }) {
       nodes.bemail.value = "pat@example.com";
       nodes.bphone.value = "3095550100";
       nodes.bpromo.value = "";
+      nodes.bfinal.checked = true;
     },
     async checkout() {
       nodes.buy._on.submit({ preventDefault() {} });

@@ -201,7 +201,7 @@
     var sent = readResume();
     Promise.all([
       fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null, resume: sent }) })
+        body: JSON.stringify({ a: "checkout", e: slug, items: items, name: name, email: email, phone: phone, promo: $("bpromo").value.trim() || null, ref: ref || null, resume: sent, final: !!($("bfinal") && $("bfinal").checked) }) })
         .then(function (r) { return r.json().then(function (j) {
           if (!r.ok) { var er = new Error(j.error || "Something went wrong."); er.payload = j; throw er; }
           (j.drop_sessions || []).forEach(dropResume);
@@ -233,6 +233,8 @@
     if (name.split(/\s+/).length < 2) { $("bmsg").textContent = "Add your full name (first and last)."; $("bname").focus(); return; }
     if (!checkEmail(true)) { $("bmsg").textContent = "Check your email address."; $("bemail").focus(); return; }
     if (!checkPhone(true)) { $("bmsg").textContent = "Add a phone number we can reach you at."; $("bphone").focus(); return; }
+    // A cached page can be missing the box, so only ask when it's there.
+    if ($("bfinal") && !$("bfinal").checked) { $("bmsg").textContent = "Check the box to agree that all sales are final."; $("bfinal").focus(); return; }
     going = true;
     trk("checkout");
     startCheckout(items, name, email, phone, 0);
