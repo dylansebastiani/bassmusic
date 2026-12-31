@@ -25,7 +25,7 @@ const WHY: Record<string, string> = {
   off: "Sending tickets is paused right now. The original QR code still works at the door.",
   not_yours: "This ticket can't be sent.", claimed: "This ticket has already been claimed.",
   used: "This ticket was already scanned at the door, so it can't be sent.",
-  over: "This show is over.", last: "Keep one ticket for yourself. This is the last one on your order.",
+  over: "This show is over.", last: "Keep at least one ticket for yourself.",
   same: "That's the email the tickets were bought with. Use your own.",
 };
 const FROM = () => Deno.env.get("TICKETS_FROM_NAME") || "T.O.F.T.U. Tickets";

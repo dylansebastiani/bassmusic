@@ -96,7 +96,7 @@
     function open(link, note) {
       var words = "I got you a ticket to T.O.F.T.U. Add your name and your QR code comes right up: ";
       box.innerHTML = '<h2>Send to a friend</h2><p>They open the link, add their name and email, and get their own QR code. Until they do, this one still works.</p>' +
-        '<button class="btn" id="gshare" type="button">' + (navigator.share ? "Text or share the link" : "Copy the link") + "</button>" +
+        '<button class="btn" id="gshare" type="button">' + (navigator.share ? "Text the link" : "Copy the link") + "</button>" +
         '<form class="buy" id="gform" novalidate><label for="gto">Or email it to them</label><input id="gto" type="email" inputmode="email" autocomplete="off" maxlength="254" placeholder="friend@email.com"><button class="btn ghost" id="gmail" type="submit">Email the link</button></form>' +
         '<p class="msg" id="gmsg" role="status"></p><button class="back" id="gback" type="button">Take the link back</button>';
       say(note || "");

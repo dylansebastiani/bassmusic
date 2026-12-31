@@ -285,3 +285,4 @@ html:has(.toftu){background:#050505}
 .toftu h1.fhead{font-family:"Bungee",var(--disp);font-weight:400;font-size:clamp(28px,8.4vw,44px);line-height:1.08;text-align:center;text-transform:uppercase;margin-top:22px}
 .friendpage .buy label{color:var(--lav)}
 .friendpage .fineprint a{color:inherit}
+.friendpage>.msg,.tix>#msg{text-align:center}
