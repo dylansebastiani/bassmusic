@@ -22,6 +22,10 @@ export function isTestOrder(order, types = {}) {
   return (order.items || []).some((it) => /test ticket|guest list/i.test(`${types[it.type_id]?.name || ""} ${it.name || ""}`));
 }
 
+// Nothing goes out between midnight and 10 AM Central (Dylan, Dec 31 2026). Whatever comes due then waits for 10.
+export const SEND_FROM_HOUR = 10;
+export const tooEarly = (now) => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Chicago" }).format(now)) < SEND_FROM_HOUR;
+
 // Three emails at most, per person per show (Dylan, Dec 28 2026):
 //   day1  24 hours after the checkout
 //   day3  72 hours after the checkout, and never within 48 hours of the first one
@@ -148,6 +152,7 @@ export function brevoBody(mail, { from, to, name, stopUrl }) {
 export async function runReminders(deps, { now = Date.now(), lookbackDays = 14, minCreatedAt = null, limit = 25, dryRun = false } = {}) {
   /** @type {{sent: number, failed: number, skipped: number, stopped: boolean, due: {order: string, stage: string}[]}} */
   const out = { sent: 0, failed: 0, skipped: 0, stopped: false, due: [] };
+  if (!dryRun && tooEarly(now)) return out;
   const types = await deps.types();
   // Only someone's newest try at a show counts, so a person who came back an hour ago is left alone for now.
   const latest = new Map();

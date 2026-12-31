@@ -1,5 +1,5 @@
 // Up to three reminder emails after an unpaid ticket checkout: 24 hours after, 72 hours after, and in the last
-// 48 hours before the show (the exact rules are dueStage in logic.mjs). A database timer calls this every 10 minutes.
+// 48 hours before the show (the exact rules are dueStage in logic.mjs), never between midnight and 10 AM Central. A database timer calls this every 10 minutes.
 // It only reads orders, tickets, shows and members. Its own table, cart_reminders, is claimed before each send,
 // so nobody gets the same reminder twice, even if two runs overlap.
 //   POST ?a=run      (x-runner-secret)  send whatever is due. Does nothing until settings.cart_reminders_on is true

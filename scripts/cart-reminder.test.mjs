@@ -1,7 +1,7 @@
 // Abandoned-checkout reminder rules, with a fake database and a fake Brevo.
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { BANNED, BOTH_NIGHTS_ART, brevoBody, calmName, dueStage, firstStart, isTestEmail, pickArt, renderReminder, runReminders, ticketWords } from "../supabase/functions/cart-reminder/logic.mjs";
+import { BANNED, BOTH_NIGHTS_ART, brevoBody, calmName, dueStage, firstStart, tooEarly, isTestEmail, pickArt, renderReminder, runReminders, ticketWords } from "../supabase/functions/cart-reminder/logic.mjs";
 
 const NOW = Date.parse("2026-12-28T18:00:00Z"), ago = (h) => new Date(NOW - h * 3600_000).toISOString();
 const TYPES = { t1: { name: "Sat Jan 9" }, t2: { name: "Test ticket" }, t3: { name: "Guest list" }, t4: { name: "2-Day Pass" } };
@@ -84,15 +84,23 @@ async function timeline({ age = 0, startsIn, at = () => {}, orders }) {
   for (let h = 0; h <= startsIn + 30; h += 1 / 6) { w.now = NOW + h * 3600_000; at(w, h); await run(w); }
   return (w.log || []).map(([s, h]) => [s, Math.round(h)]);
 }
-assert.deepEqual(await timeline({ startsIn: 300 }), [["day1", 24], ["day3", 72], ["last", 252]], "24h, 72h, 48h before");
-assert.deepEqual(await timeline({ startsIn: 300, age: 200 }), [["day1", 0], ["day3", 48], ["last", 252]], "already old when switched on: spaced out, not all at once");
+assert.deepEqual(await timeline({ startsIn: 300 }), [["day1", 24], ["day3", 72], ["last", 262]], "24h, 72h, 48h before (that one falls at midnight, so it waits for 10 AM)");
+assert.deepEqual(await timeline({ startsIn: 300, age: 200 }), [["day1", 0], ["day3", 48], ["last", 262]], "already old when switched on: spaced out, not all at once");
 assert.deepEqual(await timeline({ startsIn: 100 }), [["day1", 24], ["last", 52]], "no room for the middle one");
 assert.deepEqual(await timeline({ startsIn: 73 }), [["day1", 24], ["last", 48]], "always a day apart");
 assert.deepEqual(await timeline({ startsIn: 40 }), [["last", 24]], "a late checkout gets one email");
 assert.deepEqual(await timeline({ startsIn: 20 }), [], "too close to the show");
 assert.deepEqual(await timeline({ startsIn: 300, at: (w, h) => { w.bought = h > 30; } }), [["day1", 24]], "bought after the first");
 assert.deepEqual(await timeline({ startsIn: 300, at: (w, h) => { w.soldOut = h > 80; } }), [["day1", 24], ["day3", 72]], "sold out before the last");
-assert.deepEqual(await timeline({ startsIn: 300, at: (w, h) => { w.soldOut = h > 20 && h < 80; } }), [["day1", 80], ["day3", 128], ["last", 252]], "back on sale");
+assert.deepEqual(await timeline({ startsIn: 300, at: (w, h) => { w.soldOut = h > 20 && h < 80; } }), [["day1", 80], ["day3", 128], ["last", 262]], "back on sale");
+// Nothing between midnight and 10 AM Central, winter or summer. NOW is noon Central.
+assert.deepEqual(["2026-12-30T05:59:00Z", "2026-12-30T06:00:00Z", "2026-12-30T15:59:59Z", "2026-12-30T16:00:00Z", "2026-07-01T14:59:00Z", "2026-07-01T15:00:00Z"].map((t) => tooEarly(Date.parse(t))), [false, true, true, false, true, false]);
+{ // left at 5:54 AM: due at 5:54 the next morning, sent at 10
+  const w = world([order({ created_at: "2026-12-29T11:54:39Z" })]), at = [];
+  for (let t = Date.parse("2026-12-30T11:00:00Z"); t < Date.parse("2026-12-30T20:00:00Z"); t += 600_000) { w.now = t; if ((await run(w)).sent) at.push(new Date(t).toISOString()); }
+  assert.deepEqual(at, ["2026-12-30T16:00:00.000Z"]);
+  w.now = Date.parse("2027-01-01T12:00:00Z"); assert.equal((await run(w, { dryRun: true })).due.length, 0, "the next one is 48 hours after 10 AM");
+}
 // A checkout too old for the first email still gets the one before the show
 assert.equal(dueStage({ createdAt: ago(30 * 24), startsAt: ago(-40), now: NOW }), "last");
 assert.equal(dueStage({ createdAt: ago(30 * 24), startsAt: ago(-400), now: NOW }), null);
