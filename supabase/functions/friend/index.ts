@@ -1,5 +1,5 @@
 // Send to a friend: a buyer hands an extra ticket to someone else, who claims it with a name and email.
-// The rules live in the database (migration 0068), so two taps at once, or a tap and a door scan, can't both win.
+// The rules live in the database (migration 0069), so two taps at once, or a tap and a door scan, can't both win.
 //   GET  ?a=state&t=ticket    for the ticket page: can this one be handed over, is a link already out, or where did it go
 //   POST {a:"start", t}       open (or get back) the claim link
 //   POST {a:"email", t, to}   email that link to the friend

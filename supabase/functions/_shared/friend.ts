@@ -1,4 +1,4 @@
-// Send to a friend (migration 0068). Everything here fails safe: if the table or the switch isn't there,
+// Send to a friend (migration 0069). Everything here fails safe: if the table or the switch isn't there,
 // the answer is "nobody", and ticket emails, PDFs and lists come out exactly as they did before.
 import { db, setting } from "./db.ts";
 

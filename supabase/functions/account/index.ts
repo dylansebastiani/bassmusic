@@ -255,7 +255,7 @@ async function home(m: { id: string; email: string; first_name: string | null; l
   ]);
   const orderIds = (orders || []).map((o) => o.id);
   const TIX = "id,order_id,event_id,type_id,code,token,status";
-  // Send to a friend (migration 0068): a claimed ticket shows for the friend, not the buyer. No table yet = nobody.
+  // Send to a friend (migration 0069): a claimed ticket shows for the friend, not the buyer. No table yet = nobody.
   const [{ data: own }, { data: given }, { data: got }] = await Promise.all([
     orderIds.length ? db.from("tickets").select(TIX).in("order_id", orderIds).eq("status", "valid") : Promise.resolve({ data: [] as any[] }),
     orderIds.length ? db.from("friend_tickets").select("ticket_id").in("order_id", orderIds).not("claimed_at", "is", null) : Promise.resolve({ data: [] as any[] }),

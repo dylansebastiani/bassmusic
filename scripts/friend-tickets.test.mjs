@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { renderInvite } from "../supabase/functions/friend/invite.mjs";
 const read = (p) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
-const sql = read("supabase/migrations/0068_friend_tickets.sql"), send = read("supabase/functions/_shared/send.ts");
+const sql = read("supabase/migrations/0069_friend_tickets.sql"), send = read("supabase/functions/_shared/send.ts");
 const mail = read("supabase/functions/_shared/ticket_email.ts"), page = read("site/assets/ticket.js"), fn = read("supabase/functions/friend/index.ts");
 
 // Off until the switch lists a show, and only on the original account.
