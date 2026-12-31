@@ -273,3 +273,16 @@ html:has(.toftu){background:#050505}
 .artistpass .agepill{border-color:var(--gold)}
 .artistpass #pdf{background:var(--gold);color:#050505}
 .artistpass .ticket.ta .used{color:var(--gold)}
+
+/* send to a friend: the panel on the ticket page, and the page the friend lands on */
+.give{margin-top:16px;text-align:center}
+.give h2{font-family:"Bungee",var(--disp);font-weight:400;font-size:20px;text-transform:uppercase;color:#fff;margin:26px 0 6px}
+.give p{font-size:15px;line-height:1.5;color:#e7e0f0;margin:0 0 14px}
+.give .msg{color:var(--lav,#b5a1c8);overflow-wrap:anywhere;margin:10px 0 0}
+.give .buy label{text-align:center}
+.friendpage #card{margin-top:22px}
+.friendpage .ticket .hd,.friendpage .ticket .row{text-align:center;justify-content:center}
+.toftu h1.fhead{font-family:"Bungee",var(--disp);font-weight:400;font-size:clamp(28px,8.4vw,44px);line-height:1.08;text-align:center;text-transform:uppercase;margin-top:22px}
+.friendpage .buy label{color:var(--lav)}
+.friendpage .fineprint a{color:inherit}
+.friendpage>.msg,.tix>#msg{text-align:center}

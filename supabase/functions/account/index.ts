@@ -254,7 +254,16 @@ async function home(m: { id: string; email: string; first_name: string | null; l
     db.from("company_staff").select("company_id,role").eq("subscriber_id", m.id),
   ]);
   const orderIds = (orders || []).map((o) => o.id);
-  const { data: tix } = orderIds.length ? await db.from("tickets").select("id,order_id,event_id,type_id,code,token,status").in("order_id", orderIds).eq("status", "valid") : { data: [] };
+  const TIX = "id,order_id,event_id,type_id,code,token,status";
+  // Send to a friend (migration 0069): a claimed ticket shows for the friend, not the buyer. No table yet = nobody.
+  const [{ data: own }, { data: given }, { data: got }] = await Promise.all([
+    orderIds.length ? db.from("tickets").select(TIX).in("order_id", orderIds).eq("status", "valid") : Promise.resolve({ data: [] as any[] }),
+    orderIds.length ? db.from("friend_tickets").select("ticket_id").in("order_id", orderIds).not("claimed_at", "is", null) : Promise.resolve({ data: [] as any[] }),
+    db.from("friend_tickets").select("ticket_id").eq("email", email).not("claimed_at", "is", null).limit(100),
+  ]);
+  const givenIds = new Set((given || []).map((g: any) => g.ticket_id));
+  const { data: gotTix } = got?.length ? await db.from("tickets").select(TIX).in("id", got.map((g: any) => g.ticket_id)).eq("status", "valid") : { data: [] as any[] };
+  const tix = [...(own || []).filter((t: any) => !givenIds.has(t.id)), ...(gotTix || [])];
   const eventIds = [...new Set([...(tix || []).map((t) => t.event_id), ...(invites || []).map((i) => i.event_id)])];
   const companyIds = [...new Set((staff || []).map((s) => s.company_id))];
   const [{ data: evs }, { data: types }, { data: cos }] = await Promise.all([

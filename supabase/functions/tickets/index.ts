@@ -4,6 +4,7 @@ import { json, err, preflight, EMAIL_RE, clean, ipHash } from "../_shared/util.t
 import { SITE_URL } from "../_shared/config.ts";
 import { loadEvent, availability, stripe, TICKET_PAGE } from "../_shared/tickets.ts";
 import { ticketsPdf, sendLocation, revealLabel, artistLocation } from "../_shared/send.ts";
+import { claimedTickets } from "../_shared/friend.ts";
 import {
   settleOwnedCheckouts, noteReplacements, clearOwnClaims, signResume,
   paidMessage, processingMessage, busyMessage,
@@ -86,9 +87,11 @@ Deno.serve(async (req) => {
     if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(s)) return err("Not found", 404);
     const { data: o } = await db.from("ticket_orders").select("id,status,email,total_cents").eq("stripe_session_id", s).maybeSingle();
     if (!o) return err("Not found", 404);
-    const { data: tix } = o.status === "paid"
-      ? await db.from("tickets").select("code,token,type_id").eq("order_id", o.id).eq("status", "valid").order("created_at")
+    const { data: all } = o.status === "paid"
+      ? await db.from("tickets").select("id,code,token,type_id").eq("order_id", o.id).eq("status", "valid").order("created_at")
       : { data: [] };
+    const gone = all?.length ? await claimedTickets([o.id]) : new Set<string>();   // a friend's ticket isn't the buyer's to open
+    const tix = (all || []).filter((t) => !gone.has(t.id));
     const { data: types } = await db.from("ticket_types").select("id,name").in("id", [...new Set((tix || []).map((t) => t.type_id))]);
     return json({
       status: o.status, email: o.email, total_cents: o.total_cents,

@@ -40,7 +40,7 @@ for (const id of ["mine", "fsocial", "foot-cat"]) assert.match(built("index.html
 assert.doesNotMatch(built("index.html"), />Fee calculator</, "homepage says Fees");
 
 // No shared chrome on show, ticket, T.O.F.T.U. or tool pages, or on the signed-in fan pages.
-const WITHOUT = ["show.html", "404.html", "tickets.html", "ticket.html", "underground/index.html", "door.html", "admin.html", "people.html", "studio.html", "pass.html", "artist.html", "in.html", "bonus.html", "me.html", "collection.html", "t.html", "shows-review.html"];
+const WITHOUT = ["show.html", "404.html", "tickets.html", "ticket.html", "friend.html", "underground/index.html", "door.html", "admin.html", "people.html", "studio.html", "pass.html", "artist.html", "in.html", "bonus.html", "me.html", "collection.html", "t.html", "shows-review.html"];
 for (const f of WITHOUT) if (existsSync(dist(f))) assert.doesNotMatch(built(f), /sx-bar|sx-foot|SITE-NAV|SITE-FOOT/, f + " must not carry the shared chrome");
 // Fan pages get a way home and light hooks instead.
 for (const f of ["me.html", "collection.html", "t.html"]) {

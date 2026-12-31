@@ -6,7 +6,7 @@ name: deploy-functions
 # checkout, tickets, door or payments. Deploy those by hand, deliberately, only when Dylan says so.
 # Fan-wide functions (signup, emails, collection) also reach T.O.F.T.U.'s buyers, so they're held back too.
 #   held back: tickets, stripe-webhook, door, checkin, subscribe, confirm, verify, me, unsubscribe, engage,
-#              profile, email-runner, email-webhook, collection, track, meta, admin, pageview, health, refund-check
+#              profile, email-runner, email-webhook, collection, track, meta, admin, pageview, health, refund-check, friend
 on:
   push:
     branches: [main]

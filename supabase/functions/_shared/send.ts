@@ -3,13 +3,14 @@ import { db } from "./db.ts";
 import { SITE_URL, CONFIG } from "./config.ts";
 import { brevo as provider } from "./email/brevo.ts";   // <- swap provider here
 import { renderTicketEmail, renderLocationEmail } from "./ticket_email.ts";
+import { claimedTickets, friendTicketsOn } from "./friend.ts";
 import { renderTicketPdf, type PdfTicket } from "./ticket_pdf.ts";
 
 export const FN_URL = (Deno.env.get("SUPABASE_URL") || "https://hxfuelulxsituzcgsvhg.supabase.co") + "/functions/v1";
 export const TICKET_PAGE = (token: string) => `${SITE_URL}/ticket.html?t=${token}`;
 export const QR_URL = (token: string) => `${FN_URL}/tickets?a=qr&t=${token}`;
 
-const doorsText = (starts: string | null, ends: string | null) => {
+export const doorsText = (starts: string | null, ends: string | null) => {
   if (!starts) return null;
   const t = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" }).replace(":00", "");
   return "Doors " + t(starts) + (ends ? " – " + t(ends) : "");
@@ -23,7 +24,7 @@ export const revealLabel = (iso: string | null | undefined) => {
   return day + " at " + d.toLocaleTimeString("en-US", { ...o, hour: "numeric", minute: "2-digit" }).replace(":00", "");
 };
 // Until the reveal time passes, the address stays off tickets and emails (events.address is empty then).
-const heldBack = (ev: { address: string | null; location_secret?: boolean; address_reveal_at?: string | null }) =>
+export const heldBack = (ev: { address: string | null; location_secret?: boolean; address_reveal_at?: string | null }) =>
   !ev.address && !!ev.location_secret && !!ev.address_reveal_at ? revealLabel(ev.address_reveal_at) : null;
 // Artists get the address right away, with a note that it stays secret until the reveal.
 type Ev = { address: string | null; venue: string | null; location_secret?: boolean; address_reveal_at?: string | null; address_full?: string | null; venue_full?: string | null };
@@ -44,15 +45,16 @@ export function b64(bytes: Uint8Array) {
 export async function ticketsPdf(orderId: string, onlyToken?: string) {
   const { data: o } = await db.from("ticket_orders").select("id,event_id,status").eq("id", orderId).maybeSingle();
   if (!o) return null;
-  const [{ data: ev }, { data: tix }, { data: types }, { data: nights }] = await Promise.all([
+  const [{ data: ev }, { data: tix }, { data: types }, { data: nights }, gone] = await Promise.all([
     db.from("events").select("name,venue,address,age,location_secret,address_reveal_at,address_full,venue_full").eq("id", o.event_id).single(),
-    db.from("tickets").select("code,token,type_id,holder_name,tier,is_comp").eq("order_id", o.id).eq("status", "valid").order("created_at"),
+    db.from("tickets").select("id,code,token,type_id,holder_name,tier,is_comp").eq("order_id", o.id).eq("status", "valid").order("created_at"),
     db.from("ticket_types").select("id,slug,name,night_ids").eq("event_id", o.event_id),
     db.from("ticket_nights").select("id,label,starts_at,ends_at").eq("event_id", o.event_id).order("sort"),
+    onlyToken ? new Set<string>() : claimedTickets([o.id]),   // the buyer's PDF leaves out tickets a friend has claimed
   ]);
   if (!ev || !tix?.length) return null;
   const ns = nights || [];
-  const list = onlyToken ? tix.filter((t) => t.token === onlyToken) : tix;
+  const list = onlyToken ? tix.filter((t) => t.token === onlyToken) : tix.filter((t) => !gone.has(t.id));
   if (!list.length) return null;
   const tickets: PdfTicket[] = list.map((t) => {
     const ty = types?.find((x) => x.id === t.type_id);
@@ -82,26 +84,32 @@ export async function sendTickets(orderId: string) {
       if (m) { artistUrl = `${SITE_URL}/artist.html?k=${m.token}`; greet = inv.name; }
     }
   }
-  const [{ data: ev }, { data: tix }, { data: types }, { data: nights }] = await Promise.all([
+  const [{ data: ev }, { data: all }, { data: types }, { data: nights }, gone] = await Promise.all([
     db.from("events").select("slug,name,venue,address,age,location_secret,address_reveal_at,address_full,venue_full").eq("id", o.event_id).single(),
-    db.from("tickets").select("code,token,type_id,holder_name").eq("order_id", o.id).eq("status", "valid").order("created_at"),
+    db.from("tickets").select("id,code,token,type_id,holder_name").eq("order_id", o.id).eq("status", "valid").order("created_at"),
     db.from("ticket_types").select("id,slug,name,night_ids").eq("event_id", o.event_id),
     db.from("ticket_nights").select("id,label,starts_at,ends_at").eq("event_id", o.event_id).order("sort"),
+    claimedTickets([o.id]),
   ]);
-  if (!ev || !tix?.length) return false;
+  // A resend to the buyer never carries a ticket that a friend has claimed.
+  const tix = (all || []).filter((t) => !gone.has(t.id));
+  if (!ev || !tix.length) return false;
+  // Every ticket after the first can be handed to a friend, on shows where that is switched on.
+  const extras = o.status === "paid" && tix.length > 1 && await friendTicketsOn(ev.slug);
   const ns = nights || [];
   // Only an artist's own pass gets the address early.
   const loc = artistUrl ? artistLocation(ev) : { address: ev.address, venue: ev.venue, revealText: heldBack(ev), secretUntil: null };
   const r = renderTicketEmail({
     comp: o.status === "comp", finalSale: ev.slug === "underground", buyerName: greet, eventName: ev.name, age: ev.age, ...loc,
     nights: ns.map((n) => ({ label: n.label, doors: doorsText(n.starts_at, n.ends_at) })),
-    tickets: tix.map((t) => {
+    tickets: tix.map((t, i) => {
       const ty = types?.find((x) => x.id === t.type_id);
       const idx = (ty?.night_ids || []).map((id: string) => ns.findIndex((n) => n.id === id)).filter((i: number) => i >= 0);
       const one = idx.length === 1 ? ns[idx[0]] : null;
       return { typeName: ty?.name || "Ticket", nightIdx: idx,
         nightLabels: one ? (doorsText(one.starts_at, one.ends_at) || one.label) : idx.map((i: number) => ns[i].label).join(" + "),
-        holder: t.holder_name, code: t.code, ticketUrl: TICKET_PAGE(t.token), qrUrl: QR_URL(t.token), artist: ty?.slug === "artist" };
+        holder: t.holder_name, code: t.code, ticketUrl: TICKET_PAGE(t.token), qrUrl: QR_URL(t.token), artist: ty?.slug === "artist",
+        sendUrl: extras && i > 0 ? TICKET_PAGE(t.token) + "&send=1" : null };
     }),
     subtotalCents: o.subtotal_cents, discountCents: o.discount_cents, feeCents: o.fee_cents, totalCents: o.total_cents,
     contactEmail: CONFIG.contactEmail, mailingAddress: CONFIG.mailingAddress, siteUrl: SITE_URL, eventUrl: `${SITE_URL}/${ev.slug === "underground" ? "underground/" : "tickets.html?e=" + ev.slug}`, artistUrl,
@@ -122,7 +130,7 @@ export async function sendTickets(orderId: string) {
 
 // Reveal day: one email per order with the address, sent once (ticket_orders.location_sent_at).
 // "Tonight", "Tomorrow night", "One week out", "3 days out": how far the first night is from now (Chicago days).
-const leadFor = (starts?: string | null) => {
+export const leadFor = (starts?: string | null) => {
   if (!starts) return null;
   const day = (d: Date) => new Date(d.toLocaleDateString("en-US", { timeZone: "America/Chicago" })).getTime();
   const n = Math.round((day(new Date(starts)) - day(new Date())) / 86400000);
