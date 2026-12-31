@@ -233,6 +233,9 @@ Deno.serve(async (req) => {
   const fee = net <= 0 ? 0 : o!.discount_cents > 0 ? Math.min(cardFee(net), perTicket) : perTicket;
   await db.from("ticket_orders").update({ fee_cents: fee, total_cents: net + fee, ip_hash: ip, phone }).eq("id", o!.id);
 
+  // The "all sales are final" box, saved on the Stripe payment as proof if the buyer disputes it later. A page
+  // opened before the box existed can still check out. It just carries no proof.
+  const finalSale = b.final === true ? { final_sale_agreed: new Date().toISOString() } : {};
   try {
     const line_items: Record<string, unknown> = {};
     (o!.items as { name: string; tier: string; unit_cents: number; qty: number }[]).forEach((it, i) => {
@@ -255,8 +258,8 @@ Deno.serve(async (req) => {
       customer_email: email, line_items, discounts,
       expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
       client_reference_id: o!.id,
-      metadata: { order_id: o!.id, event: ev.slug },
-      payment_intent_data: { metadata: { order_id: o!.id, event: ev.slug }, description: `${ev.name} tickets` },
+      metadata: { order_id: o!.id, event: ev.slug, ...finalSale },
+      payment_intent_data: { metadata: { order_id: o!.id, event: ev.slug, ...finalSale }, description: `${ev.name} tickets` },
     });
     await db.from("ticket_orders").update({ stripe_session_id: session.id }).eq("id", o!.id);
     await noteReplacements(claimed, o!.id, retryDeps);
