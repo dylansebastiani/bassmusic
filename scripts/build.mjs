@@ -196,6 +196,7 @@ writeFileSync(join(out, "_redirects"), [
   "/studio /studio.html 200",
   "/promoter /promoter.html 200",
   "/ticket /ticket.html 200",
+  "/friend /friend.html 200",
   "/door /door.html 200",
   "/shows/review /shows-review.html 200",
   "/shows-send /shows-send.html 200",

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com https://*.stripe.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https://hxfuelulxsituzcgsvhg.supabase.co https://*.stripe.com; connect-src 'self' https://hxfuelulxsituzcgsvhg.supabase.co https://api.stripe.com https://*.stripe.com https://*.stripe.network; frame-src https://js.stripe.com https://*.stripe.com https://*.stripe.network; media-src 'self' blob: https://hxfuelulxsituzcgsvhg.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch.png">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="preload" href="assets/fonts/bungee-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="assets/fonts/archivo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/tix.css">
+<!--CONFIG-->
+<title>Get your ticket · T.O.F.T.U.</title>
+<meta property="og:title" content="You've got a ticket to T.O.F.T.U.">
+<meta property="og:description" content="Add your name and email and your QR code comes right up.">
+<meta property="og:image" content="https://hxfuelulxsituzcgsvhg.supabase.co/storage/v1/object/public/media/underground/share.jpg">
+</head>
+<body class="toftu">
+<main class="wrap tix toftu friendpage">
+  <div class="brand"><img class="wm" src="assets/toftu/wordmark.webp" alt="T.O.F.T.U." width="1400" height="373" style="width:min(60%,260px)"></div>
+  <p class="msg" id="msg" role="status">Loading your ticket...</p>
+  <div id="offer" hidden>
+    <h1 class="fhead" id="who"></h1>
+    <div class="ticket" id="card">
+      <div class="hd"><h2 id="ttype"></h2><div class="mono" id="ename"></div></div>
+      <div id="rows"></div>
+    </div>
+    <form class="buy" id="form" novalidate>
+      <label for="name">Your full name</label>
+      <input id="name" name="name" autocomplete="name" autocapitalize="words" maxlength="80" required>
+      <label for="email">Your email</label>
+      <input id="email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="254" required>
+      <button class="btn" id="go" type="submit">Get my ticket</button>
+      <p class="msg" id="fmsg" role="alert"></p>
+      <p class="fineprint">Use the name on your ID. Your ticket also makes you a Subduction member: unreleased tracks and first word on shows, by email. Unsubscribe anytime. <a href="privacy.html">Privacy</a></p>
+    </form>
+  </div>
+</main>
+<script src="assets/friend.js"></script>
+</body>
+</html>

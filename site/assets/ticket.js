@@ -1,6 +1,6 @@
 /* One ticket: the QR code for the door, and which nights it's been used. */
 (function () {
-  var C = window.STACK || {}, FN = (C.supabaseUrl || "") + "/functions/v1/tickets";
+  var C = window.STACK || {}, FN = (C.supabaseUrl || "") + "/functions/v1/tickets", FR = (C.supabaseUrl || "") + "/functions/v1/friend";
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var t = (new URLSearchParams(location.search).get("t") || "").toLowerCase();
@@ -58,6 +58,7 @@
       return '<div class="row"><span>' + esc(n.label) + (n.starts_at ? " · doors " + time(n.starts_at) : "") + "</span>" +
         (n.used_at ? '<b class="used">In at ' + time(n.used_at) + "</b>" : "<b>Not used yet</b>") + "</div>";
     }).join("");
+    if (k.status === "valid" && !k.comp && !k.artist) give();
     // Night colors: look up where this ticket's nights sit in the show (first night orange, second violet).
     fetch(FN + "?e=" + encodeURIComponent(ev.slug)).then(function (r) { return r.json(); }).then(function (pub) {
       var idx = d.nights.map(function (n) { return (pub.nights || []).findIndex(function (x) { return x.label === n.label; }); }).filter(function (i) { return i >= 0; });
@@ -67,5 +68,63 @@
       $("ttype").insertAdjacentHTML("afterbegin", idx.map(function (i) { return '<img class="teye" src="assets/toftu/eye-' + (i % 2 ? "sat" : "fri") + '.webp" alt="">'; }).join(""));
     }).catch(function () {});
     $("msg").hidden = true; $("tk").hidden = false;
-  }).catch(function () { $("msg").textContent = "Couldn't find that ticket. Open it again from your email."; });
+  }).catch(function () {
+    $("msg").textContent = "Couldn't find that ticket. Open it again from your email.";
+    // An old link to a ticket that a friend has claimed says where it went.
+    pull(FR + "?a=state&t=" + t).then(function (s) {
+      if (s.sent_to) $("msg").textContent = "You sent this ticket to " + s.sent_to + ". They have their own QR code now, so this one no longer works.";
+    }).catch(function () {});
+  });
+
+  // Send to a friend. Separate from everything above: if it can't load, the ticket shows exactly as it always has.
+  function give() {
+    var box = $("give");
+    if (!box) return;
+    function post(body) {
+      body.t = t;
+      return fetch(FR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Something went wrong."); return j; }); });
+    }
+    function say(m) { var el = $("gmsg"); if (el) el.textContent = m; }
+    function closed() {
+      box.innerHTML = '<button class="btn ghost" id="gstart" type="button">Send to a friend</button><p class="msg" id="gmsg" role="status"></p>';
+      $("gstart").onclick = function () {
+        var b = this; b.disabled = true; say("");
+        post({ a: "start" }).then(function (r) { open(r.link); }).catch(function (e) { b.disabled = false; say(e.message); });
+      };
+    }
+    function open(link, note) {
+      var words = "I got you a ticket to T.O.F.T.U. Add your name and your QR code comes right up: ";
+      box.innerHTML = '<h2>Send to a friend</h2><p>They open the link, add their name and email, and get their own QR code. Until they do, this one still works.</p>' +
+        '<button class="btn" id="gshare" type="button">' + (navigator.share ? "Text or share the link" : "Copy the link") + "</button>" +
+        '<form class="buy" id="gform" novalidate><label for="gto">Or email it to them</label><input id="gto" type="email" inputmode="email" autocomplete="off" maxlength="254" placeholder="friend@email.com"><button class="btn ghost" id="gmail" type="submit">Email the link</button></form>' +
+        '<p class="msg" id="gmsg" role="status"></p><button class="back" id="gback" type="button">Take the link back</button>';
+      say(note || "");
+      $("gshare").onclick = function () {
+        function copy() {
+          if (!navigator.clipboard) return say(link);
+          navigator.clipboard.writeText(link).then(function () { say("Link copied. Paste it in a text to your friend."); }, function () { say(link); });
+        }
+        if (!navigator.share) return copy();
+        navigator.share({ text: words + link }).catch(function (e) { if (!e || e.name !== "AbortError") copy(); });
+      };
+      $("gform").onsubmit = function (e) {
+        e.preventDefault();
+        var to = $("gto").value.trim(), b = $("gmail");
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(to)) { say("Check your friend's email address."); $("gto").focus(); return; }
+        b.disabled = true; say("Sending...");
+        post({ a: "email", to: to }).then(function () { say("Sent to " + to + "."); $("gto").value = ""; }).catch(function (x) { say(x.message); }).then(function () { b.disabled = false; });
+      };
+      $("gback").onclick = function () {
+        post({ a: "cancel" }).then(closed).catch(function (e) { say(e.message); });
+      };
+    }
+    pull(FR + "?a=state&t=" + t).then(function (s) {
+      if (!s.can) return;
+      if (s.link) open(s.link, "Your friend hasn't claimed this one yet."); else closed();
+      box.hidden = false;
+      // The ticket email's "send it to them" link lands right here.
+      if (new URLSearchParams(location.search).get("send")) { if (!s.link) $("gstart").click(); box.scrollIntoView({ block: "center" }); }
+    }).catch(function () {});
+  }
 })();

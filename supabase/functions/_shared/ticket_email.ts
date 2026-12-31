@@ -11,6 +11,7 @@ export interface EmailTicket {
   ticketUrl: string;
   qrUrl: string;
   artist?: boolean;          // the gold Artist Pass
+  sendUrl?: string | null;   // an extra ticket: where the buyer hands it to a friend
 }
 export interface EmailData {
   comp: boolean;
@@ -32,6 +33,7 @@ export interface EmailData {
   siteUrl: string;           // https://subduction.art (images live under /assets/toftu/email/)
   eventUrl: string;          // public event page
   finalSale?: boolean;       // paid orders on a show where the buyer agreed all sales are final
+  friendOf?: string | null;  // a friend's claimed ticket: the first name of whoever sent it
   artistUrl?: string | null; // set on an artist's own pass: their private guest-list page
 }
 
@@ -73,7 +75,7 @@ export function renderTicketEmail(d: EmailData): { subject: string; html: string
   const artist = !!d.artistUrl;
   // An artist is greeted by their whole artist name ("You're in, Treegaud."); everyone else by first name.
   const first = artist ? (d.buyerName || "").trim() : (d.buyerName || "").trim().split(/\s+/)[0];
-  const subject = artist ? `Your artist pass: ${d.eventName}` : d.comp ? `You're on the list: ${d.eventName}` : `Your tickets: ${d.eventName}`;
+  const subject = d.friendOf ? `Your ticket: ${d.eventName}` : artist ? `Your artist pass: ${d.eventName}` : d.comp ? `You're on the list: ${d.eventName}` : `Your tickets: ${d.eventName}`;
   const pre = artist ? "Your artist pass, your guest list and your track upload link are inside." : d.comp ? (d.address ? "You're on the guest list. Your QR code and the secret location are inside." : `You're on the guest list. The location drops ${d.revealText || "before the show"}.`)
     : `${d.tickets.length} ticket${d.tickets.length > 1 ? "s" : ""} inside${d.address ? ", plus the secret location" : `. The location drops ${d.revealText || "before the show"}`}.`;
   const maps = d.address ? "https://maps.google.com/?q=" + encodeURIComponent(d.address) : null;
@@ -109,11 +111,12 @@ export function renderTicketEmail(d: EmailData): { subject: string; html: string
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${t.artist ? GOLD : ORANGE}" style="background:${t.artist ? GOLD : ORANGE}">
   <a href="${t.ticketUrl}" style="display:inline-block;padding:14px 26px;font:400 14px/1 ${HEAVY};letter-spacing:.12em;text-transform:uppercase;color:#050505;text-decoration:none">${t.artist ? "Open artist pass" : "Open ticket"}</a>
   </td></tr></table>
-</td></tr>
+</td></tr>${t.sendUrl ? `
+<tr><td colspan="2" align="center" style="padding:0 20px 22px;font:14px/1.5 ${SANS};color:${LAV}">This one for a friend: <a href="${t.sendUrl}" style="color:#FFFFFF;text-decoration:underline">send it to them</a> so they have their own QR code.</td></tr>` : ""}
 </table></td></tr>`;
   }).join("");
 
-  const summary = d.comp ? "" : `
+  const summary = d.comp || d.friendOf ? "" : `
 <tr><td style="padding:4px 0 26px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${UV};border-bottom:1px solid ${UV}">
 <tr><td style="padding:12px 0 4px;font:13px ${SANS};color:${LAV}">Tickets</td><td align="right" style="padding:12px 0 4px;font:13px ${SANS};color:#E7E0F0">${usd(d.subtotalCents)}</td></tr>
@@ -135,9 +138,9 @@ ${d.finalSale ? `<tr><td colspan="2" style="padding:0 0 14px;font:13px/1.5 ${SAN
 
 <tr><td style="padding:30px 24px 0;color:#E7E0F0;font:16px/1.6 ${SANS}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-<tr><td style="font:700 12px ${MONO};letter-spacing:.3em;text-transform:uppercase;color:${artist ? GOLD : ORANGE};padding-bottom:10px">${artist ? "Artist pass" : d.comp ? "Guest list" : "Order confirmed"}</td></tr>
+<tr><td style="font:700 12px ${MONO};letter-spacing:.3em;text-transform:uppercase;color:${artist ? GOLD : ORANGE};padding-bottom:10px">${artist ? "Artist pass" : d.comp ? "Guest list" : d.friendOf ? "Your ticket" : "Order confirmed"}</td></tr>
 <tr><td style="font:400 34px/1.05 ${HEAVY};color:#FFFFFF;text-transform:uppercase;padding-bottom:12px">${first ? `You're in, ${esc(first)}.` : "You're in."}</td></tr>
-<tr><td style="font:15px/1.6 ${SANS};color:#D9D2E3;padding-bottom:26px">${artist ? "You're on the bill. Your artist pass is below: show the QR code at the door, both nights." : d.comp ? "You're on the guest list. Your ticket is below: show the QR code at the door." : "Your tickets are below. Show the QR code at the door, on your phone or printed."} Each code works once per night, so don't share screenshots.</td></tr>
+<tr><td style="font:15px/1.6 ${SANS};color:#D9D2E3;padding-bottom:26px">${artist ? "You're on the bill. Your artist pass is below: show the QR code at the door, both nights." : d.comp ? "You're on the guest list. Your ticket is below: show the QR code at the door." : d.friendOf ? `${esc(d.friendOf)} got you a ticket and it's in your name now. Show the QR code at the door, on your phone or printed.` : "Your tickets are below. Show the QR code at the door, on your phone or printed."} Each code works once per night, so don't share screenshots.</td></tr>
 
 ${d.address ? `<tr><td style="padding:0 0 26px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${CARD}" style="background:${CARD};border:1px solid ${UV}">
@@ -186,14 +189,14 @@ Questions or need a change? Reply to this email or write <a href="mailto:${esc(d
 </td></tr></table></body></html>`;
 
   const text = [
-    `${artist ? "Your artist pass" : d.comp ? "You're on the guest list" : "Your tickets"} for ${d.eventName}`,
+    `${artist ? "Your artist pass" : d.comp ? "You're on the guest list" : d.friendOf ? "Your ticket" : "Your tickets"} for ${d.eventName}`,
     artist ? `\nYOUR GUEST LIST + TRACKS: add your people (until doors open) and add your tracks to the show's playlist here: ${d.artistUrl}` : "",
     d.address ? `\nTHE SECRET LOCATION\n${d.venue || ""}\n${d.address}\n${d.secretUntil ? `Artists get it first. It stays secret until ${d.secretUntil}, so please don't share or post it before then.` : "Keep it underground: please don't post the address."}` : d.revealText ? `\nTHE SECRET LOCATION drops ${d.revealText}. We'll email it to you.` : "",
     d.nights.map((n) => `${n.label}: ${n.doors || ""}`).join("\n"),
     d.age ? `${d.age} · Bring ID` : "",
     "",
-    ...d.tickets.map((t) => `${t.typeName} (${t.nightLabels})${t.holder ? " · " + t.holder : ""}\nCode: ${t.code}\n${t.ticketUrl}`),
-    d.comp ? "" : `\nTotal paid: ${usd(d.totalCents)}${d.feeCents ? ` (incl. ${usd(d.feeCents)} card fee)` : ""}${d.finalSale ? "\n" + FINAL_SALE : ""}`,
+    ...d.tickets.map((t) => `${t.typeName} (${t.nightLabels})${t.holder ? " · " + t.holder : ""}\nCode: ${t.code}\n${t.ticketUrl}${t.sendUrl ? `\nSend this one to a friend: ${t.sendUrl}` : ""}`),
+    d.friendOf ? `\n${d.friendOf} got you this ticket and it's in your name now.` : d.comp ? "" : `\nTotal paid: ${usd(d.totalCents)}${d.feeCents ? ` (incl. ${usd(d.feeCents)} card fee)` : ""}${d.finalSale ? "\n" + FINAL_SALE : ""}`,
     "\nShow the QR code at the door. Each code works once per night.",
     "\nYour ticket also makes you a Subduction member: unreleased tracks and first word on shows, by email. Unsubscribe from those anytime.",
     `\nQuestions? ${d.contactEmail}${addr ? "\n" + addr : ""}`,
