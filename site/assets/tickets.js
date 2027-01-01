@@ -117,13 +117,15 @@
       var n = cart[t.slug] || 0, tier = t.tier, max = Math.min(t.left, data.event.max_per_order);
       var line = !open ? "On sale soon" : t.sold_out ? "Sold out" :
         (t.tier_count > 1 ? esc(tier.name) + " · " + tier.left + " left at this price" + (t.next_tier ? " <s>then " + usd(allIn(t.next_tier.price_cents)) + "</s>" : "") : t.left + " left");
+      // The 2-Day Pass doesn't show how many are left. Limits still apply, and Sold out still shows.
+      if (open && !t.sold_out && t.night_ids.length > 1) line = "";
       var low = open && tier && tier.left <= 10;
       var idx = t.night_ids.map(function (id) { return data.nights.findIndex(function (x) { return x.id === id; }); });
       var tone = idx.length > 1 ? " tp" : idx[0] % 2 ? " t2" : " t1";
       return '<div class="type' + tone + (n ? " on" : "") + (t.sold_out ? " out" : "") + '">' +
         "<div><h4>" + eyes(idx) + esc(t.name) + "</h4>" + (t.blurb ? '<div class="b">' + esc(t.blurb) + "</div>" : "") + "</div>" +
         '<div class="price">' + (tier ? usd(allIn(tier.price_cents)) + '<small>fees incl.</small>' : "") + "</div>" +
-        '<div class="tier' + (low ? " low" : "") + '">' + line + "</div>" +
+        (line ? '<div class="tier' + (low ? " low" : "") + '">' + line + "</div>" : "") +
         (open && !t.sold_out ? '<div class="qty"><button type="button" data-s="' + t.slug + '" data-d="-1" aria-label="One less"' + (n ? "" : " disabled") + '>&minus;</button><b>' + n +
           '</b><button type="button" data-s="' + t.slug + '" data-d="1" aria-label="One more"' + (n >= max ? " disabled" : "") + ">+</button></div>" : "") +
         "</div>";
