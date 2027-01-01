@@ -232,7 +232,7 @@
     var want = go === "guest" || go === "find" ? "guests" : go === "artist-add" ? "artists" : go;
     openShow(tn, false, want).then(function () {
       if (!cur) return;
-      if (go === "guest") { $("gf").hidden = false; $("gadd").textContent = "Close"; $("gname").focus(); }
+      if (go === "guest") { addForm("guest"); $("gname").focus(); }
       if (go === "artist-add") openArtistForm();
       if (go === "find") $("gsearch").focus();
     });
@@ -320,7 +320,7 @@
   $("svActs").addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]"); if (!b) return;
     if (b.getAttribute("data-act") === "artist") return openArtistForm();
-    seg("guests"); $("gf").hidden = false; $("gadd").textContent = "Close"; $("gname").focus(); $("gf").scrollIntoView({ block: "start", behavior: "smooth" });
+    seg("guests"); addForm("guest"); $("gname").focus(); $("gf").scrollIntoView({ block: "start", behavior: "smooth" });
   });
   function refreshShow() { return openShow(cur.event.slug, true); }
 
@@ -429,8 +429,8 @@
     w.hidden = !over; if (!over) { w.innerHTML = ""; return; }
     w.innerHTML = '<p class="ui-lab">The show is over</p><div class="ui-glass" id="wrapBox"><div class="ui-row"><span><small>Counting who came...</small></span></div></div>';
     door("guests").then(function (d) {
-      GL = d.guests;
-      var all = d.guests.filter(function (g) { return g.kind !== "artist"; }), came = all.filter(function (g) { return g.nights.some(function (x) { return x.in; }); }).length;
+      GL = d.guests.map(asStaff);
+      var all = GL.filter(function (g) { return g.kind !== "artist" && g.kind !== "staff"; }), came = all.filter(function (g) { return g.nights.some(function (x) { return x.in; }); }).length;
       var slug = encodeURIComponent(ev.slug), ug = ev.slug === "underground";
       $("wrapBox").innerHTML = '<div class="ui-row"><span><b>' + num(came) + " of " + num(all.length) + " came</b><small>" + num(all.length - came) + (all.length - came === 1 ? " ticket wasn't scanned" : " tickets weren't scanned") + " · " + num(sold) + " sold · " + num(comps) + " guest list</small></span></div>" +
         '<a href="recap.html?e=' + slug + '"><span><b>Open the recap</b><small>Every number on five pages. Save it as a PDF or email it to the promoter.</small></span><i aria-hidden="true">→</i></a>' +
@@ -466,13 +466,16 @@
       $("gtype").setAttribute("data-show", cur.event.slug);
     }
     $("guests").innerHTML = '<div class="ui-row"><span><small>Loading...</small></span></div>';
-    door("guests").then(function (d) { GL = d.guests; drawList(); })
+    door("guests").then(function (d) { GL = d.guests.map(asStaff); drawList(); })
       .catch(function (err) { $("guests").innerHTML = '<div class="empty">' + esc(err.message) + "</div>"; });
   }
   // The door list: everyone with a ticket. Filter by group, search, see who's checked in each night.
   var GL = [], GF = "all";
-  var KINDS = [["all", "Everyone"], ["paid", "Bought"], ["guest", "Guest list"], ["artist", "Artists"], ["artist_guest", "Artist guests"]];
-  var KLABEL = { paid: "Bought", guest: "Guest list", artist: "Artist", artist_guest: "Artist guest" };
+  var KINDS = [["all", "Everyone"], ["paid", "Bought"], ["guest", "Guest list"], ["staff", "Staff"], ["artist", "Artists"], ["artist_guest", "Artist guests"]];
+  var KLABEL = { paid: "Bought", guest: "Guest list", staff: "Staff", artist: "Artist", artist_guest: "Artist guest" };
+  // A staff ticket is a free ticket whose list is "Staff" or "Staff: their job", so the door app shows it too.
+  var STAFF = /^staff(?::\s*(.+))?$/i;
+  function asStaff(g) { var m = g.kind === "guest" && STAFF.exec(g.list || ""); if (m) { g.kind = "staff"; g.job = m[1] || ""; } return g; }
   function drawList() {
     var n = function (k) { return k === "all" ? GL.length : GL.filter(function (g) { return g.kind === k; }).length; };
     $("gtotal").textContent = GL.length;
@@ -487,7 +490,7 @@
       var nights = g.nights.map(function (x) { return esc(x.label.split(" ")[0]) + (x.in ? " ✓ in" : ""); }).join(" · ");
       var open = openPerson === g.ticket_id;
       return '<button type="button" class="gp' + (open ? " on" : "") + '" data-person="' + esc(g.ticket_id) + '"><span><b>' + esc(g.name || "No name") + "</b>" +
-        "<small>" + KLABEL[g.kind] + " · " + esc(g.type || "") + (g.list && g.kind !== "artist" ? " · " + esc(g.list) + "'s list" : "") + "</small>" +
+        "<small>" + KLABEL[g.kind] + " · " + esc(g.type || "") + (g.kind === "staff" ? (g.job ? " · " + esc(g.job) : "") : g.list && g.kind !== "artist" ? " · " + esc(g.list) + "'s list" : "") + "</small>" +
         (nights ? "<small>" + nights + "</small>" : "") + '</span><i aria-hidden="true">' + (open ? "▴" : "▾") + "</i></button>" + (open ? sheet(g) : "");
     }).join("") : '<div class="ui-row"><span><small>' + (GL.length ? "No one matches." : "No one yet.") + "</small></span></div>";
   }
@@ -504,17 +507,31 @@
       (g.real_name ? '<div class="kv2"><span>Name on their ID</span><b>' + esc(g.real_name) + "</b></div>" : "") +
       (g.email ? '<div class="kv2"><span>Email</span><b>' + esc(g.email) + "</b></div>" : "") +
       (g.phone ? '<div class="kv2"><span>Phone</span><b>' + esc(g.phone) + "</b></div>" : "") +
-      '<div class="kv2"><span>Ticket</span><b>' + esc(g.type || "") + " · " + KLABEL[g.kind] + "</b></div>" +
+      '<div class="kv2"><span>Ticket</span><b>' + esc(g.type || "") + " · " + KLABEL[g.kind] + (g.job ? ", " + esc(g.job) : "") + "</b></div>" +
       '<div class="gacts">' + nightsBtns +
       (g.email ? '<button type="button" class="ui-sm" data-resend="' + esc(g.ticket_id) + '">Resend ticket</button>' : "") +
       (g.phone ? '<a class="ui-sm" href="tel:' + esc(String(g.phone).replace(/[^\d+]/g, "")) + '">Call</a>' : "") +
-      (g.comp && g.kind !== "artist" ? '<button type="button" class="ui-sm danger" data-void="' + esc(g.ticket_id) + '">Take off the list</button>' : "") + "</div>" +
+      (g.comp && g.kind !== "artist" ? '<button type="button" class="ui-sm danger" data-void="' + esc(g.ticket_id) + '">' + (g.kind === "staff" ? "Cancel this ticket" : "Take off the list") + '</button>' : "") + "</div>" +
       (g.kind === "artist" ? '<p class="ui-note">Artist passes are changed on the Artists tab.</p>' : "") +
       '<p class="ui-note">Wrong email or name? Changing those from here comes after January 9. Until then, add them again with the right details and take this one off.</p></div>';
   }
   $("gfilter").addEventListener("click", function (e) { var b = e.target.closest("[data-k]"); if (b) { GF = b.getAttribute("data-k"); drawList(); } });
   $("gsearch").addEventListener("input", drawList);
-  $("gadd").addEventListener("click", function () { var f = $("gf"); f.hidden = !f.hidden; $("gadd").textContent = f.hidden ? "Add to guest list" : "Close"; if (!f.hidden) $("gname").focus(); });
+  // One form, two uses: the guest list, or a staff ticket (a job instead of whose list, phone optional).
+  var GM = null;
+  function addForm(mode) {
+    GM = mode; var st = mode === "staff";
+    $("gf").hidden = !mode;
+    $("gadd").textContent = mode === "guest" ? "Close" : "Add to guest list";
+    $("gstaff").textContent = st ? "Close" : "Add staff";
+    $("gjobBox").hidden = !st; $("glistBox").hidden = st;
+    $("gfnote").textContent = st ? "A free, real ticket for someone working the show, emailed with its QR code. It doesn't use up a ticket you can sell." : "A free, real ticket, emailed with its QR code. It scans at the door like any other.";
+    $("gphoneL").textContent = st ? "Phone (optional)" : "Phone";
+    $("ggo").textContent = st ? "Send staff ticket" : "Send guest ticket";
+    say("gmsg", "");
+  }
+  $("gadd").addEventListener("click", function () { addForm(GM === "guest" ? null : "guest"); if (GM) $("gname").focus(); });
+  $("gstaff").addEventListener("click", function () { addForm(GM === "staff" ? null : "staff"); if (GM) $("gname").focus(); });
   // Same checks as checkout: full name, a real email (with a nudge for common typos), a reachable phone.
   var FIX = { "gmial.com": "gmail.com", "gmal.com": "gmail.com", "gmai.com": "gmail.com", "gamil.com": "gmail.com", "gmail.co": "gmail.com", "gmail.con": "gmail.com", "yaho.com": "yahoo.com", "yahoo.con": "yahoo.com", "hotmial.com": "hotmail.com", "iclod.com": "icloud.com", "icloud.con": "icloud.com", "outlok.com": "outlook.com" };
   function checkEmail() {
@@ -532,14 +549,17 @@
   }
   $("gemail").addEventListener("blur", checkEmail); $("gphone").addEventListener("blur", checkPhone);
   $("gemailh").addEventListener("click", function (e) { var b = e.target.closest("#gfix"); if (b) { $("gemail").value = b.textContent; checkEmail(); } });
+  $("gf").addEventListener("input", function () { say("gmsg", ""); });
   $("gf").addEventListener("submit", function (e) {
     e.preventDefault();
     var name = $("gname").value.trim().replace(/\s+/g, " ");
     if (name.split(" ").length < 2) return say("gmsg", "Enter their full name (first and last).");
     if (!checkEmail()) return say("gmsg", "Enter the email their ticket should go to.");
-    if (!checkPhone()) return say("gmsg", "Enter a phone number we can reach them at.");
+    var st = GM === "staff", job = $("gjob").value;
+    if (!checkPhone() && !(st && !$("gphone").value.trim())) return say("gmsg", st ? "Fix the phone number or leave it blank." : "Enter a phone number we can reach them at.");
+    if (!$("gtype").value) return say("gmsg", "This show has no ticket types yet. Add one on the Sales tab first.");
     say("gmsg", "Sending..."); $("ggo").disabled = true;
-    door("comp", { strict: true, type: $("gtype").value, list: $("glist").value.trim() || null, people: [{ name: name, email: $("gemail").value.trim().toLowerCase(), phone: $("gphone").value }] }).then(function (r) {
+    door("comp", { strict: !st, type: $("gtype").value, list: st ? "Staff" + (job ? ": " + job : "") : $("glist").value.trim() || null, people: [{ name: name, email: $("gemail").value.trim().toLowerCase(), phone: $("gphone").value }] }).then(function (r) {
       $("ggo").disabled = false;
       say("gmsg", r.emailed ? "Sent. " + name + " has a " + $("gtype").options[$("gtype").selectedIndex].getAttribute("data-name") + " ticket in their email (tell them to check spam)." : "Added, but the email didn't go out. Use Resend below.");
       $("gname").value = ""; $("gemail").value = ""; $("gphone").value = ""; guests();
@@ -1117,7 +1137,7 @@
     openShow(g.show, false, g.tab || "sales").then(function () {
       if (g.q && $("gsearch")) { $("gsearch").value = g.q; drawList(); }
       if (g.prefill && $("gf")) {
-        $("gf").hidden = false; $("gadd").textContent = "Close";
+        addForm("guest");
         if (g.prefill.name) $("gname").value = g.prefill.name;
         if (g.prefill.email) $("gemail").value = g.prefill.email;
         if (g.prefill.phone) $("gphone").value = g.prefill.phone;

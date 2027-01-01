@@ -80,16 +80,17 @@
 
         <section class="sv" id="sv-guests" hidden>
           <div class="ui-stat"><b id="gtotal">0</b><span>coming</span></div>
-          <nav class="ui-alt"><button type="button" id="gadd">Add to guest list</button></nav>
+          <nav class="ui-alt"><button type="button" id="gadd">Add to guest list</button><button type="button" id="gstaff">Add staff</button></nav>
           <form class="form" id="gf" novalidate hidden>
-            <p class="ui-note">A free, real ticket, emailed with its QR code. It scans at the door like any other.</p>
+            <p class="ui-note" id="gfnote">A free, real ticket, emailed with its QR code. It scans at the door like any other.</p>
             <label class="ui-fl" for="gtype">Ticket</label><select class="ui-field" id="gtype"></select>
             <label class="ui-fl" for="gname">Full name</label><input class="ui-field" type="text" id="gname" autocomplete="off" placeholder="First and last name" maxlength="80">
             <label class="ui-fl" for="gemail">Email</label><input class="ui-field" type="email" id="gemail" autocomplete="off" inputmode="email" placeholder="Where their ticket goes" maxlength="254">
             <div class="hint" id="gemailh"></div>
-            <label class="ui-fl" for="gphone">Phone</label><input class="ui-field" type="tel" id="gphone" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123" maxlength="20">
+            <label class="ui-fl" id="gphoneL" for="gphone">Phone</label><input class="ui-field" type="tel" id="gphone" autocomplete="off" inputmode="tel" placeholder="(309) 555-0123" maxlength="20">
             <div class="hint" id="gphoneh"></div>
-            <label class="ui-fl" for="glist">Whose list</label><input class="ui-field" type="text" id="glist" placeholder="Dylan, Mook, artist name..." maxlength="40">
+            <div id="glistBox"><label class="ui-fl" for="glist">Whose list</label><input class="ui-field" type="text" id="glist" placeholder="Dylan, Mook, artist name..." maxlength="40"></div>
+            <div id="gjobBox" hidden><label class="ui-fl" for="gjob">Job</label><select class="ui-field" id="gjob"><option>Door</option><option>Security</option><option>Bar</option><option>Sound</option><option>Lights and visuals</option><option>Stage</option><option>Merch</option><option>Photo and video</option><option>Promo team</option><option value="">Something else</option></select></div>
             <button type="submit" class="ui-go" id="ggo">Send guest ticket</button>
             <p class="ui-note" id="gmsg" role="status"></p>
           </form>
