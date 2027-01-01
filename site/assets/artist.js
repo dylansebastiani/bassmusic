@@ -14,6 +14,7 @@
       $("sellcode").textContent = d.code || "";
       var qr = SALES + "?a=qr&k=" + encodeURIComponent(k);
       $("sellqr").src = qr; $("sellqra").href = qr;
+      loadPromo(qr);
     }).catch(function () {});
   }
   function copyText(t, msg) {
@@ -64,6 +65,91 @@
   function fullName(v) { v = v.trim().replace(/\s+/g, " "); return v.split(" ").length >= 2 ? v : null; }
   [["cemail", "cemailh"], ["gemail", "gemailh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkEmail($(p[0]), $(p[1])); }); });
   [["cphone", "cphoneh"], ["gphone", "gphoneh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkPhone($(p[0]), $(p[1])); }); });
+
+  // ---- Promo kit: a story with their name, QR and code, the flyer for their night, and captions ----
+  // Everything comes from the public show page, so nothing secret (venue, set times) can land in a post.
+  var promoDone = false, files = {};
+  var plain = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+  function plays(n, name) {
+    return (n.lineup || []).some(function (x) { return String(x.name || "").split(/\s+(?:b2b|x|&|\+)\s+/i).concat(x.name).some(function (p) { return plain(p) && plain(p) === plain(name); }); });
+  }
+  function getBlob(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error("file"); return r.blob(); }); }
+  function toImg(blob) {
+    return new Promise(function (ok, bad) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = bad; i.src = URL.createObjectURL(blob); });
+  }
+  function loadPromo(qrUrl) {
+    if (promoDone) return; promoDone = true;
+    fetch((C.supabaseUrl || "") + "/functions/v1/tickets?e=underground").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+      if (!p || !p.nights || p.event.name !== S.event.name) return;   // this kit is for this show only
+      var name = S.artist.name, up = p.nights.filter(function (n) { return n.flyer_url; });
+      var mine = up.filter(function (n) { return plays(n, name); });
+      var show = mine.length ? mine : up;
+      if (!show.length) return;
+      captions(name, mine, p.event.city);
+      $("promo").hidden = false;
+      return Promise.all([getBlob(qrUrl).then(toImg), Promise.all(show.map(function (n) { return getBlob(n.flyer_url); }))]).then(function (r) {
+        var qr = r[0];
+        show.forEach(function (n, i) { addFile("flyer-" + n.slug, "toftu-" + n.slug + ".jpg", r[1][i], "Save flyer", n.label + " flyer", 1080, 1350); });
+        return Promise.all(mine.map(function (n) {
+          return toImg(r[1][show.indexOf(n)]).then(function (f) { return story(f, qr, name, n, p.event.city); }).then(function (b) {
+            addFile("story-" + n.slug, "toftu-story-" + n.slug + ".jpg", b, "Save story", name + " story for " + n.label, 1080, 1920, true);
+          });
+        }));
+      });
+    }).catch(function () {});
+  }
+  function addFile(id, fname, blob, label, alt, w, h, first) {
+    files[id] = new File([blob], fname, { type: "image/jpeg" });
+    var d = document.createElement("div"); d.className = "pkitem";
+    d.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" width="' + w + '" height="' + h + '" alt="' + esc(alt) + '"><button type="button" class="btn ' + (first ? "gold" : "ghost") + '" data-pk="' + esc(id) + '">' + label + "</button>";
+    $("pkrow").insertBefore(d, first ? $("pkrow").firstChild : null);
+  }
+  function captions(name, mine, city) {
+    var when = mine.length ? mine.map(function (n) { return n.label; }).join(" + ") : S.event.nights.map(function (n) { return day(n.starts_at); }).join(" + ");
+    var link = sell.link.replace(/^https?:\/\//, "");
+    var c = ["I'm playing T.O.F.T.U. " + when + ". Secret location, " + city + ".\nTickets: " + link,
+      "T.O.F.T.U. " + when + ", " + city + ". Link in bio." + (sell.code ? "\nUse my code " + sell.code + " at checkout so they know I sent you." : "")];
+    $("pkcaps").innerHTML = c.map(function (t, i) { return '<div class="pkcap"><p>' + esc(t) + '</p><button type="button" data-cap="' + i + '">Copy</button></div>'; }).join("");
+    files.caps = c;
+  }
+  // 1080 x 1920. Top 200 and bottom 260 stay clear, where the story apps put their own buttons.
+  function story(flyer, qr, name, n, city) {
+    return Promise.all([document.fonts.load('80px "Bungee"'), document.fonts.load('700 34px "Space Mono"')]).then(function () {
+      var c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
+      var x = c.getContext("2d"), fw = 760, fh = Math.round(fw * flyer.naturalHeight / flyer.naturalWidth);
+      x.fillStyle = "#050505"; x.fillRect(0, 0, 1080, 1920);
+      if (fh > 950) { fw = Math.round(fw * 950 / fh); fh = 950; }
+      x.drawImage(flyer, (1080 - fw) / 2, 200, fw, fh);
+      x.textAlign = "center"; x.fillStyle = "#F2C14E";
+      var size = 104; do { x.font = size + 'px "Bungee"'; size -= 4; } while (x.measureText(name).width > 920 && size > 30);
+      x.fillText(name, 540, 1268);
+      x.fillStyle = "#fff"; x.font = '700 34px "Space Mono"';
+      x.fillText((n.label + " · " + city).toUpperCase(), 540, 1334);
+      x.fillStyle = "#fff"; x.fillRect(160, 1386, 270, 270); x.drawImage(qr, 160, 1386, 270, 270);
+      x.textAlign = "left"; x.fillStyle = "#B5A1C8"; x.font = '700 30px "Space Mono"';
+      x.fillText("SCAN FOR TICKETS", 474, sell.code ? 1456 : 1534);
+      if (sell.code) {
+        x.fillText("OR USE MY CODE", 474, 1526); x.fillStyle = "#F2C14E";
+        size = 62; do { x.font = size + 'px "Bungee"'; size -= 2; } while (x.measureText(sell.code).width > 450 && size > 20);
+        x.fillText(sell.code, 474, 1604);
+      }
+      return new Promise(function (ok, bad) { c.toBlob(function (b) { b ? ok(b) : bad(new Error("story")); }, "image/jpeg", .92); });
+    });
+  }
+  $("promo").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pk]"), cp = e.target.closest("[data-cap]");
+    if (b) {
+      var f = files[b.getAttribute("data-pk")];
+      // Phones get the share sheet (Save Image, Instagram). Computers get a download.
+      if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function () {}); return; }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    }
+    if (cp) {
+      var t = files.caps[+cp.getAttribute("data-cap")], done = function () { cp.textContent = "Copied"; setTimeout(function () { cp.textContent = "Copy"; }, 2000); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { window.prompt("Copy this:", t); });
+      else window.prompt("Copy this:", t);
+    }
+  });
 
   // ---- draw ----
   function draw(d) {
