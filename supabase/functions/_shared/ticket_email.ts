@@ -56,7 +56,7 @@ u + .body .gs{background:#000;mix-blend-mode:screen;display:block}
 u + .body .gd{background:#000;mix-blend-mode:difference;display:block}
 u + .body .gsi{background:#000;mix-blend-mode:screen;display:inline-block}
 u + .body .gdi{background:#000;mix-blend-mode:difference;display:inline-block}</style>`;
-const LIGHT_BG = /bgcolor="#(FF5A1F|FFFFFF|8A2BE2|AA6EFF|F2C14E)"/i;
+const LIGHT_BG = /bgcolor="#(FF5A1F|FFFFFF|8A2BE2|AA6EFF|F2C14E|B6FF00)"/i;
 export function gmailSafe(html: string) {
   html = html.replace("</head>", GMAIL_CSS + "</head>").replace(/<body /, '<body class="body" ');
   // backgrounds: add the same color as an image so Gmail keeps it

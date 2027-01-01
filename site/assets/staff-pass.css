@@ -1,0 +1,22 @@
+/* Staff passes only (body.staffpass, set by ticket.js and pass.js). No other ticket uses any of this. */
+.staffpass #kind{display:none}
+.staffpass #card{background:#151515;border:2px solid #B6FF00;padding:0;box-shadow:none;clip-path:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px)}
+.staffpass #card::before,.staffpass #card::after{display:none}
+.staffpass .spband{background:#B6FF00;color:#000;text-align:center;padding:16px 16px 14px}
+.staffpass .spband b{display:block;font:400 clamp(84px,27vw,124px)/.95 "Anton","Arial Narrow",Impact,sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.staffpass .spband span{display:block;margin-top:6px;font:700 22px/1.2 "Archivo",system-ui,sans-serif}
+.staffpass .spstripe{height:16px;background:repeating-linear-gradient(135deg,#000 0 12px,#B6FF00 12px 24px)}
+.staffpass #card .hd{text-align:center;padding:20px 16px;border:0}
+.staffpass #card .hd{display:flex;flex-direction:column-reverse;gap:4px}
+.staffpass #tname{font:600 28px/1.15 "Archivo",system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#F4F1EE}
+.staffpass #card h2{font:400 16px/1.4 "Archivo",system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#9A9490;text-shadow:none;margin:0}
+.staffpass #card .qrbox{width:max-content;max-width:calc(100% - 32px);margin:0 auto;box-shadow:none}
+.staffpass #tcode{color:#B6FF00;text-align:center}
+.staffpass #rows .row{padding:12px 20px;margin:0;border-color:#2A2627}
+.staffpass #rows .used{color:#B6FF00}
+.staffpass #pdf{background:#B6FF00;color:#000}
+/* pass.html */
+.staffpass .card .name{padding:20px 16px 0}
+.staffpass .card h2{padding:4px 16px 16px}
+.staffpass .card .code{padding:16px 0}
+.staffpass .card .row b{color:#F4F1EE}

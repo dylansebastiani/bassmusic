@@ -95,9 +95,11 @@
 
   // ---------- the result screen: full-color, big, can't be misread across a dark doorway ----------
   var hideT = null;
+  // " · STAFF · Bar" for a staff pass, "" for everyone else.
+  function staffOf(r) { var m = r.comp && /^staff(?::\s*(.+))?$/i.exec(r.list || ""); return m ? " · STAFF" + (m[1] ? " · " + m[1] : "") : ""; }
   function show(r) {
     var cls = "bad", h = "No", p = "", s = "";
-    if (r.result === "ok") { cls = "ok"; h = "In"; p = r.name || ""; s = (r.type || "") + (r.comp ? " · guest list" + (r.list ? " (" + r.list + ")" : "") : ""); }
+    if (r.result === "ok") { cls = "ok"; h = "In"; p = r.name || ""; s = (r.type || "") + (staffOf(r) || (r.comp ? " · guest list" + (r.list ? " (" + r.list + ")" : "") : "")); }
     else if (r.result === "used") { cls = "warn"; h = "Used"; p = r.name || ""; s = "Already scanned" + (r.scanned_at ? " at " + new Date(r.scanned_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ""); }
     else if (r.result === "wrong_night") { h = "Wrong night"; p = r.name || ""; s = "Good for " + (r.good_for || "another night"); }
     else if (r.result === "void") { h = "Void"; p = r.name || ""; s = "Refunded or removed"; }
@@ -167,7 +169,7 @@
   $("fq").addEventListener("input", function () { clearTimeout(ft); ft = setTimeout(find, 250); });
   function person(r, actions) {
     return '<div class="person' + (r.in_at ? " in" : "") + '"><b>' + esc(r.name || "(no name)") + "</b>" +
-      "<small>" + esc(r.type || "") + " · " + esc(r.code) + (r.comp ? ' · <span class="tag">guest list' + (r.list ? ": " + esc(r.list) : "") + "</span>" : "") +
+      "<small>" + esc(r.type || "") + " · " + esc(r.code) + (staffOf(r) ? '<span class="tag">' + esc(staffOf(r)) + "</span>" : r.comp ? ' · <span class="tag">guest list' + (r.list ? ": " + esc(r.list) : "") + "</span>" : "") +
       (r.in_at ? " · in " + new Date(r.in_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "") + (r.status === "void" ? " · VOID" : "") + "</small>" + actions + "</div>";
   }
   // Find tab: the whole list for the night (A to Z), each row clearly IN or NOT SCANNED.

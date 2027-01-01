@@ -18,6 +18,10 @@
     var h1 = document.querySelector("h1");
     if (h1) { h1.className = "show-name"; h1.textContent = ev.name; }
     $("kind").textContent = k.artist ? "Artist pass" : k.comp ? "Guest list" : "Ticket";
+    if (k.staff != null) {   // staff passes only: the green STAFF slab
+      document.body.classList.add("staffpass"); $("kind").textContent = "Staff pass";
+      $("card").insertAdjacentHTML("afterbegin", '<div class="spband"><b>Staff</b><span>' + esc(k.staff || "Crew") + '</span></div><div class="spstripe" aria-hidden="true"></div>');
+    }
     $("ewhere").innerHTML = (ev.address ? esc(ev.venue || "") + (ev.venue ? "<br>" : "") + '<a href="https://maps.google.com/?q=' + encodeURIComponent(ev.address) + '" target="_blank" rel="noopener">' + esc(ev.address) + "</a>" : esc([ev.venue, ev.city].filter(Boolean).join(" · "))) + (ev.age ? "<br>" + esc(ev.age) + " · bring ID" : "");
     $("ttype").textContent = k.type || "Ticket";
     $("tname").textContent = k.name || "";
@@ -44,6 +48,10 @@
     document.title = (k.type || "Ticket") + " · " + ev.name;
     $("kind").textContent = k.artist ? "Artist pass · All access" : k.comp ? "Guest list" : "Ticket";
     if (k.artist) { document.body.classList.add("artistpass"); $("card").classList.add("ta"); var wm = document.querySelector(".brand .wm"); if (wm) wm.src = "assets/toftu/wordmark-gold.webp"; }
+    if (k.staff != null) {   // staff passes only: the green STAFF slab
+      document.body.classList.add("staffpass"); $("kind").textContent = "Staff pass";
+      $("card").insertAdjacentHTML("afterbegin", '<div class="spband"><b>Staff</b><span>' + esc(k.staff || "Crew") + '</span></div><div class="spstripe" aria-hidden="true"></div>');
+    }
     $("ename").textContent = ev.name;
     $("ewhere").innerHTML = (ev.address ? '<span class="loclabel">The secret location</span><b>' + esc(ev.venue || "") + '</b><br><a href="https://maps.google.com/?q=' + encodeURIComponent(ev.address) + '" target="_blank" rel="noopener">' + esc(ev.address) + "</a>" + (ev.secret_until ? '<br><span class="loclabel">Secret until ' + esc(ev.secret_until) + ". Don't share it.</span>" : "") : esc(ev.venue || "") + (ev.reveal ? '<br><span class="loclabel">Location drops ' + esc(ev.reveal) + "</span>" : "")) +
       (ev.age ? '<br><span class="agepill">' + esc(ev.age) + " · bring ID</span>" : "");
@@ -62,7 +70,7 @@
     // Night colors: look up where this ticket's nights sit in the show (first night orange, second violet).
     fetch(FN + "?e=" + encodeURIComponent(ev.slug)).then(function (r) { return r.json(); }).then(function (pub) {
       var idx = d.nights.map(function (n) { return (pub.nights || []).findIndex(function (x) { return x.label === n.label; }); }).filter(function (i) { return i >= 0; });
-      if (!idx.length || k.artist) return;   // the artist pass stays all gold
+      if (!idx.length || k.artist || k.staff != null) return;   // the artist pass stays all gold
       var card = $("card"), pass = idx.length > 1;
       card.classList.add(pass ? "tp" : idx[0] % 2 ? "t2" : "t1");
       $("ttype").insertAdjacentHTML("afterbegin", idx.map(function (i) { return '<img class="teye" src="assets/toftu/eye-' + (i % 2 ? "sat" : "fri") + '.webp" alt="">'; }).join(""));
