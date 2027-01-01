@@ -286,3 +286,8 @@ html:has(.toftu){background:#050505}
 .friendpage .buy label{color:var(--lav)}
 .friendpage .fineprint a{color:inherit}
 .friendpage>.msg,.tix>#msg{text-align:center}
+/* One tap to pick a ticket. Same height as the minus and plus it turns into, so nothing jumps. */
+.type .add{grid-column:1/-1;width:100%;max-width:320px;height:44px;margin-top:4px;border:0;background:#fff;color:#050505;font:600 16px/1 var(--body,inherit);letter-spacing:.02em;cursor:pointer;touch-action:manipulation}
+.toftu .type .add{font-family:"Bungee",var(--disp);font-weight:400;font-size:17px;justify-self:center}
+.toftu .type.t1 .add{background:var(--n1)} .toftu .type.t2 .add{background:#b57cff}
+.type .add:disabled{opacity:.3;cursor:default}
