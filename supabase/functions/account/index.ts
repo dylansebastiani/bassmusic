@@ -16,6 +16,7 @@
 //                                   artists (pass status + sell links), playlist (x-admin-token)
 //   GET  ?a=qr&e=<slug>             a QR code of the show's public link (public: it's the same link anyone can see)
 //   POST {a:"profile", ...}         save your one artist profile; copied onto every show you're booked on (preview only for now)
+import { staffJob } from "../_shared/staff.mjs";
 import { ipFromHeaders } from "../_shared/client_ip.mjs";
 import { CONFIG } from "../_shared/config.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -285,8 +286,8 @@ async function home(m: { id: string; email: string; first_name: string | null; l
     const ev = evMap[t.event_id]; if (!ev) continue;
     const page = legacyCo.has(ev.company_id) ? "ticket" : "pass";
     const o = (orders || []).find((x) => x.id === t.order_id);
-    const kind = o?.artist_invite_id && (!o.comp_list || o.comp_list === "Artist") ? "artist" : o?.status === "comp" ? "guest" : "ticket";
-    (ticketsByEvent[t.event_id] ||= []).push({ type: kind === "artist" ? "Artist pass" : (tyMap[t.type_id] || "Ticket") + (kind === "guest" ? " · guest list" : ""), kind, code: t.code, url: `${SITE}/${page}.html?t=${t.token}` });
+    const kind = o?.artist_invite_id && (!o.comp_list || o.comp_list === "Artist") ? "artist" : o?.status === "comp" ? "guest" : "ticket", staff = staffJob(o) !== null;
+    (ticketsByEvent[t.event_id] ||= []).push({ type: kind === "artist" ? "Artist pass" : (tyMap[t.type_id] || "Ticket") + (staff ? " · staff" : kind === "guest" ? " · guest list" : ""), kind, code: t.code, url: `${SITE}/${page}.html?t=${t.token}` });
   }
   // Read-only: which of their tickets were scanned in at the door, so a past show can say "You were there".
   const tixIds = (tix || []).map((t: any) => t.id), wentIds = new Set<string>();

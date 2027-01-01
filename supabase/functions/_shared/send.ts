@@ -5,6 +5,10 @@ import { brevo as provider } from "./email/brevo.ts";   // <- swap provider here
 import { renderTicketEmail, renderLocationEmail } from "./ticket_email.ts";
 import { claimedTickets, friendTicketsOn } from "./friend.ts";
 import { renderTicketPdf, type PdfTicket } from "./ticket_pdf.ts";
+import { addressHeld } from "../checkout/reveal.mjs";
+import { staffJob } from "./staff.mjs";
+import { renderStaffEmail } from "./staff_email.ts";
+import { renderStaffPdf } from "./staff_pdf.ts";
 
 export const FN_URL = (Deno.env.get("SUPABASE_URL") || "https://hxfuelulxsituzcgsvhg.supabase.co") + "/functions/v1";
 export const TICKET_PAGE = (token: string) => `${SITE_URL}/ticket.html?t=${token}`;
@@ -41,10 +45,43 @@ export function b64(bytes: Uint8Array) {
   return btoa(s);
 }
 
+// ---- staff passes: their own email and PDF, for any show. Nothing else goes through here. ----
+type StaffOrder = { id: string; event_id: string; status: string; comp_list: string | null; artist_invite_id: string | null; email: string; name: string | null };
+async function staffPass(o: Pick<StaffOrder, "id" | "event_id" | "status" | "comp_list" | "artist_invite_id">) {
+  const [{ data: ev }, { data: t }, { data: types }, { data: nights }] = await Promise.all([
+    db.from("events").select("slug,name,venue,address,age,location_secret,address_reveal_at").eq("id", o.event_id).single(),
+    db.from("tickets").select("code,token,type_id,holder_name").eq("order_id", o.id).eq("status", "valid").limit(1).maybeSingle(),
+    db.from("ticket_types").select("id,name,night_ids").eq("event_id", o.event_id),
+    db.from("ticket_nights").select("id,label,starts_at,ends_at").eq("event_id", o.event_id).order("sort"),
+  ]);
+  if (!ev || !t) return null;
+  const ty = types?.find((x) => x.id === t.type_id);
+  // Same rule as the checkout's ticket page: a secret address stays off until its reveal time, even if it's filled in.
+  const held = addressHeld(ev), until = held ? revealLabel(ev.address_reveal_at) : null;
+  return { job: staffJob(o) || "", name: t.holder_name, eventName: ev.name, toftu: ev.slug === "underground", typeName: ty?.name || "Ticket",
+    nights: (nights || []).filter((n) => (ty?.night_ids || []).includes(n.id)).map((n) => ({ label: n.label, doors: doorsText(n.starts_at, n.ends_at) })),
+    venue: held && ev.slug !== "underground" ? null : ev.venue, address: held ? null : ev.address, revealText: until, age: ev.age,
+    code: t.code, token: t.token, ticketUrl: TICKET_PAGE(t.token), siteUrl: SITE_URL };
+}
+async function sendStaffPass(o: StaffOrder) {
+  const s = await staffPass(o);
+  if (!s) return false;
+  const r = renderStaffEmail({ ...s, qrUrl: QR_URL(s.token), contactEmail: CONFIG.contactEmail, mailingAddress: CONFIG.mailingAddress });
+  let attachments: { name: string; content: string }[] | undefined;
+  try { attachments = [{ name: `staff-pass-${s.code}.pdf`, content: b64(await renderStaffPdf(s)) }]; }
+  catch (e) { console.error("staff pdf failed", o.id, (e as Error).message); }
+  const res = await provider.send({ to: { email: o.email, name: o.name }, subject: r.subject, html: r.html, text: r.text, tags: ["tickets"], attachments,
+    fromName: s.toftu ? Deno.env.get("TICKETS_FROM_NAME") || "T.O.F.T.U. Tickets" : s.eventName });
+  if (res.ok) await db.from("ticket_orders").update({ emailed_at: new Date().toISOString() }).eq("id", o.id);
+  else console.error("staff email failed", o.id, res.error);
+  return res.ok;
+}
+
 // PDF tickets for any set of tickets from one order (the email attaches all of them; the ticket page asks for one).
 export async function ticketsPdf(orderId: string, onlyToken?: string) {
-  const { data: o } = await db.from("ticket_orders").select("id,event_id,status").eq("id", orderId).maybeSingle();
+  const { data: o } = await db.from("ticket_orders").select("id,event_id,status,comp_list,artist_invite_id").eq("id", orderId).maybeSingle();
   if (!o) return null;
+  if (staffJob(o) !== null) { const s = await staffPass(o); return s && (!onlyToken || s.token === onlyToken) ? await renderStaffPdf(s) : null; }
   const [{ data: ev }, { data: tix }, { data: types }, { data: nights }, gone] = await Promise.all([
     db.from("events").select("name,venue,address,age,location_secret,address_reveal_at,address_full,venue_full").eq("id", o.event_id).single(),
     db.from("tickets").select("id,code,token,type_id,holder_name,tier,is_comp").eq("order_id", o.id).eq("status", "valid").order("created_at"),
@@ -70,8 +107,9 @@ export async function ticketsPdf(orderId: string, onlyToken?: string) {
 }
 
 export async function sendTickets(orderId: string) {
-  const { data: o } = await db.from("ticket_orders").select("id,event_id,email,name,status,subtotal_cents,discount_cents,fee_cents,total_cents,emailed_at,artist_invite_id").eq("id", orderId).maybeSingle();
+  const { data: o } = await db.from("ticket_orders").select("id,event_id,email,name,status,subtotal_cents,discount_cents,fee_cents,total_cents,emailed_at,artist_invite_id,comp_list").eq("id", orderId).maybeSingle();
   if (!o || !o.email || o.emailed_at) return false;
+  if (staffJob(o) !== null) return await sendStaffPass(o as StaffOrder);
   // An artist's own pass carries the link to their private guest-list page.
   // It greets them by their artist name, not their legal name.
   let artistUrl: string | null = null, greet = o.name;

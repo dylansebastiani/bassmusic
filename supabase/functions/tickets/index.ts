@@ -1,3 +1,4 @@
+import { staffJob } from "../_shared/staff.mjs";
 import QRCode from "npm:qrcode@1.5.4";
 import { db, setting } from "../_shared/db.ts";
 import { json, err, preflight, EMAIL_RE, clean, ipHash } from "../_shared/util.ts";
@@ -50,7 +51,7 @@ Deno.serve(async (req) => {
   if (req.method === "GET" && a === "ticket") {
     const t = u.searchParams.get("t") || "";
     if (!TOKEN.test(t)) return err("Not found", 404);
-    const { data: tk } = await db.from("tickets").select("id,code,token,holder_name,tier,status,is_comp,event_id,type_id").eq("token", t).maybeSingle();
+    const { data: tk } = await db.from("tickets").select("id,code,token,holder_name,tier,status,is_comp,event_id,type_id,order_id").eq("token", t).maybeSingle();
     if (!tk) return err("Not found", 404);
     const [{ data: ev }, { data: ty }, { data: scans }] = await Promise.all([
       db.from("events").select("slug,name,venue,address,age,location_secret,address_reveal_at,address_full,venue_full").eq("id", tk.event_id).single(),
@@ -60,8 +61,10 @@ Deno.serve(async (req) => {
     // An artist pass shows the address now, marked secret until the reveal; every other ticket waits.
     const loc = ev ? (ty?.slug === "artist" ? artistLocation(ev) : { address: ev.address, venue: ev.venue, revealText: !ev.address && ev.location_secret ? revealLabel(ev.address_reveal_at) : null, secretUntil: null }) : null;
     const { data: nights } = await db.from("ticket_nights").select("id,label,starts_at,ends_at").in("id", ty?.night_ids || []).order("sort");
+    // Free tickets only: a staff pass carries the job ("" when none was picked). Nothing extra runs for a paid ticket.
+    const staff = tk.is_comp ? staffJob((await db.from("ticket_orders").select("status,comp_list,artist_invite_id").eq("id", tk.order_id).maybeSingle()).data) : null;
     return json({
-      ticket: { code: tk.code, token: tk.token, name: tk.holder_name, type: ty?.name, tier: tk.tier, status: tk.status, comp: tk.is_comp, artist: ty?.slug === "artist" },
+      ticket: { code: tk.code, token: tk.token, name: tk.holder_name, type: ty?.name, tier: tk.tier, status: tk.status, comp: tk.is_comp, artist: ty?.slug === "artist", ...(staff !== null ? { staff } : {}) },
       event: ev && loc ? { slug: ev.slug, name: ev.name, venue: loc.venue, address: loc.address, age: ev.age,
         reveal: loc.revealText, secret_until: loc.secretUntil } : null,
       nights: (nights || []).map((n) => ({ label: n.label, starts_at: n.starts_at, ends_at: n.ends_at, used_at: scans?.find((s) => s.night_id === n.id)?.scanned_at || null })),

@@ -416,7 +416,7 @@
     return '<div class="prow" data-find="' + esc(((p.stage || "") + " " + p.name + " " + p.email + " " + p.phone + " " + (p.list || "")).toLowerCase()) + '">' +
       '<span class="pin' + (p.checked_in ? " in" : "") + '" title="' + (p.checked_in ? "Checked in" : "Not checked in") + '"></span>' +
       '<span class="pinfo"><b>' + esc(p.stage || p.name || "No name") + "</b>" + (p.stage && p.name && p.stage !== p.name ? '<span class="preal">' + esc(p.name) + (p.checked_in ? ", checked in" : "") + "</span>" : "") +
-      (tag && p.list ? '<i class="ptag">' + esc(/^Guest of /.test(p.list) ? p.list : p.list + "'s list") + "</i>" : "") +
+      (tag && p.list ? '<i class="ptag">' + esc(/^(Guest of |Staff(:|$))/.test(p.list) ? p.list : p.list + "'s list") + "</i>" : "") +
       (p.stage ? "" : "<span>" + esc(p.what) + (p.checked_in ? ", checked in" : "") + "</span>") +
       '<span class="pcontact">' + [p.phone ? '<a href="tel:' + esc(p.phone) + '">' + esc(phoneFmt(p.phone)) + "</a>" : "", p.email ? '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + "</a>" : ""].filter(Boolean).join(" ") + "</span></span>" +
       (p.order_id && hubData && hubData.can_add_guests ? '<button type="button" class="prm" data-rm="' + esc(p.order_id) + '" data-rmname="' + esc(p.name) + '">Remove</button>' : "") + "</div>";
@@ -536,7 +536,7 @@
     var out = [];
     var add = function (list, kind) {
       list.forEach(function (p) {
-        var label = kind === "Artist" ? "Artist" : kind === "Guest" ? (/^Guest of /.test(p.list || "") ? p.list : (p.list ? p.list + "'s list" : "Guest list")) : p.what || "Ticket";
+        var label = kind === "Artist" ? "Artist" : kind === "Guest" ? (/^(Guest of |Staff(:|$))/.test(p.list || "") ? p.list : (p.list ? p.list + "'s list" : "Guest list")) : p.what || "Ticket";
         (p.nights && p.nights.length ? p.nights : r.nights).forEach(function (n) {
           out.push({ night: n, name: p.name || "", stage: p.stage || "", kind: kind, label: label, phone: p.phone || "", email: p.email || "", count: p.tickets || 1, in: p.checked_in || 0 });
         });
