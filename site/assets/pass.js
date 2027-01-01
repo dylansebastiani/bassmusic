@@ -15,6 +15,11 @@
       : ev.address_later ? "The address will be emailed to you before the show." : esc([ev.venue, ev.city].filter(Boolean).join(" · "));
     $("ewhere").innerHTML = place + (ev.age ? "<br>" + esc(ev.age) + " · bring ID" : "");
     $("kind").textContent = k.artist ? "Artist pass" : k.comp ? "Guest list" : "Ticket";
+    if (k.staff != null) {   // staff passes only: the green STAFF slab
+      document.body.classList.add("staffpass"); $("kind").textContent = "Staff pass";
+      $("card").insertAdjacentHTML("afterbegin", '<div class="spband"><b>Staff</b><span>' + esc(k.staff || "Crew") + '</span></div><div class="spstripe" aria-hidden="true"></div>');
+      $("card").insertBefore($("tname"), $("ttype"));
+    }
     $("ttype").textContent = k.type || "Ticket";
     $("tname").textContent = k.name || "";
     $("qr").src = FN + "?a=qr&t=" + t;
