@@ -116,7 +116,7 @@
     $("types").innerHTML = data.types.map(function (t) {
       var n = cart[t.slug] || 0, tier = t.tier, max = Math.min(t.left, data.event.max_per_order);
       var line = !open ? "On sale soon" : t.sold_out ? "Sold out" :
-        (t.tier_count > 1 ? esc(tier.name) + " · " + tier.left + " left at this price" + (t.next_tier ? " <s>then " + usd(allIn(t.next_tier.price_cents)) + "</s>" : "") : t.left + " left");
+        (t.tier_count > 1 ? tier.left + " left at this price" : t.left + " left");
       // The 2-Day Pass doesn't show how many are left. Limits still apply, and Sold out still shows.
       if (open && !t.sold_out && t.night_ids.length > 1) line = "";
       var low = open && tier && tier.left <= 10;
