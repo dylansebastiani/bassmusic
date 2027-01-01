@@ -111,11 +111,8 @@ label .opt{text-transform:none;letter-spacing:0;color:var(--lav);font-weight:400
 .fr-cancel{background:none;border:0;color:#a99fb8;font-family:var(--mono);font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:12px;cursor:pointer}
 .amembers{margin:4px 0 0;font-size:14px;opacity:.75}
 
-/* Promo kit: their own story and post, the flyer for their night, captions to copy */
-.pkrow{display:flex;gap:12px;align-items:flex-end;overflow-x:auto;margin:4px 0 16px;padding-bottom:4px}
+/* Promo kit: their own story and post, the flyer for their night */
+.pkrow{display:flex;gap:12px;align-items:flex-end;overflow-x:auto;margin:4px 0 0;padding-bottom:4px}
 .pkitem{flex:0 0 auto;width:44%}
 .pkitem img{display:block;width:100%;height:auto;border:1px solid var(--uv)}
 .pkitem .btn{width:100%;margin-top:8px;font-size:15px;padding:12px 6px 10px}
-.pkcap{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border:1px solid var(--uv);padding:12px;margin-top:8px}
-.pkcap p{margin:0;color:#fff;font-size:15px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere;min-width:0}
-.pkcap button{flex:none;background:none;border:1px solid var(--gold);color:var(--gold);font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;padding:10px 12px;cursor:pointer}

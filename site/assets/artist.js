@@ -66,11 +66,10 @@
   [["cemail", "cemailh"], ["gemail", "gemailh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkEmail($(p[0]), $(p[1])); }); });
   [["cphone", "cphoneh"], ["gphone", "gphoneh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkPhone($(p[0]), $(p[1])); }); });
 
-  // ---- Promo kit: this act's own T.O.F.T.U. story and post, the flyer for their night, and captions ----
+  // ---- Promo kit: this act's own T.O.F.T.U. story and post and the flyer for their night ----
   // The art lives in assets/promo/<act>-story.jpg and -post.jpg. To change an act's art, replace those two files.
   var ART = { treegaud: "treegaud-b2b-waylo", waylo: "treegaud-b2b-waylo", badguymoolah: "badguy-moolah", zipz: "zipz", dewey: "dewey", b3rmuda: "b3rmuda", ekim: "ekim", geez: "geez",
     patches: "patches", cachestack: "cache-stack", kihansii: "kihansii", synthsirena: "synth-sirena", subplay: "subplay", drlee: "dr-lee", wookonamics: "wookonamics" };
-  var CREDIT = { ekim: "Photo: Frame Focus Creative" };
   var promoDone = false, files = {};
   var plain = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
   function plays(n, name) {
@@ -86,7 +85,6 @@
       var flyers = mine.length ? up.filter(function (n) { return mine.indexOf(n) >= 0; }) : up, art = mine.length ? ART[plain(name)] : null, list = [];
       if (art) list.push(["story", "assets/promo/" + art + "-story.jpg", "Save story", name + " story", 1920], ["post", "assets/promo/" + art + "-post.jpg", "Save post", name + " post", 1350]);
       flyers.forEach(function (n) { list.push(["flyer-" + n.slug, n.flyer_url, "Save flyer", n.label + " flyer", 1350]); });
-      captions(name, mine, p.event.city);
       $("promo").hidden = false;
       // One missing picture never takes the others down with it.
       return Promise.all(list.map(function (x) { return getBlob(x[1]).catch(function () { return null; }); })).then(function (bs) {
@@ -100,27 +98,13 @@
     d.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" width="1080" height="' + x[4] + '" alt="' + esc(x[3]) + '"><button type="button" class="btn ' + (gold ? "gold" : "ghost") + '" data-pk="' + esc(x[0]) + '">' + x[2] + "</button>";
     $("pkrow").appendChild(d);
   }
-  function captions(name, mine, city) {
-    var when = mine.length ? mine.map(function (n) { return n.label; }).join(" + ") : S.event.nights.map(function (n) { return day(n.starts_at); }).join(" + ");
-    var link = sell.link.replace(/^https?:\/\//, "");
-    var c = ["I'm playing T.O.F.T.U. " + when + ". Secret location, " + city + ".\nTickets: " + link,
-      "T.O.F.T.U. " + when + ", " + city + ". Link in bio." + (sell.code ? "\nUse my code " + sell.code + " at checkout so they know I sent you." : "")];
-    var cr = CREDIT[plain(name)]; if (cr) c = c.map(function (t) { return t + "\n" + cr; });
-    $("pkcaps").innerHTML = c.map(function (t, i) { return '<div class="pkcap"><p>' + esc(t) + '</p><button type="button" data-cap="' + i + '">Copy</button></div>'; }).join("");
-    files.caps = c;
-  }
   $("promo").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-pk]"), cp = e.target.closest("[data-cap]");
+    var b = e.target.closest("[data-pk]");
     if (b) {
       var f = files[b.getAttribute("data-pk")];
       // Phones get the share sheet (Save Image, Instagram). Computers get a download.
       if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function () {}); return; }
       var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
-    }
-    if (cp) {
-      var t = files.caps[+cp.getAttribute("data-cap")], done = function () { cp.textContent = "Copied"; setTimeout(function () { cp.textContent = "Copy"; }, 2000); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { window.prompt("Copy this:", t); });
-      else window.prompt("Copy this:", t);
     }
   });
 
