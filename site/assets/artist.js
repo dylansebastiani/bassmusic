@@ -66,10 +66,7 @@
   [["cemail", "cemailh"], ["gemail", "gemailh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkEmail($(p[0]), $(p[1])); }); });
   [["cphone", "cphoneh"], ["gphone", "gphoneh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkPhone($(p[0]), $(p[1])); }); });
 
-  // ---- Promo kit: this act's own T.O.F.T.U. story and post and the flyer for their night ----
-  // The art lives in assets/promo/<act>-story.jpg and -post.jpg. To change an act's art, replace those two files.
-  var ART = { treegaud: "treegaud-b2b-waylo", waylo: "treegaud-b2b-waylo", badguymoolah: "badguy-moolah", zipz: "zipz", dewey: "dewey", b3rmuda: "b3rmuda", ekim: "ekim", geez: "geez",
-    patches: "patches", cachestack: "cache-stack", kihansii: "kihansii", synthsirena: "synth-sirena", subplay: "subplay", drlee: "dr-lee", wookonamics: "wookonamics" };
+  // ---- Promo kit: both nights' flyers, straight from the public show page, their own night first ----
   var promoDone = false, files = {};
   var plain = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
   function plays(n, name) {
@@ -81,22 +78,20 @@
     fetch((C.supabaseUrl || "") + "/functions/v1/tickets?e=underground").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
       if (!p || !p.nights || p.event.name !== S.event.name) return;   // this kit is for this show only
       var name = S.artist.name, up = p.nights.filter(function (n) { return n.flyer_url; });
-      var mine = p.nights.filter(function (n) { return plays(n, name); });
-      var flyers = mine.length ? up.filter(function (n) { return mine.indexOf(n) >= 0; }) : up, art = mine.length ? ART[plain(name)] : null, list = [];
-      if (art) list.push(["story", "assets/promo/" + art + "-story.jpg", "Save story", name + " story", 1920], ["post", "assets/promo/" + art + "-post.jpg", "Save post", name + " post", 1350]);
-      flyers.forEach(function (n) { list.push(["flyer-" + n.slug, n.flyer_url, "Save flyer", n.label + " flyer", 1350]); });
-      $("promo").hidden = false;
+      var mine = up.filter(function (n) { return plays(n, name); });
+      var list = mine.concat(up.filter(function (n) { return mine.indexOf(n) < 0; })).map(function (n) { return ["flyer-" + n.slug, n.flyer_url, "Save " + n.label.split(" ")[0], n.label + " flyer", 1350]; });
+      if (!list.length) return;
       // One missing picture never takes the others down with it.
       return Promise.all(list.map(function (x) { return getBlob(x[1]).catch(function () { return null; }); })).then(function (bs) {
-        bs.forEach(function (b, i) { if (b) addFile(list[i], b, i === 0 && !!art); });
+        bs.forEach(function (b, i) { if (b) addFile(list[i], b, i === 0); });
       });
     }).catch(function () {});
   }
   function addFile(x, blob, gold) {
-    files[x[0]] = new File([blob], "toftu-" + plain(S.artist.name) + "-" + x[0] + ".jpg", { type: "image/jpeg" });
+    files[x[0]] = new File([blob], "toftu-" + x[0] + ".jpg", { type: "image/jpeg" });
     var d = document.createElement("div"); d.className = "pkitem";
     d.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" width="1080" height="' + x[4] + '" alt="' + esc(x[3]) + '"><button type="button" class="btn ' + (gold ? "gold" : "ghost") + '" data-pk="' + esc(x[0]) + '">' + x[2] + "</button>";
-    $("pkrow").appendChild(d);
+    $("pkrow").appendChild(d); $("promo").hidden = false;
   }
   $("promo").addEventListener("click", function (e) {
     var b = e.target.closest("[data-pk]");
