@@ -26,7 +26,7 @@ async function schemasFor(rows: Record<string, any>[]): Promise<Map<string, obje
   if (!companyIds.length) return out;
   const [{ data: cos }, { data: nights }, { data: types }] = await Promise.all([
     db.from("companies").select("id,name,legacy_stripe,platform_fee_cents").in("id", companyIds),
-    db.from("ticket_nights").select("event_id,starts_at,ends_at,sort").in("event_id", ids).order("sort"),
+    db.from("ticket_nights").select("event_id,starts_at,ends_at,lineup,sort").in("event_id", ids).order("sort"),
     db.from("ticket_types").select("id,event_id,slug,name,tiers,on_sale,sort").in("event_id", ids).order("sort"),
   ]);
   const companies = new Map((cos || []).map((c) => [c.id, c]));
@@ -60,7 +60,7 @@ async function schemasFor(rows: Record<string, any>[]): Promise<Map<string, obje
       shareUrl: ev.share_url, posterUrl: ev.poster_url, heroUrl: hero,
       nights: (nights || []).filter((n) => n.event_id === ev.id),
       offers: offerInputs((types || []).filter((t) => t.event_id === ev.id), taken),
-      feePerTicket: await feeFor(co), pageUrl: SITE, organizerName: co.name,
+      feePerTicket: await feeFor(co), pageUrl: SITE, organizerName: co.name, onSaleAt: ev.page_published_at,
     });
     if (schema) out.set(ev.id, schema);
   }
