@@ -126,7 +126,9 @@
         "<div><h4>" + eyes(idx) + esc(t.name) + "</h4>" + (t.blurb ? '<div class="b">' + esc(t.blurb) + "</div>" : "") + "</div>" +
         '<div class="price">' + (tier ? usd(allIn(tier.price_cents)) + '<small>fees incl.</small>' : "") + "</div>" +
         (line ? '<div class="tier' + (low ? " low" : "") + '">' + line + "</div>" : "") +
-        (open && !t.sold_out ? '<div class="qty"><button type="button" data-s="' + t.slug + '" data-d="-1" aria-label="One less"' + (n ? "" : " disabled") + '>&minus;</button><b>' + n +
+        // Nothing picked yet: one big Add button. After that, the minus and plus.
+        (open && !t.sold_out && !n ? '<button type="button" class="add" data-s="' + t.slug + '" data-d="1" aria-label="Add ' + esc(t.name) + '"' + (max < 1 ? " disabled" : "") + ">Add</button>" :
+          open && !t.sold_out ? '<div class="qty"><button type="button" data-s="' + t.slug + '" data-d="-1" aria-label="One less"' + (n ? "" : " disabled") + '>&minus;</button><b>' + n +
           '</b><button type="button" data-s="' + t.slug + '" data-d="1" aria-label="One more"' + (n >= max ? " disabled" : "") + ">+</button></div>" : "") +
         "</div>";
     }).join("");
