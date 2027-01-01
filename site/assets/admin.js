@@ -299,12 +299,18 @@
   }
   $("alu").addEventListener("change", artLineupBox);
   $("addArtist").addEventListener("toggle", function () { if ($("addArtist").open && cur) artLineupBox(); });
+  // Same name rule the artist pages and show page use (artist-page/page.mjs onLineup): capitals and dots don't count,
+  // whole words only. So a "Patches" pass matches "PATCHES." and a "Waylo" pass matches "Treegaud b2b Waylo".
+  function luNorm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+  function luMatch(passName, actName) { var n = luNorm(passName); return !!n && (" " + luNorm(actName) + " ").indexOf(" " + n + " ") > -1; }
+  // Which nights a pass name is on, from the lineup staff edit here.
+  function luNightsFor(name) { return (cur.nights || []).filter(function (n) { return (n.acts || []).some(function (a) { return luMatch(name, a.name); }); }); }
   function addToLineup(name) {
     if (!$("alu").checked || !(cur.nights || []).length) return Promise.resolve(null);
-    var want = (cur.nights.length < 2) ? cur.nights[0].id : $("aluSel").value, low = name.toLowerCase();
+    var want = (cur.nights.length < 2) ? cur.nights[0].id : $("aluSel").value;
     var nights = cur.nights.map(function (n) {
       var acts = n.acts.slice();
-      if ((want === "all" || want === n.id) && !acts.some(function (a) { return (a.name || "").toLowerCase() === low; })) acts.push({ name: name, note: "", secret: false });
+      if ((want === "all" || want === n.id) && !acts.some(function (a) { return luMatch(name, a.name); })) acts.push({ name: name, note: "", secret: false });
       return { id: n.id, acts: acts };
     });
     return call("lineup-save", { e: cur.event.slug, nights: nights, hide_set_times: !!cur.hide_set_times }).then(function () {
@@ -348,11 +354,13 @@
     }).join("") || '<div class="empty">This show has no nights set up.</div>';
     say("luMsg", "");
     // Who on the lineup already has an Artist Pass for this show, and who still needs one.
+    // Uses the same name rule as the artist pages, so "PATCHES." finds a "Patches" pass and a b2b row finds each half.
     if (cur.ticketed) artGet().then(function (d) {
-      var have = {}; (d.artists || []).forEach(function (a) { if (!a.revoked) have[(a.name || "").toLowerCase()] = 1; });
+      var live = (d.artists || []).filter(function (a) { return !a.revoked; });
       [].forEach.call($("luNights").querySelectorAll(".act"), function (r) {
         var nm = r.querySelector(".an").value.trim(); if (!nm || r.querySelector(".apass")) return;
-        r.insertAdjacentHTML("beforeend", have[nm.toLowerCase()] ? '<span class="apass">Has a pass</span>' : '<button type="button" class="apass no" data-givepass="' + esc(nm) + '">Give a pass</button>');
+        var who = live.filter(function (a) { return luMatch(a.name, nm); }).map(function (a) { return a.name; });
+        r.insertAdjacentHTML("beforeend", who.length ? '<span class="apass">Pass: ' + who.map(esc).join(", ") + "</span>" : '<button type="button" class="apass no" data-givepass="' + esc(nm.replace(/[.]+$/, "")) + '">Give a pass</button>');
       });
     }).catch(function () {});
   }
@@ -616,6 +624,13 @@
     b.disabled = true;
     req(BASE + "artist-sales?a=link", { e: cur.event.slug, label: v }).then(function () { artists(); }).catch(function (err) { b.disabled = false; Staff.toast(err.message); });
   });
+  // Where this act sits on the lineup. Their songs always stay tied to their pass. The lineup decides whether
+  // their artist page and songs show to the public.
+  function lineupLine(a) {
+    var on = luNightsFor(a.name);
+    if (!on.length) return '<div class="mono asub luwarn">Not on the lineup, so no public artist page yet. Their songs stay on their pass. Add "' + esc(a.name) + '" to the lineup to show them.</div>';
+    return '<div class="mono asub">On the lineup: ' + on.map(function (n) { return esc(n.label); }).join(", ") + (cur.lineup_public ? ". Page and songs show." : ". Shows once you reveal the lineup.") + "</div>";
+  }
   function artists() {
     $("artists").innerHTML = '<div class="empty">Loading...</div>';
     var dl = req(BASE + "playlist?a=downloads&e=" + encodeURIComponent(cur.event.slug)).then(function (d) {
@@ -640,6 +655,7 @@
           }).join("")) +
           '<div class="mono asub">' + a.guests.length + " of " + a.spots + " guest spots used" + ((a.members || []).length ? " (shared)" : "") + "</div>" +
           (a.guests.length ? '<div class="aguests">' + a.guests.map(function (g) { return "<span>" + esc(g.name) + "</span>"; }).join("") + "</div>" : "") +
+          (a.revoked ? "" : lineupLine(a)) +
           aprofile(a) +
           (SOLD[a.id] ? '<div class="asell">' + (SOLD[a.id].milestone_hit ? '<span class="star" title="Hit your milestone">★ Milestone</span> ' : "") +
             "<b>" + num(SOLD[a.id].tickets) + (SOLD[a.id].tickets === 1 ? " ticket" : " tickets") + " sold</b>" +
