@@ -14,7 +14,7 @@
       $("sellcode").textContent = d.code || "";
       var qr = SALES + "?a=qr&k=" + encodeURIComponent(k);
       $("sellqr").src = qr; $("sellqra").href = qr;
-      loadPromo(qr);
+      loadPromo();
     }).catch(function () {});
   }
   function copyText(t, msg) {
@@ -66,75 +66,48 @@
   [["cemail", "cemailh"], ["gemail", "gemailh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkEmail($(p[0]), $(p[1])); }); });
   [["cphone", "cphoneh"], ["gphone", "gphoneh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkPhone($(p[0]), $(p[1])); }); });
 
-  // ---- Promo kit: a story with their name, QR and code, the flyer for their night, and captions ----
-  // Everything comes from the public show page, so nothing secret (venue, set times) can land in a post.
+  // ---- Promo kit: this act's own T.O.F.T.U. story and post, the flyer for their night, and captions ----
+  // The art lives in assets/promo/<act>-story.jpg and -post.jpg. To change an act's art, replace those two files.
+  var ART = { treegaud: "treegaud-b2b-waylo", waylo: "treegaud-b2b-waylo", badguymoolah: "badguy-moolah", zipz: "zipz", dewey: "dewey", b3rmuda: "b3rmuda", ekim: "ekim", geez: "geez",
+    patches: "patches", cachestack: "cache-stack", kihansii: "kihansii", synthsirena: "synth-sirena", subplay: "subplay", drlee: "dr-lee", wookonamics: "wookonamics" };
+  var CREDIT = { ekim: "Photo: Frame Focus Creative" };
   var promoDone = false, files = {};
   var plain = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
   function plays(n, name) {
     return (n.lineup || []).some(function (x) { return String(x.name || "").split(/\s+(?:b2b|x|&|\+)\s+/i).concat(x.name).some(function (p) { return plain(p) && plain(p) === plain(name); }); });
   }
   function getBlob(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error("file"); return r.blob(); }); }
-  function toImg(blob) {
-    return new Promise(function (ok, bad) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = bad; i.src = URL.createObjectURL(blob); });
-  }
-  function loadPromo(qrUrl) {
+  function loadPromo() {
     if (promoDone) return; promoDone = true;
     fetch((C.supabaseUrl || "") + "/functions/v1/tickets?e=underground").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
       if (!p || !p.nights || p.event.name !== S.event.name) return;   // this kit is for this show only
       var name = S.artist.name, up = p.nights.filter(function (n) { return n.flyer_url; });
-      var mine = up.filter(function (n) { return plays(n, name); });
-      var show = mine.length ? mine : up;
-      if (!show.length) return;
+      var mine = p.nights.filter(function (n) { return plays(n, name); });
+      var flyers = mine.length ? up.filter(function (n) { return mine.indexOf(n) >= 0; }) : up, art = mine.length ? ART[plain(name)] : null, list = [];
+      if (art) list.push(["story", "assets/promo/" + art + "-story.jpg", "Save story", name + " story", 1920], ["post", "assets/promo/" + art + "-post.jpg", "Save post", name + " post", 1350]);
+      flyers.forEach(function (n) { list.push(["flyer-" + n.slug, n.flyer_url, "Save flyer", n.label + " flyer", 1350]); });
       captions(name, mine, p.event.city);
       $("promo").hidden = false;
-      return Promise.all([getBlob(qrUrl).then(toImg), Promise.all(show.map(function (n) { return getBlob(n.flyer_url); }))]).then(function (r) {
-        var qr = r[0];
-        show.forEach(function (n, i) { addFile("flyer-" + n.slug, "toftu-" + n.slug + ".jpg", r[1][i], "Save flyer", n.label + " flyer", 1080, 1350); });
-        return Promise.all(mine.map(function (n) {
-          return toImg(r[1][show.indexOf(n)]).then(function (f) { return story(f, qr, name, n, p.event.city); }).then(function (b) {
-            addFile("story-" + n.slug, "toftu-story-" + n.slug + ".jpg", b, "Save story", name + " story for " + n.label, 1080, 1920, true);
-          });
-        }));
+      // One missing picture never takes the others down with it.
+      return Promise.all(list.map(function (x) { return getBlob(x[1]).catch(function () { return null; }); })).then(function (bs) {
+        bs.forEach(function (b, i) { if (b) addFile(list[i], b, i === 0 && !!art); });
       });
     }).catch(function () {});
   }
-  function addFile(id, fname, blob, label, alt, w, h, first) {
-    files[id] = new File([blob], fname, { type: "image/jpeg" });
+  function addFile(x, blob, gold) {
+    files[x[0]] = new File([blob], "toftu-" + plain(S.artist.name) + "-" + x[0] + ".jpg", { type: "image/jpeg" });
     var d = document.createElement("div"); d.className = "pkitem";
-    d.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" width="' + w + '" height="' + h + '" alt="' + esc(alt) + '"><button type="button" class="btn ' + (first ? "gold" : "ghost") + '" data-pk="' + esc(id) + '">' + label + "</button>";
-    $("pkrow").insertBefore(d, first ? $("pkrow").firstChild : null);
+    d.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" width="1080" height="' + x[4] + '" alt="' + esc(x[3]) + '"><button type="button" class="btn ' + (gold ? "gold" : "ghost") + '" data-pk="' + esc(x[0]) + '">' + x[2] + "</button>";
+    $("pkrow").appendChild(d);
   }
   function captions(name, mine, city) {
     var when = mine.length ? mine.map(function (n) { return n.label; }).join(" + ") : S.event.nights.map(function (n) { return day(n.starts_at); }).join(" + ");
     var link = sell.link.replace(/^https?:\/\//, "");
     var c = ["I'm playing T.O.F.T.U. " + when + ". Secret location, " + city + ".\nTickets: " + link,
       "T.O.F.T.U. " + when + ", " + city + ". Link in bio." + (sell.code ? "\nUse my code " + sell.code + " at checkout so they know I sent you." : "")];
+    var cr = CREDIT[plain(name)]; if (cr) c = c.map(function (t) { return t + "\n" + cr; });
     $("pkcaps").innerHTML = c.map(function (t, i) { return '<div class="pkcap"><p>' + esc(t) + '</p><button type="button" data-cap="' + i + '">Copy</button></div>'; }).join("");
     files.caps = c;
-  }
-  // 1080 x 1920. Top 200 and bottom 260 stay clear, where the story apps put their own buttons.
-  function story(flyer, qr, name, n, city) {
-    return Promise.all([document.fonts.load('80px "Bungee"'), document.fonts.load('700 34px "Space Mono"')]).then(function () {
-      var c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
-      var x = c.getContext("2d"), fw = 760, fh = Math.round(fw * flyer.naturalHeight / flyer.naturalWidth);
-      x.fillStyle = "#050505"; x.fillRect(0, 0, 1080, 1920);
-      if (fh > 950) { fw = Math.round(fw * 950 / fh); fh = 950; }
-      x.drawImage(flyer, (1080 - fw) / 2, 200, fw, fh);
-      x.textAlign = "center"; x.fillStyle = "#F2C14E";
-      var size = 104; do { x.font = size + 'px "Bungee"'; size -= 4; } while (x.measureText(name).width > 920 && size > 30);
-      x.fillText(name, 540, 1268);
-      x.fillStyle = "#fff"; x.font = '700 34px "Space Mono"';
-      x.fillText((n.label + " · " + city).toUpperCase(), 540, 1334);
-      x.fillStyle = "#fff"; x.fillRect(160, 1386, 270, 270); x.drawImage(qr, 160, 1386, 270, 270);
-      x.textAlign = "left"; x.fillStyle = "#B5A1C8"; x.font = '700 30px "Space Mono"';
-      x.fillText("SCAN FOR TICKETS", 474, sell.code ? 1456 : 1534);
-      if (sell.code) {
-        x.fillText("OR USE MY CODE", 474, 1526); x.fillStyle = "#F2C14E";
-        size = 62; do { x.font = size + 'px "Bungee"'; size -= 2; } while (x.measureText(sell.code).width > 450 && size > 20);
-        x.fillText(sell.code, 474, 1604);
-      }
-      return new Promise(function (ok, bad) { c.toBlob(function (b) { b ? ok(b) : bad(new Error("story")); }, "image/jpeg", .92); });
-    });
   }
   $("promo").addEventListener("click", function (e) {
     var b = e.target.closest("[data-pk]"), cp = e.target.closest("[data-cap]");
