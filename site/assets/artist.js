@@ -14,6 +14,7 @@
       $("sellcode").textContent = d.code || "";
       var qr = SALES + "?a=qr&k=" + encodeURIComponent(k);
       $("sellqr").src = qr; $("sellqra").href = qr;
+      loadPromo();
     }).catch(function () {});
   }
   function copyText(t, msg) {
@@ -64,6 +65,43 @@
   function fullName(v) { v = v.trim().replace(/\s+/g, " "); return v.split(" ").length >= 2 ? v : null; }
   [["cemail", "cemailh"], ["gemail", "gemailh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkEmail($(p[0]), $(p[1])); }); });
   [["cphone", "cphoneh"], ["gphone", "gphoneh"]].forEach(function (p) { $(p[0]).addEventListener("blur", function () { checkPhone($(p[0]), $(p[1])); }); });
+
+  // ---- Promo kit: both nights' flyers, straight from the public show page, their own night first ----
+  var promoDone = false, files = {};
+  var plain = function (s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); };
+  function plays(n, name) {
+    return (n.lineup || []).some(function (x) { return String(x.name || "").split(/\s+(?:b2b|x|&|\+)\s+/i).concat(x.name).some(function (p) { return plain(p) && plain(p) === plain(name); }); });
+  }
+  function getBlob(u) { return fetch(u).then(function (r) { if (!r.ok) throw new Error("file"); return r.blob(); }); }
+  function loadPromo() {
+    if (promoDone) return; promoDone = true;
+    fetch((C.supabaseUrl || "") + "/functions/v1/tickets?e=underground").then(function (r) { return r.ok ? r.json() : null; }).then(function (p) {
+      if (!p || !p.nights || p.event.name !== S.event.name) return;   // this kit is for this show only
+      var name = S.artist.name, up = p.nights.filter(function (n) { return n.flyer_url; });
+      var mine = up.filter(function (n) { return plays(n, name); });
+      var list = mine.concat(up.filter(function (n) { return mine.indexOf(n) < 0; })).map(function (n) { return ["flyer-" + n.slug, n.flyer_url, "Save " + n.label.split(" ")[0], n.label + " flyer", 1350]; });
+      if (!list.length) return;
+      // One missing picture never takes the others down with it.
+      return Promise.all(list.map(function (x) { return getBlob(x[1]).catch(function () { return null; }); })).then(function (bs) {
+        bs.forEach(function (b, i) { if (b) addFile(list[i], b, i === 0); });
+      });
+    }).catch(function () {});
+  }
+  function addFile(x, blob, gold) {
+    files[x[0]] = new File([blob], "toftu-" + x[0] + ".jpg", { type: "image/jpeg" });
+    var d = document.createElement("div"); d.className = "pkitem";
+    d.innerHTML = '<img src="' + URL.createObjectURL(blob) + '" width="1080" height="' + x[4] + '" alt="' + esc(x[3]) + '"><button type="button" class="btn ' + (gold ? "gold" : "ghost") + '" data-pk="' + esc(x[0]) + '">' + x[2] + "</button>";
+    $("pkrow").appendChild(d); $("promo").hidden = false;
+  }
+  $("promo").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pk]");
+    if (b) {
+      var f = files[b.getAttribute("data-pk")];
+      // Phones get the share sheet (Save Image, Instagram). Computers get a download.
+      if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function () {}); return; }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+    }
+  });
 
   // ---- draw ----
   function draw(d) {
